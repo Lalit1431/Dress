@@ -44,6 +44,39 @@ function resolveClientExportName(clientConfigPath) {
   };
 }
 
+function flattenWindowsSegmentFiles(outDir) {
+  if (!fs.existsSync(outDir)) return;
+
+  function walk(currentDir) {
+    const entries = fs.readdirSync(currentDir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const fullPath = path.join(currentDir, entry.name);
+      if (entry.name.startsWith("__next.")) {
+        const routeDir = currentDir;
+        const collectFiles = (dir, prefixParts) => {
+          for (const child of fs.readdirSync(dir, { withFileTypes: true })) {
+            const childPath = path.join(dir, child.name);
+            if (child.isDirectory()) {
+              collectFiles(childPath, [...prefixParts, child.name]);
+            } else if (child.isFile() && child.name.endsWith(".txt")) {
+              const flatName = [...prefixParts, child.name].join(".");
+              const destPath = path.join(routeDir, flatName);
+              fs.copyFileSync(childPath, destPath);
+            }
+          }
+        };
+        collectFiles(fullPath, [entry.name]);
+        fs.rmSync(fullPath, { recursive: true, force: true });
+      } else {
+        walk(fullPath);
+      }
+    }
+  }
+
+  walk(outDir);
+}
+
 function main() {
   const args = parseArgs(process.argv.slice(2));
   const clientDir = path.join(CLIENTS_DIR, args.client);
@@ -59,8 +92,10 @@ function main() {
   }
 
   const { exportName, defaultMode, defaultPkg } = resolveClientExportName(clientConfigPath);
-  const effectiveMode = args.mode ?? defaultMode ?? "production";
-  const effectivePkg = args.pkg ?? defaultPkg ?? "basic";
+  const envMode = process.env.NEXT_PUBLIC_APP_MODE?.trim().toLowerCase();
+  const envPkg = process.env.NEXT_PUBLIC_DEFAULT_PACKAGE?.trim().toLowerCase();
+  const effectiveMode = args.mode ?? envMode ?? defaultMode ?? "production";
+  const effectivePkg = args.pkg ?? envPkg ?? defaultPkg ?? "basic";
 
   const originalActiveFile = fs.readFileSync(ACTIVE_CLIENT_FILE, "utf8");
 
@@ -98,6 +133,13 @@ export { ${exportName} as activeClientConfig } from "@/clients/${args.client}/cl
     });
 
     exitCode = result.status ?? 1;
+
+    // On Windows, Next.js static export's collectSegmentPaths uses backslashes so
+    // convertSegmentPathToStaticExportFilename leaves subdirectories like __next.about/__PAGE__.txt
+    // instead of flat dot-separated filenames (__next.about.__PAGE__.txt) expected by the client router.
+    if (exitCode === 0 && args.staticExport) {
+      flattenWindowsSegmentFiles(path.join(ROOT, "out"));
+    }
   } finally {
     if (!args.keepActive) {
       fs.writeFileSync(ACTIVE_CLIENT_FILE, originalActiveFile, "utf8");
