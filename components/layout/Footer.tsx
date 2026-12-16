@@ -4,12 +4,22 @@ import React from "react";
 import Link from "next/link";
 import { MessageCircle, Globe, ArrowUpRight } from "lucide-react";
 import { InstagramIcon } from "@/components/ui/Icons";
-import { siteConfig } from "@/config/site";
 import { buildGeneralWhatsAppUrl } from "@/lib/utils";
 import { useStore } from "@/components/providers/StoreProvider";
+import { useBrand, useFeatures, usePackage } from "@/components/providers/PlatformProvider";
 
 export function Footer() {
   const { openResellerModal } = useStore();
+  const { brand } = useBrand();
+  const { hasFeature } = useFeatures();
+  const { isDemoMode } = usePackage();
+
+  const canReseller = hasFeature("resellerEnquiries");
+  const generalWhatsappUrl = buildGeneralWhatsAppUrl(undefined, {
+    brandName: brand.businessName,
+    whatsappDigits: brand.contact.whatsappDigits,
+    defaultMessage: brand.contact.whatsappDefaultMessage,
+  });
 
   return (
     <footer className="border-gold/30 bg-deep-burgundy text-ivory border-t pb-24 lg:pb-12">
@@ -18,20 +28,21 @@ export function Footer() {
           {/* Brand Column */}
           <div className="lg:col-span-4 lg:pr-8">
             <Link href="/" className="inline-block">
-              <p className="font-display text-ivory text-2xl tracking-[0.1em]">DESIGNER DRESSES</p>
+              <p className="font-display text-ivory text-2xl tracking-[0.1em]">
+                {brand.logoTextTop}
+              </p>
               <p className="text-gold mt-1 flex items-center gap-2 text-[10px] font-medium tracking-[0.36em] uppercase">
                 <span className="bg-gold/70 h-px w-5" aria-hidden="true" />
-                Official
+                {brand.logoTextBottom}
               </p>
             </Link>
             <p className="text-ivory/75 mt-5 max-w-sm text-xs leading-relaxed sm:text-sm">
-              Indian ethnic couture, designer lehengas, embroidered sarees and festive silhouettes
-              curated for celebrations, bridal trousseaus and worldwide wholesale partners.
+              {brand.description}
             </p>
 
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <a
-                href={siteConfig.instagram.url}
+                href={brand.social.instagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="border-gold/40 text-ivory hover:border-gold hover:bg-gold hover:text-deep-burgundy inline-flex items-center gap-2 border px-4 py-2 text-[11px] tracking-[0.18em] uppercase transition-colors"
@@ -40,7 +51,7 @@ export function Footer() {
                 <span>Instagram</span>
               </a>
               <a
-                href={buildGeneralWhatsAppUrl()}
+                href={generalWhatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="border-gold/40 text-ivory hover:border-gold hover:bg-gold hover:text-deep-burgundy inline-flex items-center gap-2 border px-4 py-2 text-[11px] tracking-[0.18em] uppercase transition-colors"
@@ -52,7 +63,9 @@ export function Footer() {
 
             <div className="text-gold-light/90 mt-6 flex items-center gap-2 text-[11px]">
               <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Worldwide Shipping · {siteConfig.whatsapp.number}</span>
+              <span>
+                {brand.contact.locationLabel} · {brand.contact.whatsappNumber}
+              </span>
             </div>
           </div>
 
@@ -112,7 +125,12 @@ export function Footer() {
             </h3>
             <ul className="text-ivory/80 mt-4 space-y-2.5 text-xs">
               <li>
-                <Link href="/care/contact-us" className="hover:text-gold-light transition-colors">
+                <Link href="/about" className="hover:text-gold-light transition-colors">
+                  About Us
+                </Link>
+              </li>
+              <li>
+                <Link href="/contact" className="hover:text-gold-light transition-colors">
                   Contact Us
                 </Link>
               </li>
@@ -148,24 +166,35 @@ export function Footer() {
           {/* Business */}
           <div className="lg:col-span-2">
             <h3 className="text-gold text-[11px] font-semibold tracking-[0.24em] uppercase">
-              Business
+              {canReseller ? "Business" : "Connect"}
             </h3>
             <ul className="text-ivory/80 mt-4 space-y-2.5 text-xs">
-              <li>
-                <Link href="/#wholesale" className="hover:text-gold-light transition-colors">
-                  Wholesale Enquiries
-                </Link>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={openResellerModal}
-                  className="hover:text-gold-light inline-flex cursor-pointer items-center gap-1 text-left transition-colors"
-                >
-                  <span>Become a Reseller</span>
-                  <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-                </button>
-              </li>
+              {canReseller ? (
+                <>
+                  <li>
+                    <Link href="/#wholesale" className="hover:text-gold-light transition-colors">
+                      Wholesale Enquiries
+                    </Link>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={openResellerModal}
+                      className="hover:text-gold-light inline-flex cursor-pointer items-center gap-1 text-left transition-colors"
+                    >
+                      <span>Become a Reseller</span>
+                      <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  </li>
+                </>
+              ) : null}
+              {isDemoMode ? (
+                <li>
+                  <Link href="/demo/pricing" className="hover:text-gold-light transition-colors">
+                    Compare Website Packages
+                  </Link>
+                </li>
+              ) : null}
             </ul>
           </div>
 
@@ -197,8 +226,10 @@ export function Footer() {
 
         {/* Bottom Copyright & Prototype Note */}
         <div className="text-ivory/65 flex flex-col justify-between gap-4 pt-8 text-[11px] sm:flex-row sm:items-center">
-          <p>© Designer Dresses Official. All rights reserved. {siteConfig.instagram.handle}</p>
-          <p className="max-w-lg sm:text-right">{siteConfig.demoDisclaimer}</p>
+          <p>
+            © {brand.businessName}. All rights reserved. {brand.social.instagramHandle}
+          </p>
+          <p className="max-w-lg sm:text-right">{brand.demoDisclaimer}</p>
         </div>
       </div>
     </footer>

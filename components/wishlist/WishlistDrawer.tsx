@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Heart, ShoppingBag, Trash2, X } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
+import { useBrand } from "@/components/providers/PlatformProvider";
 import { formatINR } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 
@@ -18,6 +19,7 @@ export function WishlistDrawer() {
     toggleWishlist,
     addToCart,
   } = useStore();
+  const { brand } = useBrand();
   const prefersReduced = useReducedMotion();
 
   useEffect(() => {
@@ -126,7 +128,7 @@ export function WishlistDrawer() {
                             {product.category}
                           </p>
                           <p className="text-burgundy mt-1 text-sm font-medium">
-                            {formatINR(product.price)}{" "}
+                            {formatINR(product.price, brand.currency)}{" "}
                             <span className="text-muted-text text-[10px] font-normal">(Demo)</span>
                           </p>
                         </div>

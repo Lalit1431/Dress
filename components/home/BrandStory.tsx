@@ -6,8 +6,12 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { EditorialReveal } from "@/components/ui/MotionPrimitives";
+import { useBrand } from "@/components/providers/PlatformProvider";
 
 export function BrandStory() {
+  const { brand } = useBrand();
+  const about = brand.homepage.about;
+
   return (
     <section
       id="brand-story"
@@ -45,21 +49,14 @@ export function BrandStory() {
             </div>
 
             <h2 className="font-display text-charcoal mt-4 text-3xl leading-[1.15] font-normal sm:text-4xl lg:text-[2.85rem]">
-              Celebrating Elegance in{" "}
-              <span className="font-editorial text-burgundy italic">Every Detail</span>
+              {about.heading}{" "}
+              <span className="font-editorial text-burgundy italic">{about.headingHighlight}</span>
             </h2>
 
             <div className="text-muted-text mt-6 space-y-4 text-sm leading-relaxed sm:text-base">
-              <p>
-                Designer Dresses Official is an Indian ethnic fashion destination dedicated to
-                designer clothing, celebratory dressing and expressive personal style.
-              </p>
-              <p>
-                From bridal lehengas and draped sarees to graceful Anarkalis, festive gowns and
-                sharara sets, our curated collections bring together rich Indian silhouettes,
-                delicate embellishments and contemporary colour stories for wardrobes and boutiques
-                worldwide.
-              </p>
+              {about.paragraphs.map((p) => (
+                <p key={p}>{p}</p>
+              ))}
             </div>
 
             <div className="mt-8 flex flex-wrap items-center gap-4">

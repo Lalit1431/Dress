@@ -4,6 +4,7 @@ import React from "react";
 import Image from "next/image";
 import { Check, MessageCircle, ArrowRight } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
+import { useBrand } from "@/components/providers/PlatformProvider";
 import { buildGeneralWhatsAppUrl } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { EditorialReveal } from "@/components/ui/MotionPrimitives";
@@ -18,9 +19,14 @@ const wholesaleHighlights = [
 
 export function ResellerSection() {
   const { openResellerModal } = useStore();
+  const { brand } = useBrand();
 
   const wholesaleWhatsAppUrl = buildGeneralWhatsAppUrl(
-    "Hello Designer Dresses Official, I would like to enquire about Wholesale & Reseller opportunities."
+    `Hello ${brand.businessName}, I would like to enquire about Wholesale & Reseller opportunities.`,
+    {
+      brandName: brand.businessName,
+      whatsappDigits: brand.contact.whatsappDigits,
+    }
   );
 
   return (
@@ -46,8 +52,8 @@ export function ResellerSection() {
             </h2>
 
             <p className="text-ivory/80 mt-4 max-w-xl text-sm leading-relaxed sm:text-base">
-              Discover wholesale designer collections and business opportunities with Designer
-              Dresses Official.
+              Discover wholesale designer collections and business opportunities with{" "}
+              {brand.businessName}.
             </p>
 
             <ul className="mt-7 grid gap-3 sm:grid-cols-2">

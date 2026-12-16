@@ -1,3 +1,4 @@
+import { activeClientConfig } from "@/config/active-client";
 import type { CategorySlug } from "@/types";
 
 export interface HeroPromoConfig {
@@ -17,26 +18,26 @@ export interface HeroCategoryStripItem {
   countLabel?: string;
 }
 
+const ph = activeClientConfig.brand.homepage.premiumHero;
+
 export const heroConfig = {
-  headlineLeft: "TRADITION",
-  headlineRight: "MODERN",
-  supportingHeading: "DESIGNER ETHNIC WEAR",
-  modelImage: "/images/hero/hero-model-cutout.webp",
-  modelImageAlt:
-    "Indian couture fashion model wearing a royal burgundy embroidered bridal lehenga with antique gold zardozi work",
+  headlineLeft: ph.headlineLeft,
+  headlineRight: ph.headlineRight,
+  supportingHeading: ph.supportingHeading,
+  modelImage: ph.modelImage,
+  modelImageAlt: ph.modelImageAlt,
   promo: {
-    badgeLabel: "COUTURE",
-    headline: "NEW SEASON",
-    subtext: "On Signature Bridal & Festive Collections",
-    thumbnailImage: "/images/hero/hero-1-accent.jpg",
-    thumbnailAlt: "Burgundy zardozi embroidery and antique kundan detail",
-    rotatingBadgeText: "EXPLORE OUR COLLECTION • DESIGNER DRESSES • ",
+    badgeLabel: ph.promoBadgeLabel,
+    headline: ph.promoHeadline,
+    subtext: ph.promoSubtext,
+    thumbnailImage: ph.promoThumbnailImage,
+    thumbnailAlt: ph.promoThumbnailAlt,
+    rotatingBadgeText: ph.rotatingBadgeText,
   } satisfies HeroPromoConfig,
   rightCta: {
-    label: "Explore Collection",
-    href: "/collections/all",
-    description:
-      "Designer Indian outfits crafted for unforgettable celebrations. From regal bridal lehengas to timeless sarees, discover intricate artistry, refined fabrics and modern ethnic silhouettes.",
+    label: ph.ctaLabel,
+    href: ph.ctaHref,
+    description: ph.description,
   },
   bottomCategories: [
     {

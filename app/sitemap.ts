@@ -1,10 +1,13 @@
 import type { MetadataRoute } from "next";
+import { activeClientConfig } from "@/config/active-client";
 import { products } from "@/data/products";
 import { categories } from "@/data/categories";
 import { policyPages } from "@/data/policies";
 
+export const dynamic = "force-static";
+
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = "https://designerdressesofficial.example";
+  const baseUrl = activeClientConfig.brand.seo.baseUrl;
 
   const collectionRoutes = [
     "all",
@@ -23,5 +26,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     url: `${baseUrl}/care/${slug}`,
   }));
 
-  return [{ url: baseUrl }, ...collectionRoutes, ...productRoutes, ...careRoutes];
+  return [
+    { url: baseUrl },
+    { url: `${baseUrl}/about` },
+    { url: `${baseUrl}/contact` },
+    ...collectionRoutes,
+    ...productRoutes,
+    ...careRoutes,
+  ];
 }

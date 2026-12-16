@@ -6,14 +6,15 @@ import { MessageCircle, Play, ShoppingBag } from "lucide-react";
 import { InstagramIcon } from "@/components/ui/Icons";
 import { instagramPosts } from "@/data/editorial";
 import { getProductById } from "@/data/products";
-import { siteConfig } from "@/config/site";
 import { useStore } from "@/components/providers/StoreProvider";
+import { useBrand } from "@/components/providers/PlatformProvider";
 import { buildProductWhatsAppUrl } from "@/lib/utils";
 import { EditorialReveal, SectionHeader } from "@/components/ui/MotionPrimitives";
 import { Button } from "@/components/ui/Button";
 
 export function InstagramGallery() {
   const { openQuickView } = useStore();
+  const { brand } = useBrand();
 
   return (
     <section
@@ -24,7 +25,7 @@ export function InstagramGallery() {
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-12">
         <div className="flex flex-col items-center justify-between gap-6 md:flex-row md:items-end">
           <SectionHeader
-            eyebrow={siteConfig.instagram.handle}
+            eyebrow={brand.social.instagramHandle}
             title="From Our Feed to Your Wardrobe"
             subtitle="Discover the looks you love on Instagram."
             align="left"
@@ -32,7 +33,7 @@ export function InstagramGallery() {
 
           <div className="flex flex-col items-start gap-2 md:items-end">
             <Button asChild variant="secondary">
-              <a href={siteConfig.instagram.url} target="_blank" rel="noopener noreferrer">
+              <a href={brand.social.instagramUrl} target="_blank" rel="noopener noreferrer">
                 <InstagramIcon className="h-4 w-4" />
                 <span>Follow Us on Instagram</span>
               </a>
@@ -51,8 +52,10 @@ export function InstagramGallery() {
                   productName: linkedProduct.name,
                   productCode: linkedProduct.code,
                   productSlug: linkedProduct.slug,
+                  brandName: brand.businessName,
+                  whatsappDigits: brand.contact.whatsappDigits,
                 })
-              : siteConfig.instagram.url;
+              : brand.social.instagramUrl;
 
             return (
               <EditorialReveal

@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { getProductById } from "@/data/products";
+import { useFeatures } from "@/components/providers/PlatformProvider";
 import type { CartItem, Product, ProductColorSwatch } from "@/types";
 
 interface StoreContextValue {
@@ -46,7 +47,7 @@ interface StoreContextValue {
   openResellerModal: () => void;
   closeResellerModal: () => void;
 
-  // Account preview modal (no real auth in this phase)
+  // Account modal
   isAccountModalOpen: boolean;
   openAccountModal: () => void;
   closeAccountModal: () => void;
@@ -61,6 +62,14 @@ const CART_STORAGE_KEY = "ddo_bag_v1";
 const WISHLIST_STORAGE_KEY = "ddo_wishlist_v1";
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const { hasFeature } = useFeatures();
+  const canCart = hasFeature("shoppingCart");
+  const canWishlist = hasFeature("wishlist");
+  const canQuickView = hasFeature("productQuickView");
+  const canSearch = hasFeature("productSearch");
+  const canReseller = hasFeature("resellerEnquiries");
+  const canAccount = hasFeature("customerAuth") || hasFeature("shoppingCart");
+
   const [cartItems, setCartItems, isCartHydrated] = useLocalStorage<CartItem[]>(
     CART_STORAGE_KEY,
     []
@@ -78,39 +87,54 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
 
   const openCart = useCallback(() => {
+    if (!canCart) return;
     setIsWishlistOpen(false);
     setIsSearchOpen(false);
     setIsCartOpen(true);
-  }, []);
+  }, [canCart]);
 
   const closeCart = useCallback(() => setIsCartOpen(false), []);
 
   const openWishlist = useCallback(() => {
+    if (!canWishlist) return;
     setIsCartOpen(false);
     setIsSearchOpen(false);
     setIsWishlistOpen(true);
-  }, []);
+  }, [canWishlist]);
 
   const closeWishlist = useCallback(() => setIsWishlistOpen(false), []);
 
-  const openQuickView = useCallback((product: Product) => {
-    setQuickViewProduct(product);
-  }, []);
+  const openQuickView = useCallback(
+    (product: Product) => {
+      if (!canQuickView) return;
+      setQuickViewProduct(product);
+    },
+    [canQuickView]
+  );
 
   const closeQuickView = useCallback(() => setQuickViewProduct(null), []);
 
   const openSearch = useCallback(() => {
+    if (!canSearch) return;
     setIsCartOpen(false);
     setIsWishlistOpen(false);
     setIsSearchOpen(true);
-  }, []);
+  }, [canSearch]);
 
   const closeSearch = useCallback(() => setIsSearchOpen(false), []);
 
-  const openResellerModal = useCallback(() => setIsResellerModalOpen(true), []);
+  const openResellerModal = useCallback(() => {
+    if (!canReseller) return;
+    setIsResellerModalOpen(true);
+  }, [canReseller]);
+
   const closeResellerModal = useCallback(() => setIsResellerModalOpen(false), []);
 
-  const openAccountModal = useCallback(() => setIsAccountModalOpen(true), []);
+  const openAccountModal = useCallback(() => {
+    if (!canAccount) return;
+    setIsAccountModalOpen(true);
+  }, [canAccount]);
+
   const closeAccountModal = useCallback(() => setIsAccountModalOpen(false), []);
 
   const addToCart = useCallback(
@@ -118,6 +142,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       product: Product,
       options?: { size?: string; color?: ProductColorSwatch; quantity?: number }
     ) => {
+      if (!canCart) return;
       const selectedSize = options?.size ?? product.sizes[0] ?? "M";
       const selectedColor = options?.color ?? product.colors[0];
       const qtyToAdd = options?.quantity ?? 1;
@@ -149,7 +174,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
       setIsCartOpen(true);
     },
-    [setCartItems]
+    [canCart, setCartItems]
   );
 
   const removeFromCart = useCallback(
@@ -175,17 +200,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const clearCart = useCallback(() => setCartItems([]), [setCartItems]);
 
   const isInWishlist = useCallback(
-    (productId: string) => wishlistIds.includes(productId),
-    [wishlistIds]
+    (productId: string) => canWishlist && wishlistIds.includes(productId),
+    [canWishlist, wishlistIds]
   );
 
   const toggleWishlist = useCallback(
     (productId: string) => {
+      if (!canWishlist) return;
       setWishlistIds((prev) =>
         prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
       );
     },
-    [setWishlistIds]
+    [canWishlist, setWishlistIds]
   );
 
   const wishlistProducts = useMemo(
@@ -208,7 +234,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       cartItems,
       cartCount,
       cartSubtotal,
-      isCartOpen,
+      isCartOpen: canCart && isCartOpen,
       openCart,
       closeCart,
       addToCart,
@@ -218,21 +244,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       wishlistIds,
       wishlistProducts,
       wishlistCount: wishlistIds.length,
-      isWishlistOpen,
+      isWishlistOpen: canWishlist && isWishlistOpen,
       openWishlist,
       closeWishlist,
       isInWishlist,
       toggleWishlist,
-      quickViewProduct,
+      quickViewProduct: canQuickView ? quickViewProduct : null,
       openQuickView,
       closeQuickView,
-      isSearchOpen,
+      isSearchOpen: canSearch && isSearchOpen,
       openSearch,
       closeSearch,
-      isResellerModalOpen,
+      isResellerModalOpen: canReseller && isResellerModalOpen,
       openResellerModal,
       closeResellerModal,
-      isAccountModalOpen,
+      isAccountModalOpen: canAccount && isAccountModalOpen,
       openAccountModal,
       closeAccountModal,
       isHydrated: isCartHydrated && isWishlistHydrated,
@@ -241,6 +267,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       cartItems,
       cartCount,
       cartSubtotal,
+      canCart,
       isCartOpen,
       openCart,
       closeCart,
@@ -250,20 +277,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       clearCart,
       wishlistIds,
       wishlistProducts,
+      canWishlist,
       isWishlistOpen,
       openWishlist,
       closeWishlist,
       isInWishlist,
       toggleWishlist,
+      canQuickView,
       quickViewProduct,
       openQuickView,
       closeQuickView,
+      canSearch,
       isSearchOpen,
       openSearch,
       closeSearch,
+      canReseller,
       isResellerModalOpen,
       openResellerModal,
       closeResellerModal,
+      canAccount,
       isAccountModalOpen,
       openAccountModal,
       closeAccountModal,

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Minus, Plus, ShoppingBag, Trash2, X, MessageCircle } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
+import { useBrand } from "@/components/providers/PlatformProvider";
 import { buildBagWhatsAppUrl, formatINR } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 
@@ -20,6 +21,7 @@ export function CartDrawer() {
     removeFromCart,
     clearCart,
   } = useStore();
+  const { brand } = useBrand();
   const prefersReduced = useReducedMotion();
 
   useEffect(() => {
@@ -40,7 +42,11 @@ export function CartDrawer() {
       quantity: item.quantity,
       price: item.price,
     })),
-    cartSubtotal
+    cartSubtotal,
+    {
+      brandName: brand.businessName,
+      whatsappDigits: brand.contact.whatsappDigits,
+    }
   );
 
   return (

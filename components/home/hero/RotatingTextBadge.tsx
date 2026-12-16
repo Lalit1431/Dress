@@ -3,6 +3,7 @@
 import React, { useId } from "react";
 import type gsap from "gsap";
 import { heroConfig } from "@/data/hero";
+import { useBrand } from "@/components/providers/PlatformProvider";
 
 interface RotatingTextBadgeProps {
   badgeSpinRef: React.MutableRefObject<gsap.core.Tween | null>;
@@ -10,6 +11,11 @@ interface RotatingTextBadgeProps {
 
 export function RotatingTextBadge({ badgeSpinRef }: RotatingTextBadgeProps) {
   const pathId = useId();
+  const { brand, brandCustomization } = useBrand();
+
+  const badgeText = brandCustomization?.businessName
+    ? `EXPLORE OUR COLLECTION • ${brand.shortName.toUpperCase()} • `
+    : heroConfig.promo.rotatingBadgeText;
 
   return (
     <div
@@ -38,7 +44,7 @@ export function RotatingTextBadge({ badgeSpinRef }: RotatingTextBadgeProps) {
           className="font-sans text-[8.2px] font-semibold uppercase tracking-[0.16em]"
         >
           <textPath href={`#${pathId}`} startOffset="0%">
-            {heroConfig.promo.rotatingBadgeText}
+            {badgeText}
           </textPath>
         </text>
       </svg>
@@ -52,7 +58,7 @@ export function RotatingTextBadge({ badgeSpinRef }: RotatingTextBadgeProps) {
           <path d="M14 1.5C15.3 8.8 19.2 12.7 26.5 14C19.2 15.3 15.3 19.2 14 26.5C12.7 19.2 8.8 15.3 1.5 14C8.8 12.7 12.7 8.8 14 1.5Z" />
         </svg>
       </div>
-      <span className="sr-only">Explore Our Collection — Designer Dresses Official</span>
+      <span className="sr-only">Explore Our Collection — {brand.businessName}</span>
     </div>
   );
 }

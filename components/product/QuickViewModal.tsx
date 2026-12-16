@@ -6,18 +6,20 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Heart, MessageCircle, ShoppingBag, X, Check } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
+import { useBrand } from "@/components/providers/PlatformProvider";
 import { buildProductWhatsAppUrl, cn, formatINR } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import type { Product } from "@/types";
 
 function QuickViewContent({ product, onClose }: { product: Product; onClose: () => void }) {
   const { addToCart, isInWishlist, toggleWishlist, isHydrated } = useStore();
+  const { brand } = useBrand();
   const [selectedColor, setSelectedColor] = useState(product.colors[0]);
   const [selectedSize, setSelectedSize] = useState(product.sizes[0]);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
   const wishlisted = isInWishlist(product.id);
-  const origin = isHydrated ? window.location.origin : "https://designerdressesofficial.example";
+  const origin = isHydrated ? window.location.origin : brand.seo.baseUrl;
 
   const whatsappUrl = buildProductWhatsAppUrl({
     productName: product.name,
@@ -26,6 +28,8 @@ function QuickViewContent({ product, onClose }: { product: Product; onClose: () 
     selectedSize,
     selectedColor: selectedColor.name,
     origin,
+    brandName: brand.businessName,
+    whatsappDigits: brand.contact.whatsappDigits,
   });
 
   return (

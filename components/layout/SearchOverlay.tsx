@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Search, X, ArrowRight } from "lucide-react";
 import { products } from "@/data/products";
 import { useStore } from "@/components/providers/StoreProvider";
+import { useBrand } from "@/components/providers/PlatformProvider";
 import { formatINR } from "@/lib/utils";
 
 const QUICK_SEARCH_TERMS = [
@@ -21,6 +22,7 @@ const QUICK_SEARCH_TERMS = [
 
 export function SearchOverlay() {
   const { isSearchOpen, closeSearch, openQuickView } = useStore();
+  const { brand } = useBrand();
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const prefersReduced = useReducedMotion();
@@ -175,7 +177,7 @@ export function SearchOverlay() {
                           </div>
                           <div className="mt-1.5 flex items-center justify-between">
                             <span className="text-burgundy text-xs font-medium">
-                              {formatINR(product.price)}
+                              {formatINR(product.price, brand.currency)}
                             </span>
                             <button
                               type="button"

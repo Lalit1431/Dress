@@ -3,13 +3,14 @@
 import React, { useState } from "react";
 import { CheckCircle2, ArrowRight } from "lucide-react";
 import { InstagramIcon } from "@/components/ui/Icons";
-import { siteConfig } from "@/config/site";
+import { useBrand } from "@/components/providers/PlatformProvider";
 import { validateEmail } from "@/lib/validation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { EditorialReveal } from "@/components/ui/MotionPrimitives";
 
 export function Newsletter() {
+  const { brand } = useBrand();
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
@@ -107,13 +108,13 @@ export function Newsletter() {
 
           <div className="mt-7 flex items-center justify-center">
             <a
-              href={siteConfig.instagram.url}
+              href={brand.social.instagramUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="editorial-link text-charcoal hover:text-burgundy text-xs font-medium tracking-[0.2em] uppercase"
             >
               <InstagramIcon className="text-burgundy h-4 w-4" />
-              <span>Follow {siteConfig.instagram.handle}</span>
+              <span>Follow {brand.social.instagramHandle}</span>
             </a>
           </div>
         </EditorialReveal>

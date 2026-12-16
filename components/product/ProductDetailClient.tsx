@@ -5,18 +5,25 @@ import Image from "next/image";
 import Link from "next/link";
 import { Check, Heart, MessageCircle, ShoppingBag, Globe, Sparkles } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
+import { useBrand, useFeatures } from "@/components/providers/PlatformProvider";
 import { buildProductWhatsAppUrl, cn, formatINR } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import type { Product } from "@/types";
 
 export function ProductDetailClient({ product }: { product: Product }) {
   const { addToCart, isInWishlist, toggleWishlist, isHydrated } = useStore();
+  const { brand } = useBrand();
+  const { hasFeature } = useFeatures();
+
+  const canCart = hasFeature("shoppingCart");
+  const canWishlist = hasFeature("wishlist");
+
   const [activeImage, setActiveImage] = useState(0);
   const [selectedColor, setSelectedColor] = useState(product.colors[0]);
   const [selectedSize, setSelectedSize] = useState(product.sizes[0]);
 
-  const wishlisted = isHydrated && isInWishlist(product.id);
-  const origin = isHydrated ? window.location.origin : "https://designerdressesofficial.example";
+  const wishlisted = isHydrated && canWishlist && isInWishlist(product.id);
+  const origin = isHydrated ? window.location.origin : brand.seo.baseUrl;
 
   const whatsappUrl = buildProductWhatsAppUrl({
     productName: product.name,
@@ -25,6 +32,8 @@ export function ProductDetailClient({ product }: { product: Product }) {
     selectedSize,
     selectedColor: selectedColor.name,
     origin,
+    brandName: brand.businessName,
+    whatsappDigits: brand.contact.whatsappDigits,
   });
 
   return (
@@ -64,6 +73,7 @@ export function ProductDetailClient({ product }: { product: Product }) {
                 alt={product.name}
                 fill
                 preload
+                fetchPriority="high"
                 sizes="(max-width: 1024px) 95vw, 48vw"
                 className="object-cover object-top"
               />
@@ -89,14 +99,16 @@ export function ProductDetailClient({ product }: { product: Product }) {
           </h1>
 
           <div className="border-gold/20 mt-4 flex flex-wrap items-baseline gap-3 border-b pb-5">
-            <span className="font-display text-charcoal text-2xl">{formatINR(product.price)}</span>
+            <span className="font-display text-charcoal text-2xl">
+              {formatINR(product.price, brand.currency)}
+            </span>
             {product.originalPrice ? (
               <span className="text-muted-text text-sm line-through">
-                {formatINR(product.originalPrice)}
+                {formatINR(product.originalPrice, brand.currency)}
               </span>
             ) : null}
             <span className="text-muted-text text-[10px] tracking-[0.18em] uppercase">
-              Sample Demonstration Price (INR)
+              Sample Demonstration Price ({brand.currency.code})
             </span>
           </div>
 
@@ -166,38 +178,51 @@ export function ProductDetailClient({ product }: { product: Product }) {
             </div>
           </div>
 
-          {/* Primary Actions */}
+          {/* Primary Actions (Basic: WhatsApp Enquiry only; Premium/Advanced: Add to Bag + Wishlist + WhatsApp) */}
           <div className="mt-8 space-y-3">
-            <div className="flex gap-3">
-              <Button
-                type="button"
-                size="lg"
-                className="flex-1"
-                onClick={() => addToCart(product, { size: selectedSize, color: selectedColor })}
-              >
-                <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                <span>Add to Bag</span>
-              </Button>
-              <button
-                type="button"
-                onClick={() => toggleWishlist(product.id)}
-                aria-label={wishlisted ? "Remove from wishlist" : "Save to wishlist"}
-                className={cn(
-                  "flex h-12 w-12 cursor-pointer items-center justify-center border transition-colors",
-                  wishlisted
-                    ? "border-burgundy bg-burgundy/10 text-burgundy"
-                    : "border-charcoal/25 text-charcoal hover:border-burgundy hover:text-burgundy"
-                )}
-              >
-                <Heart className={cn("h-5 w-5", wishlisted && "fill-current")} />
-              </button>
-            </div>
+            {canCart || canWishlist ? (
+              <div className="flex gap-3">
+                {canCart ? (
+                  <Button
+                    type="button"
+                    size="lg"
+                    className="flex-1"
+                    onClick={() =>
+                      addToCart(product, { size: selectedSize, color: selectedColor })
+                    }
+                  >
+                    <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                    <span>Add to Bag</span>
+                  </Button>
+                ) : null}
+                {canWishlist ? (
+                  <button
+                    type="button"
+                    onClick={() => toggleWishlist(product.id)}
+                    aria-label={wishlisted ? "Remove from wishlist" : "Save to wishlist"}
+                    className={cn(
+                      "flex h-12 w-12 cursor-pointer items-center justify-center border transition-colors",
+                      wishlisted
+                        ? "border-burgundy bg-burgundy/10 text-burgundy"
+                        : "border-charcoal/25 text-charcoal hover:border-burgundy hover:text-burgundy"
+                    )}
+                  >
+                    <Heart className={cn("h-5 w-5", wishlisted && "fill-current")} />
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
 
             <a
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="border-burgundy/40 bg-ivory/60 text-burgundy hover:bg-burgundy hover:text-ivory flex h-12 w-full items-center justify-center gap-2 border px-6 text-xs font-medium tracking-[0.18em] uppercase transition-colors"
+              className={cn(
+                "flex h-12 w-full items-center justify-center gap-2 px-6 text-xs font-medium tracking-[0.18em] uppercase transition-colors",
+                canCart
+                  ? "border-burgundy/40 bg-ivory/60 text-burgundy hover:bg-burgundy hover:text-ivory border"
+                  : "bg-burgundy text-ivory hover:bg-deep-burgundy"
+              )}
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               <span>Enquire on WhatsApp</span>

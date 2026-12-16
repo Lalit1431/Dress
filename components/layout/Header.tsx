@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -12,11 +12,12 @@ import {
   X,
   ChevronDown,
   MessageCircle,
+  LayoutDashboard,
 } from "lucide-react";
 import { InstagramIcon } from "@/components/ui/Icons";
 import { primaryNavItems, megaMenuCategories } from "@/data/navigation";
-import { siteConfig } from "@/config/site";
 import { useStore } from "@/components/providers/StoreProvider";
+import { useBrand, useFeatures, usePackage } from "@/components/providers/PlatformProvider";
 import { MegaMenu } from "@/components/layout/MegaMenu";
 import { buildGeneralWhatsAppUrl, cn } from "@/lib/utils";
 
@@ -30,6 +31,37 @@ export function Header() {
     openAccountModal,
     isHydrated,
   } = useStore();
+  const { brand } = useBrand();
+  const { hasFeature } = useFeatures();
+  const { isDemoMode } = usePackage();
+
+  const canSearch = hasFeature("productSearch");
+  const canWishlist = hasFeature("wishlist");
+  const canCart = hasFeature("shoppingCart");
+  const canMegaMenu = hasFeature("megaMenu");
+  const canReseller = hasFeature("resellerEnquiries");
+  const canAdmin = hasFeature("adminDashboard");
+  const canAccount = hasFeature("customerAuth") || canCart;
+
+  const navItems = useMemo(() => {
+    if (!canMegaMenu && !canReseller) {
+      return [
+        { label: "Home", href: "/" },
+        { label: "Collections", href: "/collections/all" },
+        { label: "Lehengas", href: "/collections/lehengas" },
+        { label: "Sarees", href: "/collections/sarees" },
+        { label: "About Us", href: "/about" },
+        { label: "Contact", href: "/contact" },
+      ];
+    }
+    return [
+      ...primaryNavItems.filter((item) =>
+        item.href === "/#wholesale" ? canReseller : true
+      ),
+      { label: "About", href: "/about" },
+      { label: "Contact", href: "/contact" },
+    ];
+  }, [canMegaMenu, canReseller]);
 
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMegaMenuOpen, setIsMegaMenuOpen] = useState(false);
@@ -55,6 +87,12 @@ export function Header() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isMobileMenuOpen]);
 
+  const generalWhatsappUrl = buildGeneralWhatsAppUrl(undefined, {
+    brandName: brand.businessName,
+    whatsappDigits: brand.contact.whatsappDigits,
+    defaultMessage: brand.contact.whatsappDefaultMessage,
+  });
+
   return (
     <>
       <header
@@ -79,93 +117,144 @@ export function Header() {
               <Menu className="h-5 w-5" strokeWidth={1.6} />
             </button>
 
-            <button
-              type="button"
-              onClick={openSearch}
-              aria-label="Search collections"
-              className="group text-charcoal hover:text-burgundy flex cursor-pointer items-center gap-2.5 py-2 transition-colors"
-            >
-              <Search className="h-[18px] w-[18px]" strokeWidth={1.6} />
-              <span className="hidden text-[11px] font-medium tracking-[0.22em] uppercase lg:inline">
-                Search
-              </span>
-            </button>
+            {canSearch ? (
+              <button
+                type="button"
+                onClick={openSearch}
+                aria-label="Search collections"
+                className="group text-charcoal hover:text-burgundy flex cursor-pointer items-center gap-2.5 py-2 transition-colors"
+              >
+                <Search className="h-[18px] w-[18px]" strokeWidth={1.6} />
+                <span className="hidden text-[11px] font-medium tracking-[0.22em] uppercase lg:inline">
+                  Search
+                </span>
+              </button>
+            ) : (
+              <Link
+                href="/collections/all"
+                className="hidden text-[11px] font-medium tracking-[0.2em] uppercase text-charcoal hover:text-burgundy lg:inline-block"
+              >
+                Catalogue
+              </Link>
+            )}
           </div>
 
-          {/* Center: Luxury Typographic Wordmark */}
+          {/* Center: Luxury Typographic Wordmark / Custom Logo */}
           <div className="flex flex-col items-center justify-center text-center lg:w-2/4">
             <Link
               href="/"
               className="group focus-visible:ring-gold inline-flex flex-col items-center focus-visible:ring-2 focus-visible:outline-none"
             >
-              <span className="font-display text-charcoal group-hover:text-burgundy text-[13px] font-medium tracking-[0.08em] whitespace-nowrap transition-colors sm:text-2xl sm:tracking-[0.12em] lg:text-[1.65rem]">
-                DESIGNER DRESSES
-              </span>
-              <span className="text-burgundy mt-0.5 flex items-center gap-2 text-[9px] font-medium tracking-[0.38em] uppercase sm:text-[10px]">
-                <span className="bg-gold hidden h-px w-4 sm:inline-block" aria-hidden="true" />
-                Official
-                <span className="bg-gold hidden h-px w-4 sm:inline-block" aria-hidden="true" />
-              </span>
+              {brand.logoUrl ? (
+                <div className="flex items-center gap-2.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={brand.logoUrl}
+                    alt={`${brand.businessName} logo`}
+                    className="h-8 w-8 rounded-full border border-gold/40 object-cover sm:h-9 sm:w-9"
+                  />
+                  <span className="font-display text-charcoal group-hover:text-burgundy text-[13px] font-medium tracking-[0.08em] whitespace-nowrap transition-colors sm:text-xl sm:tracking-[0.12em]">
+                    {brand.logoTextTop}
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <span className="font-display text-charcoal group-hover:text-burgundy text-[13px] font-medium tracking-[0.08em] whitespace-nowrap transition-colors sm:text-2xl sm:tracking-[0.12em] lg:text-[1.65rem]">
+                    {brand.logoTextTop}
+                  </span>
+                  <span className="text-burgundy mt-0.5 flex items-center gap-2 text-[9px] font-medium tracking-[0.38em] uppercase sm:text-[10px]">
+                    <span className="bg-gold hidden h-px w-4 sm:inline-block" aria-hidden="true" />
+                    {brand.logoTextBottom}
+                    <span className="bg-gold hidden h-px w-4 sm:inline-block" aria-hidden="true" />
+                  </span>
+                </>
+              )}
             </Link>
           </div>
 
-          {/* Right: Account, Wishlist, Shopping Bag */}
+          {/* Right: Admin Demo (if Advanced Demo), Account, Wishlist, Shopping Bag, or WhatsApp in Basic */}
           <div className="flex items-center justify-end gap-1.5 sm:gap-3 lg:w-1/4">
-            <button
-              type="button"
-              onClick={openAccountModal}
-              aria-label="Account"
-              className="text-charcoal hover:text-burgundy hidden h-10 w-10 cursor-pointer items-center justify-center transition-colors sm:inline-flex"
-            >
-              <User className="h-[18px] w-[18px]" strokeWidth={1.6} />
-            </button>
+            {canAdmin && isDemoMode ? (
+              <Link
+                href="/demo/admin"
+                className="hidden items-center gap-1.5 rounded-full border border-burgundy/30 bg-burgundy/10 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-burgundy transition-colors hover:bg-burgundy hover:text-ivory md:inline-flex"
+              >
+                <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Admin</span>
+              </Link>
+            ) : null}
 
-            <button
-              type="button"
-              onClick={openWishlist}
-              aria-label={`Wishlist (${isHydrated ? wishlistCount : 0} items)`}
-              className="text-charcoal hover:text-burgundy relative flex h-10 w-10 cursor-pointer items-center justify-center transition-colors"
-            >
-              <Heart className="h-[18px] w-[18px]" strokeWidth={1.6} />
-              <AnimatePresence>
-                {isHydrated && wishlistCount > 0 ? (
-                  <motion.span
-                    key={wishlistCount}
-                    initial={prefersReduced ? { scale: 1 } : { scale: 0.5, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0.5, opacity: 0 }}
-                    className="bg-burgundy text-ivory absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-semibold"
-                  >
-                    {wishlistCount}
-                  </motion.span>
-                ) : null}
-              </AnimatePresence>
-            </button>
+            {canAccount ? (
+              <button
+                type="button"
+                onClick={openAccountModal}
+                aria-label="Account"
+                className="text-charcoal hover:text-burgundy hidden h-10 w-10 cursor-pointer items-center justify-center transition-colors sm:inline-flex"
+              >
+                <User className="h-[18px] w-[18px]" strokeWidth={1.6} />
+              </button>
+            ) : null}
 
-            <button
-              type="button"
-              onClick={openCart}
-              aria-label={`Shopping bag (${isHydrated ? cartCount : 0} items)`}
-              className="text-charcoal hover:text-burgundy relative flex h-10 cursor-pointer items-center gap-1.5 px-2 transition-colors"
-            >
-              <ShoppingBag className="h-[18px] w-[18px]" strokeWidth={1.6} />
-              <span className="hidden text-[11px] font-medium tracking-[0.2em] uppercase xl:inline">
-                Bag
-              </span>
-              <AnimatePresence>
-                {isHydrated && cartCount > 0 ? (
-                  <motion.span
-                    key={cartCount}
-                    initial={prefersReduced ? { scale: 1 } : { scale: 0.5, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0.5, opacity: 0 }}
-                    className="bg-burgundy text-ivory flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-semibold"
-                  >
-                    {cartCount}
-                  </motion.span>
-                ) : null}
-              </AnimatePresence>
-            </button>
+            {canWishlist ? (
+              <button
+                type="button"
+                onClick={openWishlist}
+                aria-label={`Wishlist (${isHydrated ? wishlistCount : 0} items)`}
+                className="text-charcoal hover:text-burgundy relative flex h-10 w-10 cursor-pointer items-center justify-center transition-colors"
+              >
+                <Heart className="h-[18px] w-[18px]" strokeWidth={1.6} />
+                <AnimatePresence>
+                  {isHydrated && wishlistCount > 0 ? (
+                    <motion.span
+                      key={wishlistCount}
+                      initial={prefersReduced ? { scale: 1 } : { scale: 0.5, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      exit={{ scale: 0.5, opacity: 0 }}
+                      className="bg-burgundy text-ivory absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-semibold"
+                    >
+                      {wishlistCount}
+                    </motion.span>
+                  ) : null}
+                </AnimatePresence>
+              </button>
+            ) : null}
+
+            {canCart ? (
+              <button
+                type="button"
+                onClick={openCart}
+                aria-label={`Shopping bag (${isHydrated ? cartCount : 0} items)`}
+                className="text-charcoal hover:text-burgundy relative flex h-10 cursor-pointer items-center gap-1.5 px-2 transition-colors"
+              >
+                <ShoppingBag className="h-[18px] w-[18px]" strokeWidth={1.6} />
+                <span className="hidden text-[11px] font-medium tracking-[0.2em] uppercase xl:inline">
+                  Bag
+                </span>
+                <AnimatePresence>
+                  {isHydrated && cartCount > 0 ? (
+                    <motion.span
+                      key={cartCount}
+                      initial={prefersReduced ? { scale: 1 } : { scale: 0.5, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      exit={{ scale: 0.5, opacity: 0 }}
+                      className="bg-burgundy text-ivory flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-semibold"
+                    >
+                      {cartCount}
+                    </motion.span>
+                  ) : null}
+                </AnimatePresence>
+              </button>
+            ) : (
+              <a
+                href={generalWhatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 border border-burgundy/35 bg-white px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.16em] text-burgundy transition-colors hover:bg-burgundy hover:text-ivory"
+              >
+                <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Enquire</span>
+              </a>
+            )}
           </div>
         </div>
 
@@ -174,11 +263,14 @@ export function Header() {
           aria-label="Primary navigation"
           className="border-gold/15 bg-ivory/95 hidden border-t lg:block"
         >
-          <ul className="mx-auto flex max-w-[1440px] items-center justify-center gap-7 px-6 py-3 xl:gap-9">
-            {primaryNavItems.map((item) => {
-              const isCollections = Boolean(item.hasMegaMenu);
+          <ul className="mx-auto flex max-w-[1440px] items-center justify-center gap-6 px-6 py-3 xl:gap-8">
+            {navItems.map((item) => {
+              const isCollections = Boolean("hasMegaMenu" in item && item.hasMegaMenu && canMegaMenu);
               return (
-                <li key={item.label} onMouseEnter={() => setIsMegaMenuOpen(isCollections)}>
+                <li
+                  key={item.label}
+                  onMouseEnter={() => setIsMegaMenuOpen(isCollections)}
+                >
                   <Link
                     href={item.href}
                     onClick={() => setIsMegaMenuOpen(false)}
@@ -204,8 +296,10 @@ export function Header() {
           </ul>
         </nav>
 
-        {/* Collections Mega Menu */}
-        <MegaMenu isOpen={isMegaMenuOpen} onClose={() => setIsMegaMenuOpen(false)} />
+        {/* Collections Mega Menu (Premium & Advanced only) */}
+        {canMegaMenu ? (
+          <MegaMenu isOpen={isMegaMenuOpen} onClose={() => setIsMegaMenuOpen(false)} />
+        ) : null}
       </header>
 
       {/* Mobile Navigation Drawer */}
@@ -233,9 +327,11 @@ export function Header() {
                 <div className="border-gold/25 flex items-center justify-between border-b pb-4">
                   <div>
                     <p className="font-display text-charcoal text-lg tracking-[0.1em]">
-                      DESIGNER DRESSES
+                      {brand.logoTextTop}
                     </p>
-                    <p className="text-burgundy text-[9px] tracking-[0.34em] uppercase">Official</p>
+                    <p className="text-burgundy text-[9px] tracking-[0.34em] uppercase">
+                      {brand.logoTextBottom}
+                    </p>
                   </div>
                   <button
                     type="button"
@@ -248,8 +344,8 @@ export function Header() {
                 </div>
 
                 <ul className="mt-6 space-y-1">
-                  {primaryNavItems.map((item) => {
-                    if (item.hasMegaMenu) {
+                  {navItems.map((item) => {
+                    if ("hasMegaMenu" in item && item.hasMegaMenu && canMegaMenu) {
                       return (
                         <li key={item.label} className="border-gold/15 border-b py-2">
                           <button
@@ -296,12 +392,25 @@ export function Header() {
                       </li>
                     );
                   })}
+
+                  {canAdmin && isDemoMode ? (
+                    <li className="border-gold/15 border-b">
+                      <Link
+                        href="/demo/admin"
+                        onClick={() => setIsMobileMenuOpen(false)}
+                        className="text-burgundy flex items-center gap-2 py-3.5 text-xs font-semibold tracking-[0.2em] uppercase"
+                      >
+                        <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
+                        <span>Admin Dashboard Demo</span>
+                      </Link>
+                    </li>
+                  ) : null}
                 </ul>
               </div>
 
               <div className="border-gold/25 mt-8 space-y-3 border-t pt-5">
                 <a
-                  href={buildGeneralWhatsAppUrl()}
+                  href={generalWhatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="bg-burgundy text-ivory hover:bg-deep-burgundy flex w-full items-center justify-center gap-2 px-4 py-3 text-[11px] font-medium tracking-[0.18em] uppercase transition-colors"
@@ -310,13 +419,13 @@ export function Header() {
                   <span>Shop on WhatsApp</span>
                 </a>
                 <a
-                  href={siteConfig.instagram.url}
+                  href={brand.social.instagramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="border-charcoal/25 text-charcoal hover:border-burgundy hover:text-burgundy flex w-full items-center justify-center gap-2 border px-4 py-2.5 text-[11px] font-medium tracking-[0.18em] uppercase transition-colors"
                 >
                   <InstagramIcon className="h-4 w-4" />
-                  <span>{siteConfig.instagram.handle}</span>
+                  <span>{brand.social.instagramHandle}</span>
                 </a>
               </div>
             </motion.aside>

@@ -1,3 +1,5 @@
+export * from "./platform";
+
 export type CategorySlug =
   | "lehengas"
   | "sarees"

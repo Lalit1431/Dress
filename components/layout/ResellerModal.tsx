@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { CheckCircle2, MessageCircle, X } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
+import { useBrand } from "@/components/providers/PlatformProvider";
 import { validateResellerEnquiry, type ResellerFieldErrors } from "@/lib/validation";
 import { buildGeneralWhatsAppUrl, cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -33,6 +34,7 @@ const ORDER_QUANTITIES = ["10 – 25 Pieces", "25 – 50 Pieces", "50 – 100 Pi
 
 export function ResellerModal() {
   const { isResellerModalOpen, closeResellerModal } = useStore();
+  const { brand } = useBrand();
   const [form, setForm] = useState<ResellerEnquiryPayload>(initialPayload);
   const [errors, setErrors] = useState<ResellerFieldErrors>({});
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -72,7 +74,7 @@ export function ResellerModal() {
     closeResellerModal();
   };
 
-  const whatsappPartnerMessage = `Hello Designer Dresses Official, I am ${form.fullName || "a prospective partner"} from ${form.businessName || "my boutique"} (${form.city || ""}, ${form.country || ""}) interested in wholesale/reseller opportunities (${form.expectedQuantity || "bulk enquiry"}).`;
+  const whatsappPartnerMessage = `Hello ${brand.businessName}, I am ${form.fullName || "a prospective partner"} from ${form.businessName || "my boutique"} (${form.city || ""}, ${form.country || ""}) interested in wholesale/reseller opportunities (${form.expectedQuantity || "bulk enquiry"}).`;
 
   return (
     <AnimatePresence>
@@ -128,7 +130,10 @@ export function ResellerModal() {
 
                 <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
                   <a
-                    href={buildGeneralWhatsAppUrl(whatsappPartnerMessage)}
+                    href={buildGeneralWhatsAppUrl(whatsappPartnerMessage, {
+                      brandName: brand.businessName,
+                      whatsappDigits: brand.contact.whatsappDigits,
+                    })}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="bg-burgundy text-ivory hover:bg-deep-burgundy inline-flex items-center justify-center gap-2 px-6 py-3 text-xs font-medium tracking-[0.18em] uppercase"

@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:export": "node scripts/build-client.mjs --client=designer-dresses --export",
+    "build:client": "node scripts/build-client.mjs",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",

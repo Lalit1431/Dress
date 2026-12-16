@@ -2,13 +2,19 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { buildProductWhatsAppUrl, formatINR } from "../lib/utils.ts";
+import { buildProductWhatsAppUrl, buildSalesPackageWhatsAppUrl, formatINR } from "../lib/utils.ts";
 import { validateEmail, validateResellerEnquiry } from "../lib/validation.ts";
 import { products } from "../data/products.ts";
 import { categories, occasions } from "../data/categories.ts";
 import { heroSlides, instagramPosts } from "../data/editorial.ts";
 import { heroConfig } from "../data/hero.ts";
 import { megaMenuFeatured } from "../data/navigation.ts";
+import { hasFeature } from "../config/features.config.ts";
+import { PACKAGES_CONFIG } from "../config/packages.config.ts";
+import { applyBrandCustomization } from "../config/brand.config.ts";
+import { designerDressesClientConfig } from "../clients/designer-dresses/client.config.ts";
+import { demoBoutiqueClientConfig } from "../clients/demo-boutique/client.config.ts";
+import { demoJewelleryClientConfig } from "../clients/demo-jewellery/client.config.ts";
 
 test("formatINR formats INR pricing cleanly without decimals", () => {
   const formatted = formatINR(42500);
@@ -91,5 +97,78 @@ test("all referenced local image assets exist on disk in public/", () => {
   for (const relPath of referenced) {
     const absPath = path.join(publicDir, relPath.replace(/^\//, ""));
     assert.ok(fs.existsSync(absPath), `Missing image asset on disk: ${relPath}`);
+  }
+});
+
+test("package feature flags enforce Basic, Premium and Advanced entitlements", () => {
+  assert.equal(hasFeature("basic", "standardHomepage"), true);
+  assert.equal(hasFeature("basic", "whatsappEnquiry"), true);
+  assert.equal(hasFeature("basic", "shoppingCart"), false);
+  assert.equal(hasFeature("basic", "wishlist"), false);
+  assert.equal(hasFeature("basic", "gsapAnimations"), false);
+  assert.equal(hasFeature("basic", "adminDashboard"), false);
+
+  assert.equal(hasFeature("premium", "shoppingCart"), true);
+  assert.equal(hasFeature("premium", "wishlist"), true);
+  assert.equal(hasFeature("premium", "gsapAnimations"), true);
+  assert.equal(hasFeature("premium", "resellerEnquiries"), true);
+  assert.equal(hasFeature("premium", "adminDashboard"), false);
+
+  assert.equal(hasFeature("advanced", "adminDashboard"), true);
+  assert.equal(hasFeature("advanced", "inventoryManagement"), true);
+  assert.equal(hasFeature("advanced", "salesAnalytics"), true);
+});
+
+test("package pricing configuration matches business model", () => {
+  assert.equal(PACKAGES_CONFIG.basic.pricing.oneTimePrice, 5000);
+  assert.equal(PACKAGES_CONFIG.basic.pricing.monthlyMaintenance, 500);
+  assert.equal(PACKAGES_CONFIG.premium.pricing.oneTimePrice, 10000);
+  assert.equal(PACKAGES_CONFIG.premium.pricing.monthlyMaintenance, 750);
+  assert.equal(PACKAGES_CONFIG.advanced.pricing.oneTimePrice, 25000);
+  assert.equal(PACKAGES_CONFIG.advanced.pricing.monthlyMaintenance, 1500);
+});
+
+test("sales enquiry WhatsApp URL routes to sales team, separate from demo storefront", () => {
+  const salesUrl = buildSalesPackageWhatsAppUrl({
+    packageName: "Premium",
+    oneTimePrice: "₹10,000",
+    monthlyMaintenance: "₹750/month",
+    businessName: "Noor Couture",
+    contactName: "Aisha",
+    contactPhone: "+91 9811111111",
+  });
+  assert.ok(!salesUrl.includes(designerDressesClientConfig.brand.contact.whatsappDigits));
+  const decoded = decodeURIComponent(salesUrl.split("?text=")[1]);
+  assert.ok(decoded.includes("Premium"));
+  assert.ok(decoded.includes("Noor Couture"));
+});
+
+test("brand customization applies overrides without mutating base brand config", () => {
+  const baseName = designerDressesClientConfig.brand.businessName;
+  const customized = applyBrandCustomization(designerDressesClientConfig.brand, {
+    businessName: "Aarav Silk House",
+    presetId: "royal-blue-gold",
+    whatsappNumber: "+91 9988776655",
+  });
+  assert.equal(customized.businessName, "Aarav Silk House");
+  assert.equal(customized.colors.primary, "#1D3557");
+  assert.equal(customized.contact.whatsappDigits, "919988776655");
+  assert.equal(designerDressesClientConfig.brand.businessName, baseName);
+});
+
+test("all configured client presets reference valid image assets on disk", () => {
+  const publicDir = path.resolve(process.cwd(), "public");
+  for (const client of [
+    designerDressesClientConfig,
+    demoBoutiqueClientConfig,
+    demoJewelleryClientConfig,
+  ]) {
+    assert.ok(client.products.length > 0, `${client.clientId} has products`);
+    for (const p of client.products) {
+      for (const img of p.images) {
+        const abs = path.join(publicDir, img.replace(/^\//, ""));
+        assert.ok(fs.existsSync(abs), `Missing client asset (${client.clientId}): ${img}`);
+      }
+    }
   }
 });
