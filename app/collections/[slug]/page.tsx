@@ -1,21 +1,52 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { categories } from "@/data/categories";
-import { getProductsByCollectionSlug } from "@/data/products";
-import { CollectionCatalogClient } from "@/components/product/CollectionCatalogClient";
-import { ProductCardSkeleton } from "@/components/ui/Skeleton";
+import { isDemoMode } from "@/config/app.config";
+import { demoJewelleryCategories } from "@/clients/demo-jewellery/categories";
+import { demoJewelleryProducts } from "@/clients/demo-jewellery/products";
+import {
+  assertStorefrontFeature,
+  getStorefrontForCurrentRequest,
+  queryStorefrontCollection,
+} from "@/lib/storefront/tenant-data";
+import { CollectionCatalogClient } from "@/components/shared/product/CollectionCatalogClient";
+import { ProductCardSkeleton } from "@/components/shared/ui/Skeleton";
 
-const STATIC_COLLECTION_SLUGS = [
-  "all",
-  "new-arrivals",
-  "best-sellers",
-  ...categories.map((c) => c.slug),
-];
+const STATIC_COLLECTION_SLUGS = Array.from(
+  new Set([
+    "all",
+    "new-arrivals",
+    "best-sellers",
+    ...categories.map((c) => c.slug),
+    ...(isDemoMode() ? demoJewelleryCategories.map((c) => c.slug) : []),
+  ])
+);
 
 export function generateStaticParams() {
   return STATIC_COLLECTION_SLUGS.map((slug) => ({ slug }));
+}
+
+function resolveCollectionData(
+  storefront: NonNullable<Awaited<ReturnType<typeof getStorefrontForCurrentRequest>>>,
+  slug: string
+) {
+  const demoJewelleryCat =
+    storefront.mode === "demo"
+      ? demoJewelleryCategories.find((c) => c.slug === slug)
+      : undefined;
+
+  if (demoJewelleryCat) {
+    return {
+      title: demoJewelleryCat.title,
+      subtitle: demoJewelleryCat.subtitle,
+      items: demoJewelleryProducts.filter((p) => p.categorySlug === slug),
+      filtersApplied: false,
+    };
+  }
+  return queryStorefrontCollection(storefront, { slug });
 }
 
 export async function generateMetadata({
@@ -24,7 +55,11 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const collection = getProductsByCollectionSlug(slug);
+  const storefront = await getStorefrontForCurrentRequest();
+  if (!storefront) {
+    return { title: "Collection Not Found" };
+  }
+  const collection = resolveCollectionData(storefront, slug);
   return {
     title: collection.title,
     description: collection.subtitle,
@@ -33,7 +68,17 @@ export async function generateMetadata({
 
 async function CollectionContent({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const collection = getProductsByCollectionSlug(slug);
+  const storefront = await getStorefrontForCurrentRequest();
+  if (!storefront) {
+    notFound();
+  }
+
+  const featureCheck = assertStorefrontFeature(storefront, "productCatalogue");
+  if (!featureCheck.ok) {
+    notFound();
+  }
+
+  const collection = resolveCollectionData(storefront, slug);
 
   return (
     <>
@@ -50,7 +95,7 @@ async function CollectionContent({ params }: { params: Promise<{ slug: string }>
 
       <header className="mb-10 max-w-2xl">
         <p className="text-burgundy text-[11px] font-medium tracking-[0.28em] uppercase">
-          Designer Dresses Official
+          {storefront.brand.businessName}
         </p>
         <h1 className="font-display text-charcoal mt-2 text-3xl font-normal sm:text-4xl lg:text-5xl">
           {collection.title}
@@ -59,7 +104,9 @@ async function CollectionContent({ params }: { params: Promise<{ slug: string }>
           {collection.subtitle}
         </p>
         <p className="text-muted-text mt-2 text-[11px] tracking-[0.16em] uppercase">
-          Sample demonstration pricing in INR · Worldwide Shipping Available
+          {storefront.mode === "demo"
+            ? "Sample demonstration pricing in INR · Worldwide Shipping Available"
+            : `Prices in ${storefront.brand.currency.code} · Concierge Assistance Available`}
         </p>
       </header>
 

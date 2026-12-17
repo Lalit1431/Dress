@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isProductionMode } from "@/config/app.config";
-import { PricingComparisonView } from "@/components/demo/PricingComparisonView";
+import { PricingComparisonView } from "@/components/shared/demo/PricingComparisonView";
 
 export const metadata: Metadata = {
   title: "Website Packages & Pricing",

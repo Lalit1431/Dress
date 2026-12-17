@@ -2,16 +2,22 @@
 
 import React, { useState } from "react";
 import { CheckCircle2, Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
-import { useBrand } from "@/components/providers/PlatformProvider";
+import { useBrand, usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { PlatformContactView } from "@/components/platform/PlatformRouteViews";
 import { buildGeneralWhatsAppUrl } from "@/lib/utils";
-import { InstagramIcon } from "@/components/ui/Icons";
+import { InstagramIcon } from "@/components/shared/ui/Icons";
 
 export default function ContactPage() {
   const { brand } = useBrand();
+  const { source, isProductionMode } = usePlatform();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
+
+  if (source !== "d1_tenant" && !isProductionMode) {
+    return <PlatformContactView />;
+  }
 
   const whatsappUrl = buildGeneralWhatsAppUrl(
     message.trim()

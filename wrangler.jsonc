@@ -1,0 +1,47 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dress-saas-platform",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-10",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "dress-saas-platform"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dress-saas-db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "db/migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA_BUCKET",
+      "bucket_name": "dress-saas-media"
+    },
+    {
+      "binding": "PRIVATE_DOCS_BUCKET",
+      "bucket_name": "dress-saas-private-docs"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "TENANT_CACHE",
+      "id": "00000000000000000000000000000000"
+    }
+  ],
+  "vars": {
+    "PLATFORM_PRIMARY_HOSTS": "platform.localhost,localhost,127.0.0.1",
+    "PLATFORM_DEMO_HOSTS": "demo.localhost",
+    "PLATFORM_ROOT_DOMAIN": "localhost:3000",
+    "PREFERRED_PAYMENT_GATEWAY": "razorpay"
+  }
+}

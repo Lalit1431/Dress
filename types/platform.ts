@@ -50,6 +50,39 @@ export type FeatureKey =
   | "couponManagement"
   | "websiteManagement";
 
+export type StorefrontDesignVariant = "basic" | "premium" | "jewellery";
+
+export type BusinessMode = "catalogue_only" | "catalogue_whatsapp" | "ecommerce";
+
+export type JewelleryStyleMode = "both" | "luxury" | "fashion";
+
+export interface JewelleryCraftPillar {
+  badge: string;
+  title: string;
+  detail: string;
+}
+
+export interface JewelleryTemplateConfig {
+  styleMode: JewelleryStyleMode;
+  defaultActiveTab?: "luxury" | "fashion";
+  heroEyebrow?: string;
+  luxuryHeroTitle?: string;
+  luxuryHeroSubtitle?: string;
+  luxuryHeroImage?: string;
+  luxuryHeroAlt?: string;
+  fashionHeroTitle?: string;
+  fashionHeroSubtitle?: string;
+  fashionHeroImage?: string;
+  fashionHeroAlt?: string;
+  atelierBannerEyebrow?: string;
+  atelierBannerTitle?: string;
+  atelierBannerSubtitle?: string;
+  atelierBannerDescription?: string;
+  atelierBannerImage?: string;
+  atelierBannerImageAlt?: string;
+  craftsmanshipPillars?: JewelleryCraftPillar[];
+}
+
 export interface BrandColors {
   primary: string;
   primaryDeep: string;
@@ -109,6 +142,15 @@ export interface BrandConfig {
     locale: string;
   };
   homepage: {
+    designVariant?: StorefrontDesignVariant;
+    templateId?: string;
+    templateVersion?: string;
+    themeId?: string;
+    businessMode?: BusinessMode;
+    defaultLocale?: string;
+    supportedLocales?: string[];
+    overrideBindings?: Record<string, string>;
+    jewelleryTemplate?: JewelleryTemplateConfig;
     announcements: string[];
     basicHero: {
       eyebrow: string;

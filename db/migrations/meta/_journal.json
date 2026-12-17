@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797481249865,
+      "tag": "0000_init_multi_tenant_schema",
+      "breakpoints": true
+    }
+  ]
+}

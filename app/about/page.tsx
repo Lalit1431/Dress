@@ -4,11 +4,17 @@ import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Globe, MessageCircle, Sparkles } from "lucide-react";
-import { useBrand } from "@/components/providers/PlatformProvider";
+import { useBrand, usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { PlatformAboutView } from "@/components/platform/PlatformRouteViews";
 import { buildGeneralWhatsAppUrl } from "@/lib/utils";
 
 export default function AboutPage() {
   const { brand } = useBrand();
+  const { source, isProductionMode } = usePlatform();
+
+  if (source !== "d1_tenant" && !isProductionMode) {
+    return <PlatformAboutView />;
+  }
   const whatsappUrl = buildGeneralWhatsAppUrl(undefined, {
     brandName: brand.businessName,
     whatsappDigits: brand.contact.whatsappDigits,

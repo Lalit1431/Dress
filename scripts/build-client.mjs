@@ -112,9 +112,19 @@ export { ${exportName} as activeClientConfig } from "@/clients/${args.client}/cl
   console.log(`Package:       ${effectivePkg}`);
   console.log(`Static Export: ${args.staticExport ? "enabled (out/)" : "standard (.next/)"}\n`);
 
+  const apiDir = path.join(ROOT, "app", "api");
+  const apiBackupDir = path.join(ROOT, ".tmp-static-api-backup");
+  let movedApiDir = false;
+
   let exitCode = 1;
   try {
     fs.writeFileSync(ACTIVE_CLIENT_FILE, nextActiveFile, "utf8");
+
+    // Static exports cannot include dynamic server API Route Handlers; temporarily park app/api during --export.
+    if (args.staticExport && fs.existsSync(apiDir) && !fs.existsSync(apiBackupDir)) {
+      fs.renameSync(apiDir, apiBackupDir);
+      movedApiDir = true;
+    }
 
     const env = {
       ...process.env,
@@ -141,6 +151,9 @@ export { ${exportName} as activeClientConfig } from "@/clients/${args.client}/cl
       flattenWindowsSegmentFiles(path.join(ROOT, "out"));
     }
   } finally {
+    if (movedApiDir && fs.existsSync(apiBackupDir) && !fs.existsSync(apiDir)) {
+      fs.renameSync(apiBackupDir, apiDir);
+    }
     if (!args.keepActive) {
       fs.writeFileSync(ACTIVE_CLIENT_FILE, originalActiveFile, "utf8");
     }

@@ -1,17 +1,8 @@
 export * from "./platform";
 
-export type CategorySlug =
-  | "lehengas"
-  | "sarees"
-  | "anarkali-suits"
-  | "designer-gowns"
-  | "sharara-sets"
-  | "wedding-wear"
-  | "festive-wear"
-  | "party-wear";
+export type CategorySlug = string;
 
-export type OccasionSlug =
-  "wedding-celebrations" | "festive-moments" | "engagement" | "reception" | "party-evening-wear";
+export type OccasionSlug = string;
 
 export interface ProductColorSwatch {
   name: string;
@@ -32,11 +23,13 @@ export interface Product {
   isNewArrival?: boolean;
   isBestSeller?: boolean;
   isTrending?: boolean;
+  jewelleryLine?: "luxury" | "fashion";
+  metalPurity?: string;
   shortDescription: string;
   craftDetails: string[];
   fabric: string;
   deliveryNote: string;
-  images: [string, string, ...string[]];
+  images: [string, ...string[]];
   colors: ProductColorSwatch[];
   sizes: string[];
 }

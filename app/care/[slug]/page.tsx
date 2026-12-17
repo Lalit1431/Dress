@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight, MessageCircle } from "lucide-react";
-import { InstagramIcon } from "@/components/ui/Icons";
+import { InstagramIcon } from "@/components/shared/ui/Icons";
 import { policyPages } from "@/data/policies";
-import { siteConfig } from "@/config/site";
+import { getStorefrontForCurrentRequest } from "@/lib/storefront/tenant-data";
 import { buildGeneralWhatsAppUrl } from "@/lib/utils";
 
 export function generateStaticParams() {
@@ -18,7 +18,8 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const page = policyPages[slug];
+  const storefront = await getStorefrontForCurrentRequest();
+  const page = storefront?.policies[slug] ?? policyPages[slug];
   if (!page) return { title: "Client Care" };
   return {
     title: page.title,
@@ -28,11 +29,21 @@ export async function generateMetadata({
 
 async function CareContent({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const page = policyPages[slug];
+  const storefront = await getStorefrontForCurrentRequest();
+  if (!storefront) {
+    notFound();
+  }
+  const page = storefront.policies[slug];
 
   if (!page) {
     notFound();
   }
+
+  const whatsappUrl = buildGeneralWhatsAppUrl(undefined, {
+    brandName: storefront.brand.businessName,
+    whatsappDigits: storefront.brand.contact.whatsappDigits,
+    defaultMessage: storefront.brand.contact.whatsappDefaultMessage,
+  });
 
   return (
     <>
@@ -122,7 +133,7 @@ async function CareContent({ params }: { params: Promise<{ slug: string }> }) {
 
       <div className="border-gold/25 mt-12 flex flex-wrap items-center gap-4 border-t pt-8">
         <a
-          href={buildGeneralWhatsAppUrl()}
+          href={whatsappUrl}
           target="_blank"
           rel="noopener noreferrer"
           className="bg-burgundy text-ivory hover:bg-deep-burgundy inline-flex items-center gap-2 px-6 py-3 text-xs font-medium tracking-[0.18em] uppercase"
@@ -131,13 +142,13 @@ async function CareContent({ params }: { params: Promise<{ slug: string }> }) {
           <span>WhatsApp Assistance</span>
         </a>
         <a
-          href={siteConfig.instagram.url}
+          href={storefront.brand.social.instagramUrl}
           target="_blank"
           rel="noopener noreferrer"
           className="border-charcoal/25 text-charcoal hover:border-burgundy hover:text-burgundy inline-flex items-center gap-2 border px-6 py-3 text-xs font-medium tracking-[0.18em] uppercase"
         >
           <InstagramIcon className="h-4 w-4" />
-          <span>{siteConfig.instagram.handle}</span>
+          <span>{storefront.brand.social.instagramHandle}</span>
         </a>
       </div>
     </>

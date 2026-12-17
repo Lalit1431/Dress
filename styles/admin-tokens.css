@@ -1,0 +1,57 @@
+/* Reusable Super Admin Design System Tokens
+ * Scoped separately from customer storefront theme variables.
+ */
+:root {
+  --admin-primary-navy: #0f172a;
+  --admin-secondary-navy: #1e293b;
+  --admin-accent-orange: #f97316;
+  --admin-accent-hover: #ea580c;
+  --admin-accent-soft: #ffedd5;
+  --admin-success: #16a34a;
+  --admin-success-soft: #dcfce7;
+  --admin-warning: #d97706;
+  --admin-warning-soft: #fef3c7;
+  --admin-error: #dc2626;
+  --admin-error-soft: #fee2e2;
+
+  --admin-light-bg: #f8fafc;
+  --admin-light-on-bg: #0f172a;
+  --admin-light-surface: #ffffff;
+  --admin-light-on-surface: #0f172a;
+  --admin-light-surface-subtle: #f1f5f9;
+  --admin-light-on-surface-secondary: #64748b;
+  --admin-light-border: #e2e8f0;
+
+  --admin-dark-bg: #0b1120;
+  --admin-dark-on-bg: #f8fafc;
+  --admin-dark-surface: #0f172a;
+  --admin-dark-on-surface: #f8fafc;
+  --admin-dark-surface-subtle: #1e293b;
+  --admin-dark-on-surface-secondary: #94a3b8;
+  --admin-dark-border: #1e293b;
+
+  --admin-radius-sm: 6px;
+  --admin-radius-md: 8px;
+  --admin-radius-lg: 12px;
+}
+
+.admin-portal-root {
+  font-family: var(--font-admin-sans);
+  --admin-bg: var(--admin-light-bg);
+  --admin-on-bg: var(--admin-light-on-bg);
+  --admin-surface: var(--admin-light-surface);
+  --admin-on-surface: var(--admin-light-on-surface);
+  --admin-surface-subtle: var(--admin-light-surface-subtle);
+  --admin-on-surface-secondary: var(--admin-light-on-surface-secondary);
+  --admin-border: var(--admin-light-border);
+}
+
+.admin-portal-root.dark {
+  --admin-bg: var(--admin-dark-bg);
+  --admin-on-bg: var(--admin-dark-on-bg);
+  --admin-surface: var(--admin-dark-surface);
+  --admin-on-surface: var(--admin-dark-on-surface);
+  --admin-surface-subtle: var(--admin-dark-surface-subtle);
+  --admin-on-surface-secondary: var(--admin-dark-on-surface-secondary);
+  --admin-border: var(--admin-dark-border);
+}

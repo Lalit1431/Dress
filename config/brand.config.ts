@@ -97,6 +97,22 @@ export const THEME_PRESETS: ThemePreset[] = [
       mutedText: "#626E69",
     },
   },
+  {
+    id: "jewellery-ivory-emerald-gold",
+    name: "Ivory, Champagne Gold & Emerald",
+    description: "High jewellery maison palette with luminous ivory, champagne gold and imperial emerald",
+    colors: {
+      primary: "#134E3A",
+      primaryDeep: "#0A2D21",
+      secondary: "#DCE8E2",
+      accent: "#C8A45D",
+      accentLight: "#E2C98E",
+      background: "#FAF7F0",
+      backgroundMuted: "#F1ECE0",
+      text: "#182420",
+      mutedText: "#5B6B64",
+    },
+  },
 ];
 
 function normalizeHex(hex: string | undefined, fallback: string): string {

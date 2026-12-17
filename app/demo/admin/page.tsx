@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isProductionMode } from "@/config/app.config";
-import { AdminDemoDashboard } from "@/components/advanced/AdminDemoDashboard";
+import { AdminDemoDashboard } from "@/components/shared/demo/AdminDemoDashboard";
 
 export const metadata: Metadata = {
   title: "Admin Dashboard Preview (Advanced Demo)",

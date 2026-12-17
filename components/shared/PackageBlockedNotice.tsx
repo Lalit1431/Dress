@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { Lock, ArrowRight } from "lucide-react";
-import { usePackage } from "@/components/providers/PlatformProvider";
+import { usePackage } from "@/components/shared/providers/PlatformProvider";
 import { PACKAGES_CONFIG } from "@/config/packages.config";
 import type { PackageType } from "@/types/platform";
 

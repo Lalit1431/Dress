@@ -1,0 +1,130 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PACKAGES_CONFIG } from "../config/packages.config.ts";
+import { PLATFORM_TRANSLATIONS } from "../config/platform-i18n.ts";
+import {
+  buildPlatformEnquiryWhatsAppUrl,
+  PLATFORM_AGENCY_CONFIG,
+  PLATFORM_TEMPLATE_SHOWCASE,
+  PLATFORM_UPCOMING_CATEGORIES,
+} from "../config/platform-marketing.config.ts";
+import { classifyHostAndRoute, getHostConfigFromEnv } from "../lib/routing/host-classifier.ts";
+import { isPlatformMarketingPath } from "../lib/routing/platform-mode.ts";
+import { TEMPLATE_METADATA_REGISTRY } from "../lib/templates/metadata.ts";
+import { PlatformLandingPage } from "../components/platform/PlatformLandingPage.tsx";
+
+test("Platform showcase references real local assets on disk and aligns with TEMPLATE_METADATA_REGISTRY", () => {
+  for (const item of PLATFORM_TEMPLATE_SHOWCASE) {
+    const deskPath = path.join(process.cwd(), "public", item.desktopImage.replace(/^\//, ""));
+    const mobPath = path.join(process.cwd(), "public", item.mobileImage.replace(/^\//, ""));
+    assert.ok(fs.existsSync(deskPath), `Missing desktop screenshot: ${item.desktopImage}`);
+    assert.ok(fs.existsSync(mobPath), `Missing mobile screenshot: ${item.mobileImage}`);
+
+    if (item.registryTemplateId) {
+      assert.ok(
+        TEMPLATE_METADATA_REGISTRY[item.registryTemplateId],
+        `Missing registry template: ${item.registryTemplateId}`
+      );
+    }
+
+    if (item.status === "available") {
+      assert.ok(item.demoPath?.startsWith("/demo/"), `Missing valid demoPath for ${item.id}`);
+    } else {
+      assert.equal(item.demoPath, undefined, `Coming soon template ${item.id} must not expose broken demoPath`);
+    }
+  }
+
+  assert.equal(PLATFORM_UPCOMING_CATEGORIES.length, 6);
+});
+
+test("PlatformLandingPage SSR renders agency experience cleanly using PACKAGES_CONFIG without DemoControlPanel or fake stats", () => {
+  const html = renderToStaticMarkup(React.createElement(PlatformLandingPage));
+
+  assert.ok(html.includes(PLATFORM_AGENCY_CONFIG.brandName));
+  assert.ok(html.includes("Better Website."));
+  assert.ok(html.includes("data-platform-theme=\"light\""));
+  assert.ok(html.includes(PACKAGES_CONFIG.basic.pricing.oneTimeLabel));
+  assert.ok(html.includes(PACKAGES_CONFIG.premium.pricing.oneTimeLabel));
+  assert.ok(html.includes(PACKAGES_CONFIG.advanced.pricing.oneTimeLabel));
+  assert.ok(html.includes("/demo/designer-dresses"));
+  assert.ok(html.includes("/demo/jewellery-maison"));
+  assert.equal(html.includes("demo-control-panel"), false);
+  assert.equal(html.includes("lh3.googleusercontent.com"), false);
+  assert.equal(html.includes("cdn.tailwindcss.com"), false);
+});
+
+test("Platform light/dark CSS tokens and EN/Marathi dictionaries are complete and non-empty", () => {
+  const tokensCss = fs.readFileSync(
+    path.join(process.cwd(), "styles", "platform-tokens.css"),
+    "utf8"
+  );
+  assert.ok(tokensCss.includes("#ffffff"));
+  assert.ok(tokensCss.includes("#f8fafc"));
+  assert.ok(tokensCss.includes("#ff6b35"));
+  assert.ok(tokensCss.includes("#080f1e"));
+  assert.ok(tokensCss.includes("#111c30"));
+  assert.ok(tokensCss.includes("#162238"));
+
+  assert.deepEqual(
+    Object.keys(PLATFORM_TRANSLATIONS.en).sort(),
+    Object.keys(PLATFORM_TRANSLATIONS.mr).sort()
+  );
+  assert.match(PLATFORM_TRANSLATIONS.mr.hero.titlePrefix, /[\u0900-\u097F]/);
+  assert.match(PLATFORM_TRANSLATIONS.mr.hero.primaryCta, /[\u0900-\u097F]/);
+  assert.equal(PLATFORM_TRANSLATIONS.en.faq.items.length, PLATFORM_TRANSLATIONS.mr.faq.items.length);
+});
+
+test("Platform marketing routes stay strictly isolated from tenant custom domains and production client builds", async () => {
+  assert.equal(isPlatformMarketingPath("/", { isTenantRuntime: false, isProductionMode: false }), true);
+  assert.equal(isPlatformMarketingPath("/templates", { isTenantRuntime: false, isProductionMode: false }), true);
+  assert.equal(isPlatformMarketingPath("/demo/designer-dresses", { isTenantRuntime: false, isProductionMode: false }), false);
+  assert.equal(isPlatformMarketingPath("/", { isTenantRuntime: true, isProductionMode: true }), false);
+  assert.equal(isPlatformMarketingPath("/", { isTenantRuntime: false, isProductionMode: true }), false);
+
+  const hostConfig = getHostConfigFromEnv({
+    PLATFORM_PRIMARY_HOSTS: "platform.ourdomain.com",
+    PLATFORM_DEMO_HOSTS: "demo.ourdomain.com",
+    PLATFORM_ROOT_DOMAIN: "platform.ourdomain.com",
+    NEXT_PUBLIC_APP_MODE: "demo",
+  });
+
+  for (const blockedPath of ["/templates", "/features", "/pricing"]) {
+    const res = await classifyHostAndRoute({
+      requestUrl: `https://shop-a.example${blockedPath}`,
+      hostHeader: "shop-a.example",
+      pathname: blockedPath,
+      hostConfig,
+      resolveTenantByHost: async () => ({
+        status: "verified_active",
+        tenant: {
+          tenantId: "ten_a",
+          tenantSlug: "shop-a",
+          packageId: "premium",
+          hostname: "shop-a.example",
+        },
+      }),
+    });
+    assert.equal(res.action, "reject");
+    assert.equal(res.statusCode, 404);
+  }
+});
+
+test("buildPlatformEnquiryWhatsAppUrl routes to agency sales WhatsApp and excludes boutique number", () => {
+  const url = buildPlatformEnquiryWhatsAppUrl({
+    fullName: "Neha Kulkarni",
+    businessName: "Kulkarni Silk Studio",
+    category: "Fashion & Boutiques",
+    phone: "+91 98765 43210",
+    email: "neha@silkstudio.in",
+    templateName: "Designer Dresses",
+    planName: "Premium (₹10,000)",
+    message: "Need Marathi and English storefront.",
+  });
+  assert.ok(url.startsWith(`https://wa.me/${PLATFORM_AGENCY_CONFIG.whatsappDigits}?text=`));
+  assert.equal(url.includes("916355216050"), false);
+  assert.ok(decodeURIComponent(url).includes("Kulkarni Silk Studio"));
+});

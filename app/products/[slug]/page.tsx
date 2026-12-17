@@ -3,13 +3,46 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
-import { getProductBySlug, products } from "@/data/products";
-import { ProductDetailClient } from "@/components/product/ProductDetailClient";
-import { ProductCard } from "@/components/product/ProductCard";
-import { ProductCardSkeleton } from "@/components/ui/Skeleton";
+import { products as staticProducts } from "@/data/products";
+import { isDemoMode } from "@/config/app.config";
+import { demoJewelleryProducts } from "@/clients/demo-jewellery/products";
+import {
+  assertStorefrontFeature,
+  getStorefrontForCurrentRequest,
+  getStorefrontProductBySlug,
+} from "@/lib/storefront/tenant-data";
+import { ProductDetailClient } from "@/components/shared/product/ProductDetailClient";
+import { ProductCard } from "@/components/shared/product/ProductCard";
+import { ProductCardSkeleton } from "@/components/shared/ui/Skeleton";
 
 export function generateStaticParams() {
-  return products.map((p) => ({ slug: p.slug }));
+  const base = staticProducts.map((p) => ({ slug: p.slug }));
+  if (!isDemoMode()) return base;
+  const seen = new Set(base.map((b) => b.slug));
+  for (const p of demoJewelleryProducts) {
+    if (!seen.has(p.slug)) {
+      base.push({ slug: p.slug });
+      seen.add(p.slug);
+    }
+  }
+  return base;
+}
+
+function resolveProductData(
+  storefront: NonNullable<Awaited<ReturnType<typeof getStorefrontForCurrentRequest>>>,
+  slug: string
+) {
+  const direct = getStorefrontProductBySlug(storefront, slug);
+  if (direct) {
+    return { product: direct, isDemoJewellery: false };
+  }
+  if (storefront.mode === "demo") {
+    const fallback = demoJewelleryProducts.find((p) => p.slug === slug);
+    if (fallback) {
+      return { product: fallback, isDemoJewellery: true };
+    }
+  }
+  return null;
 }
 
 export async function generateMetadata({
@@ -18,10 +51,15 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const product = getProductBySlug(slug);
-  if (!product) {
+  const storefront = await getStorefrontForCurrentRequest();
+  if (!storefront) {
     return { title: "Product Not Found" };
   }
+  const resolved = resolveProductData(storefront, slug);
+  if (!resolved) {
+    return { title: "Product Not Found" };
+  }
+  const { product } = resolved;
   return {
     title: product.name,
     description: product.shortDescription,
@@ -33,13 +71,23 @@ export async function generateMetadata({
 
 async function ProductContent({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const product = getProductBySlug(slug);
-
-  if (!product) {
+  const storefront = await getStorefrontForCurrentRequest();
+  if (!storefront) {
     notFound();
   }
 
-  const related = products.filter((p) => p.id !== product.id).slice(0, 4);
+  const featureCheck = assertStorefrontFeature(storefront, "productDetails");
+  if (!featureCheck.ok) {
+    notFound();
+  }
+
+  const resolved = resolveProductData(storefront, slug);
+  if (!resolved) {
+    notFound();
+  }
+  const { product, isDemoJewellery } = resolved;
+  const relatedPool = isDemoJewellery ? demoJewelleryProducts : storefront.products;
+  const related = relatedPool.filter((p) => p.id !== product.id).slice(0, 4);
 
   return (
     <>
