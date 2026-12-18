@@ -17,53 +17,6 @@ import { usePlatformAppearance } from "../PlatformThemeProvider";
 
 const LANDING_TEMPLATE_IDS = new Set(["designer-dresses", "jewellery-maison"]);
 
-function LiveTemplateCardPreview({
-  src,
-  title,
-}: {
-  src: string;
-  title: string;
-}) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.38);
-
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const update = () => {
-      if (el.clientWidth > 0) {
-        setScale(el.clientWidth / 1440);
-      }
-    };
-    update();
-    if (typeof ResizeObserver === "undefined") {
-      window.addEventListener("resize", update);
-      return () => window.removeEventListener("resize", update);
-    }
-    const observer = new ResizeObserver(update);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-[#3D0D17]">
-      <iframe
-        src={src}
-        title={title}
-        tabIndex={-1}
-        loading="lazy"
-        style={{
-          width: "1440px",
-          height: "900px",
-          transform: `scale(${scale})`,
-          transformOrigin: "top left",
-        }}
-        className="pointer-events-none block border-0"
-      />
-    </div>
-  );
-}
-
 export function TemplateMarketplaceSection() {
   const { lang, t } = usePlatformAppearance();
   const router = useRouter();
@@ -150,22 +103,14 @@ export function TemplateMarketplaceSection() {
                 >
                   <div className="relative border-b border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] p-4 sm:p-5">
                     <div className="relative aspect-video overflow-hidden rounded-[12px] border border-[var(--platform-border)] bg-[#f9f5ef]">
-                      {tpl.id === "jewellery-maison" && tpl.demoPath ? (
-                        <LiveTemplateCardPreview
-                          src={`${tpl.demoPath}?embed=1&pkg=premium&theme=${encodeURIComponent(
-                            tpl.defaultThemePresetId || "royal-maharashtrian"
-                          )}`}
-                          title={`${tpl.name} desktop preview`}
-                        />
-                      ) : (
-                        <Image
-                          src={tpl.desktopImage}
-                          alt={`${tpl.name} desktop preview`}
-                          fill
-                          sizes="(max-width: 1024px) 92vw, 720px"
-                          className="object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
-                        />
-                      )}
+                      <Image
+                        src={tpl.desktopImage}
+                        alt={`${tpl.name} desktop preview`}
+                        fill
+                        loading="lazy"
+                        sizes="(max-width: 1024px) 92vw, 720px"
+                        className="object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
+                      />
                     </div>
                     <div className="absolute right-8 bottom-7 hidden w-28 overflow-hidden rounded-[10px] border-2 border-[var(--platform-border)] bg-[var(--platform-card)] shadow-xl sm:block lg:w-32">
                       <div className="relative aspect-[9/15] w-full">

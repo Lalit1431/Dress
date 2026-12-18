@@ -1,20 +1,38 @@
 "use client";
 
 import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import { usePlatformLandingMotion } from "@/hooks/usePlatformLandingMotion";
 import type { PackageType } from "@/types/platform";
 import { PlatformShell } from "./PlatformShell";
-import { AdminShowcaseSection } from "./sections/AdminShowcaseSection";
-import { CustomizationShowcaseSection } from "./sections/CustomizationShowcaseSection";
-import { FaqAccordionSection } from "./sections/FaqAccordionSection";
-import { FeaturesBentoSection } from "./sections/FeaturesBentoSection";
 import { HighlightsStrip } from "./sections/HighlightsStrip";
-import { HowItWorksSection } from "./sections/HowItWorksSection";
-import { LeadEnquirySection } from "./sections/LeadEnquirySection";
-import { LiveDemoSection } from "./sections/LiveDemoSection";
 import { PlatformHeroSection } from "./sections/PlatformHeroSection";
-import { PricingSection } from "./sections/PricingSection";
 import { TemplateMarketplaceSection } from "./sections/TemplateMarketplaceSection";
+
+const LiveDemoSection = dynamic(() =>
+  import("./sections/LiveDemoSection").then((m) => m.LiveDemoSection)
+);
+const FeaturesBentoSection = dynamic(() =>
+  import("./sections/FeaturesBentoSection").then((m) => m.FeaturesBentoSection)
+);
+const CustomizationShowcaseSection = dynamic(() =>
+  import("./sections/CustomizationShowcaseSection").then((m) => m.CustomizationShowcaseSection)
+);
+const PricingSection = dynamic(() =>
+  import("./sections/PricingSection").then((m) => m.PricingSection)
+);
+const HowItWorksSection = dynamic(() =>
+  import("./sections/HowItWorksSection").then((m) => m.HowItWorksSection)
+);
+const AdminShowcaseSection = dynamic(() =>
+  import("./sections/AdminShowcaseSection").then((m) => m.AdminShowcaseSection)
+);
+const FaqAccordionSection = dynamic(() =>
+  import("./sections/FaqAccordionSection").then((m) => m.FaqAccordionSection)
+);
+const LeadEnquirySection = dynamic(() =>
+  import("./sections/LeadEnquirySection").then((m) => m.LeadEnquirySection)
+);
 
 function PlatformLandingInner() {
   const scopeRef = usePlatformLandingMotion();

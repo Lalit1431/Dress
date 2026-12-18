@@ -104,7 +104,7 @@ export function FeaturesBentoSection() {
               <div className="overflow-hidden rounded-[10px] border border-[var(--platform-border)] bg-white">
                 <div className="relative aspect-[16/10] w-full">
                   <Image
-                    src="/images/platform/designer-dresses-desktop.png"
+                    src="/images/platform/designer-dresses-desktop.webp"
                     alt="Designer Dresses template preview"
                     fill
                     sizes="(max-width: 768px) 45vw, 320px"

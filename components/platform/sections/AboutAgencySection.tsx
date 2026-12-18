@@ -100,7 +100,7 @@ export function AboutAgencySection() {
                 <div className="overflow-hidden rounded-[14px] border border-[var(--platform-border)] bg-white shadow-sm">
                   <div className="relative aspect-[16/10] w-full">
                     <Image
-                      src="/images/platform/designer-dresses-desktop.png"
+                      src="/images/platform/designer-dresses-desktop.webp"
                       alt="Fashion storefront preview"
                       fill
                       priority

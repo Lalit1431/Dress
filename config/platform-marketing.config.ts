@@ -127,8 +127,8 @@ export const PLATFORM_TEMPLATE_SHOWCASE: PlatformTemplateShowcaseItem[] = [
     demoPath: "/demo/designer-dresses",
     demoTemplateParam: "fashion",
     defaultThemePresetId: "burgundy-gold",
-    desktopImage: "/images/platform/designer-dresses-desktop.png",
-    mobileImage: "/images/platform/designer-dresses-mobile.png",
+    desktopImage: "/images/platform/designer-dresses-desktop.webp",
+    mobileImage: "/images/platform/designer-dresses-mobile.webp",
     shortDescription:
       "Ivory, burgundy and champagne gold editorial couture storefront with GSAP hero motion, collection filtering, wishlist, shopping bag and WhatsApp ordering.",
     shortDescriptionMr:
@@ -173,8 +173,8 @@ export const PLATFORM_TEMPLATE_SHOWCASE: PlatformTemplateShowcaseItem[] = [
     demoPath: "/demo/basic-essential",
     demoTemplateParam: "fashion",
     defaultThemePresetId: "modern-monochrome",
-    desktopImage: "/images/platform/basic-essential-desktop.png",
-    mobileImage: "/images/platform/basic-essential-mobile.png",
+    desktopImage: "/images/platform/basic-essential-desktop.webp",
+    mobileImage: "/images/platform/basic-essential-mobile.webp",
     shortDescription:
       "Clean, lightweight static-friendly catalogue storefront engineered for fast loading, clear categories and instant WhatsApp product enquiries.",
     shortDescriptionMr:
