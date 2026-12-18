@@ -97,7 +97,7 @@ export function PlatformHeroSection() {
             </div>
             <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#f9f5ef]">
               <Image
-                src="/images/platform/designer-dresses-desktop.png"
+                src="/images/platform/designer-dresses-desktop.webp"
                 alt="Designer Dresses desktop website template screenshot"
                 fill
                 priority
@@ -143,7 +143,7 @@ export function PlatformHeroSection() {
             </div>
             <div className="relative aspect-[9/15] w-full bg-[#f9f5ef]">
               <Image
-                src="/images/platform/designer-dresses-mobile.png"
+                src="/images/platform/designer-dresses-mobile.webp"
                 alt="Mobile responsive storefront template preview"
                 fill
                 sizes="176px"

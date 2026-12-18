@@ -135,7 +135,8 @@ async function CollectionContent({ params }: { params: Promise<{ slug: string }>
           {collection.subtitle}
         </p>
         <p className="text-muted-text mt-2 text-[11px] tracking-[0.16em] uppercase">
-          {collection.isDemoJewelleryCollection || storefront.businessMode === "catalogue_whatsapp"
+          {collection.isDemoJewelleryCollection ||
+          storefront.brand.industry === "jewellery"
             ? storefront.mode === "demo"
               ? "Sample bridal catalogue · Direct WhatsApp enquiry"
               : "Curated bridal catalogue · Direct WhatsApp enquiry"
