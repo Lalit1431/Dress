@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, Maximize2, X } from "lucide-react";
 import { getDefaultThemeForTemplate } from "@/config/brand.config";
+import { trackGaEvent } from "@/lib/analytics/ga4";
 import { PACKAGE_ORDER } from "@/config/packages.config";
 import {
   PLATFORM_TEMPLATE_SHOWCASE,
@@ -249,7 +250,10 @@ export function TemplateMarketplaceSection() {
                               href={demoHref}
                               onMouseEnter={() => router.prefetch(demoHref)}
                               onFocus={() => router.prefetch(demoHref)}
-                              onClick={() => setLoadingDemoId(tpl.id)}
+                              onClick={() => {
+                                trackGaEvent("view_live_demo", { template_id: tpl.id });
+                                setLoadingDemoId(tpl.id);
+                              }}
                               className="inline-flex min-h-[48px] items-center gap-2 rounded-[10px] bg-[var(--platform-accent)] px-5 py-2.5 text-[14px] font-semibold text-[var(--platform-on-accent)] transition-colors hover:bg-[var(--platform-accent-hover)] focus:ring-2 focus:ring-[var(--platform-accent)] focus:outline-none"
                             >
                               <span>{t.marketplace.viewLiveDemo}</span>

@@ -11,6 +11,7 @@ import {
   PLATFORM_TEMPLATE_SHOWCASE,
 } from "@/config/platform-marketing.config";
 import { cn } from "@/lib/utils";
+import { PlatformAnalytics } from "./PlatformAnalytics";
 import { PlatformThemeProvider, usePlatformAppearance } from "./PlatformThemeProvider";
 
 function PlatformShellInner({ children }: { children: React.ReactNode }) {
@@ -321,6 +322,7 @@ function PlatformShellInner({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </footer>
+      <PlatformAnalytics />
     </div>
   );
 }
