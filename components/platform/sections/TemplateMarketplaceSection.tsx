@@ -103,24 +103,93 @@ export function TemplateMarketplaceSection() {
                 >
                   <div className="relative border-b border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] p-4 sm:p-5">
                     <div className="relative aspect-video overflow-hidden rounded-[12px] border border-[var(--platform-border)] bg-[#f9f5ef]">
-                      <Image
-                        src={tpl.desktopImage}
-                        alt={`${tpl.name} desktop preview`}
-                        fill
-                        loading="lazy"
-                        sizes="(max-width: 1024px) 92vw, 720px"
-                        className="object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
-                      />
+                      {tpl.id === "jewellery-maison" ? (
+                        <div
+                          aria-label={`${tpl.name} desktop website preview`}
+                          className="flex h-full w-full flex-col bg-[#541522] text-[#FFF8EC]"
+                        >
+                          <div className="flex items-center justify-between border-b border-[#C5A059]/30 bg-[#3D0D17] px-3 py-1.5 text-[7px] font-semibold tracking-wider text-[#DFC48C] uppercase">
+                            <span>RAJWADA JEWELLERY</span>
+                            <div className="hidden gap-2 text-[#FFF8EC]/80 sm:flex">
+                              <span>HOME</span>
+                              <span>COLLECTIONS</span>
+                              <span>BRIDAL</span>
+                            </div>
+                            <span className="rounded bg-[#C5A059] px-1.5 py-0.5 text-[6px] text-[#171717]">
+                              WHATSAPP
+                            </span>
+                          </div>
+                          <div className="m-2.5 grid flex-1 grid-cols-12 items-center gap-2.5 rounded-lg border border-[#C5A059]/50 bg-[#3D0D17]/80 p-3">
+                            <div className="col-span-6 flex flex-col gap-1.5">
+                              <span className="text-[6px] tracking-[0.18em] text-[#DFC48C] uppercase">
+                                ROYAL MAHARASHTRIAN BRIDAL
+                              </span>
+                              <p className="font-display text-[13px] leading-tight text-[#DFC48C] uppercase sm:text-[15px]">
+                                RAJWADA JEWELLERY
+                              </p>
+                              <div className="mt-1 flex gap-1.5">
+                                <span className="rounded bg-[#C5A059] px-2 py-0.5 text-[6px] font-bold text-[#171717]">
+                                  EXPLORE
+                                </span>
+                                <span className="rounded border border-[#C5A059]/50 px-2 py-0.5 text-[6px] text-[#FFF8EC]">
+                                  ENQUIRY
+                                </span>
+                              </div>
+                            </div>
+                            <div className="relative col-span-6 aspect-[4/3] overflow-hidden rounded-md border border-[#C5A059]/40">
+                              <Image
+                                src={tpl.desktopImage}
+                                alt={`${tpl.name} desktop preview`}
+                                fill
+                                loading="lazy"
+                                sizes="(max-width: 1024px) 45vw, 320px"
+                                className="object-cover object-center"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <Image
+                          src={tpl.desktopImage}
+                          alt={`${tpl.name} desktop preview`}
+                          fill
+                          loading="lazy"
+                          sizes="(max-width: 1024px) 92vw, 720px"
+                          className="object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
+                        />
+                      )}
                     </div>
                     <div className="absolute right-8 bottom-7 hidden w-28 overflow-hidden rounded-[10px] border-2 border-[var(--platform-border)] bg-[var(--platform-card)] shadow-xl sm:block lg:w-32">
                       <div className="relative aspect-[9/15] w-full">
-                        <Image
-                          src={tpl.mobileImage}
-                          alt={`${tpl.name} mobile preview`}
-                          fill
-                          sizes="128px"
-                          className="object-cover object-top"
-                        />
+                        {tpl.id === "jewellery-maison" ? (
+                          <div className="flex h-full w-full flex-col justify-between bg-[#541522] p-2 text-[#FFF8EC]">
+                            <div className="border-b border-[#C5A059]/30 pb-1 text-center text-[6px] font-bold tracking-wider text-[#DFC48C]">
+                              RAJWADA
+                            </div>
+                            <div className="relative my-1.5 flex-1 overflow-hidden rounded border border-[#C5A059]/40">
+                              <Image
+                                src={tpl.mobileImage}
+                                alt={`${tpl.name} mobile preview`}
+                                fill
+                                loading="lazy"
+                                sizes="128px"
+                                className="object-cover object-center"
+                              />
+                            </div>
+                            <div className="rounded bg-[#C5A059] py-0.5 text-center text-[6px] font-bold text-[#171717]">
+                              EXPLORE
+                            </div>
+                          </div>
+                        ) : (
+                          <Image
+                            src={tpl.mobileImage}
+                            alt={`${tpl.name} mobile preview`}
+                            fill
+                            loading="lazy"
+                            sizes="128px"
+                            className="object-cover object-top"
+                          />
+                        )}
                       </div>
                     </div>
                   </div>
