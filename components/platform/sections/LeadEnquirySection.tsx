@@ -8,6 +8,7 @@ import {
   PLATFORM_AGENCY_CONFIG,
   PLATFORM_TEMPLATE_SHOWCASE,
 } from "@/config/platform-marketing.config";
+import { trackGaEvent } from "@/lib/analytics/ga4";
 import { validateEmail } from "@/lib/validation";
 import type { PackageType } from "@/types/platform";
 import { usePlatformAppearance } from "../PlatformThemeProvider";
@@ -118,6 +119,10 @@ export function LeadEnquirySection({
     }
 
     // Static Cloudflare Pages mode: open WhatsApp directly & show handoff readiness
+    trackGaEvent("generate_lead", {
+      template_id: templateId,
+      plan_id: effectivePlan,
+    });
     if (typeof window !== "undefined") {
       window.open(whatsappUrl, "_blank", "noopener,noreferrer");
     }
@@ -150,6 +155,7 @@ export function LeadEnquirySection({
               href={`https://wa.me/${PLATFORM_AGENCY_CONFIG.whatsappDigits}`}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => trackGaEvent("whatsapp_click", { source: "contact_section" })}
               className={`${CTA_BUTTON_BASE} border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] text-[var(--platform-text)] hover:border-[var(--platform-accent)] hover:bg-[var(--platform-surface-subtle)]`}
             >
               <MessageCircle
