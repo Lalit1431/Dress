@@ -33,8 +33,8 @@ export function KPICard({
       data-component-variant="elevated"
       onClick={onClick}
       className={cn(
-        "flex h-full flex-col justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-white p-4 transition-colors dark:border-[#1E293B] dark:bg-[#0F172A]",
-        interactive && "cursor-pointer hover:border-[#F97316]",
+        "flex h-full flex-col justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-white p-4 transition-colors dark:border-[#1E3557] dark:bg-[#102544]",
+        interactive && "cursor-pointer hover:border-[#FF7900]",
         className
       )}
     >
@@ -42,12 +42,12 @@ export function KPICard({
         <span className="text-[12px] font-medium leading-4 tracking-[0.1px] text-[#64748B] dark:text-[#94A3B8]">
           {label}
         </span>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[#F1F5F9] text-[#0F172A] dark:bg-[#1E293B] dark:text-[#F8FAFC]">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[#F1F5F9] text-[#102544] dark:bg-[#1E3557] dark:text-[#F8FAFC]">
           <Icon className="h-4 w-4" aria-hidden="true" />
         </span>
       </header>
       <div className="flex items-baseline justify-between gap-2">
-        <p className="text-[24px] font-semibold leading-8 tracking-[-0.4px] text-[#0F172A] tabular-nums dark:text-[#F8FAFC]">
+        <p className="text-[24px] font-semibold leading-8 tracking-[-0.4px] text-[#102544] tabular-nums dark:text-[#F8FAFC]">
           {value}
         </p>
         {badgeText ? (

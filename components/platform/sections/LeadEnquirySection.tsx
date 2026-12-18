@@ -131,7 +131,7 @@ export function LeadEnquirySection({
           <div className="flex flex-wrap gap-3 pt-1">
             <a
               href="#platform-enquiry-form"
-              className="platform-cta-btn rounded-[10px] bg-[#FF6B35] px-6 text-[#080F1E] transition-colors hover:bg-[#EA580C]"
+              className="platform-cta-btn rounded-[10px] bg-[var(--platform-accent)] px-6 text-[var(--platform-on-accent)] transition-colors hover:bg-[var(--platform-accent-hover)]"
             >
               {t.enquiry.primaryCta}
             </a>
@@ -139,9 +139,9 @@ export function LeadEnquirySection({
               href={`https://wa.me/${PLATFORM_AGENCY_CONFIG.whatsappDigits}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="platform-cta-btn rounded-[10px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-6 text-[var(--platform-text)] transition-colors hover:border-[#FF6B35]"
+              className="platform-cta-btn rounded-[10px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-6 text-[var(--platform-text)] transition-colors hover:border-[var(--platform-accent)]"
             >
-              <MessageCircle className="h-4 w-4 text-[#FF6B35]" aria-hidden="true" />
+              <MessageCircle className="h-4 w-4 text-[var(--platform-accent)]" aria-hidden="true" />
               <span>{t.enquiry.whatsappCta}</span>
             </a>
           </div>
@@ -174,7 +174,7 @@ export function LeadEnquirySection({
                   href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-[10px] bg-[#FF6B35] px-5 py-3 text-[14px] font-semibold text-[#080F1E] transition-colors hover:bg-[#EA580C]"
+                  className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--platform-accent)] px-5 py-3 text-[14px] font-semibold text-[var(--platform-on-accent)] transition-colors hover:bg-[var(--platform-accent-hover)]"
                 >
                   <MessageCircle className="h-4 w-4" aria-hidden="true" />
                   <span>{t.enquiry.openWhatsAppReady}</span>
@@ -212,7 +212,7 @@ export function LeadEnquirySection({
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder={t.enquiry.fullNamePlaceholder}
                   aria-invalid={Boolean(errors.fullName)}
-                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[#FF6B35] focus:outline-none"
+                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
                 />
                 {errors.fullName ? (
                   <span role="alert" className="text-[12px] text-red-600 dark:text-red-400">
@@ -231,7 +231,7 @@ export function LeadEnquirySection({
                   onChange={(e) => setBusinessName(e.target.value)}
                   placeholder={t.enquiry.businessNamePlaceholder}
                   aria-invalid={Boolean(errors.businessName)}
-                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[#FF6B35] focus:outline-none"
+                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
                 />
                 {errors.businessName ? (
                   <span role="alert" className="text-[12px] text-red-600 dark:text-red-400">
@@ -247,7 +247,7 @@ export function LeadEnquirySection({
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[#FF6B35] focus:outline-none"
+                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
                 >
                   <option>Fashion &amp; Boutiques</option>
                   <option>Jewellery</option>
@@ -267,7 +267,7 @@ export function LeadEnquirySection({
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder={t.enquiry.phonePlaceholder}
                   aria-invalid={Boolean(errors.phone)}
-                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[#FF6B35] focus:outline-none"
+                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
                 />
                 {errors.phone ? (
                   <span role="alert" className="text-[12px] text-red-600 dark:text-red-400">
@@ -286,7 +286,7 @@ export function LeadEnquirySection({
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={t.enquiry.emailPlaceholder}
                   aria-invalid={Boolean(errors.email)}
-                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[#FF6B35] focus:outline-none"
+                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
                 />
                 {errors.email ? (
                   <span role="alert" className="text-[12px] text-red-600 dark:text-red-400">
@@ -303,7 +303,7 @@ export function LeadEnquirySection({
                   <select
                     value={templateId}
                     onChange={(e) => setTemplateId(e.target.value)}
-                    className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[#FF6B35] focus:outline-none"
+                    className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
                   >
                     {PLATFORM_TEMPLATE_SHOWCASE.map((tpl) => (
                       <option key={tpl.id} value={tpl.id}>
@@ -320,7 +320,7 @@ export function LeadEnquirySection({
                   <select
                     value={effectivePlan}
                     onChange={(e) => setPlan(e.target.value as PackageType)}
-                    className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[#FF6B35] focus:outline-none"
+                    className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
                   >
                     {PACKAGE_ORDER.map((pkgId) => (
                       <option key={pkgId} value={pkgId}>
@@ -341,7 +341,7 @@ export function LeadEnquirySection({
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder={t.enquiry.messagePlaceholder}
                   aria-invalid={Boolean(errors.message)}
-                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[#FF6B35] focus:outline-none"
+                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
                 />
                 {errors.message ? (
                   <span role="alert" className="text-[12px] text-red-600 dark:text-red-400">
@@ -353,7 +353,7 @@ export function LeadEnquirySection({
               <button
                 type="submit"
                 disabled={submitting}
-                className="platform-cta-btn cursor-pointer rounded-[10px] bg-[#FF6B35] px-6 text-[#080F1E] transition-colors hover:bg-[#EA580C] focus:ring-2 focus:ring-[#FF6B35] focus:ring-offset-2 focus:outline-none disabled:opacity-60 sm:col-span-2"
+                className="platform-cta-btn cursor-pointer rounded-[10px] bg-[var(--platform-accent)] px-6 text-[var(--platform-on-accent)] transition-colors hover:bg-[var(--platform-accent-hover)] focus:ring-2 focus:ring-[var(--platform-accent)] focus:ring-offset-2 focus:outline-none disabled:opacity-60 sm:col-span-2"
               >
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
                 <span>{submitting ? t.enquiry.submittingBtn : t.enquiry.submitBtn}</span>

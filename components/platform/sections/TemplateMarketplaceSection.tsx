@@ -92,9 +92,9 @@ export function TemplateMarketplaceSection() {
                 data-testid={`tpl-filter-${tab.id}`}
                 onClick={() => setActiveFilter(tab.id)}
                 className={cn(
-                  "cursor-pointer rounded-full px-4 py-2 text-[13px] font-semibold transition-colors focus:ring-2 focus:ring-[#FF6B35] focus:outline-none",
+                  "cursor-pointer rounded-full px-4 py-2 text-[13px] font-semibold transition-colors focus:ring-2 focus:ring-[var(--platform-accent)] focus:outline-none",
                   active
-                    ? "bg-[#FF6B35] text-[#080F1E]"
+                    ? "bg-[var(--platform-accent)] text-[var(--platform-on-accent)]"
                     : "border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] text-[var(--platform-text-secondary)] hover:text-[var(--platform-text)]"
                 )}
               >
@@ -185,7 +185,7 @@ export function TemplateMarketplaceSection() {
                         {isAvailable && tpl.demoPath ? (
                           <Link
                             href={tpl.demoPath}
-                            className="inline-flex min-h-[48px] items-center rounded-[10px] bg-[#FF6B35] px-5 py-2.5 text-[14px] font-semibold text-[#080F1E] transition-colors hover:bg-[#EA580C] focus:ring-2 focus:ring-[#FF6B35] focus:outline-none"
+                            className="inline-flex min-h-[48px] items-center rounded-[10px] bg-[var(--platform-accent)] px-5 py-2.5 text-[14px] font-semibold text-[var(--platform-on-accent)] transition-colors hover:bg-[var(--platform-accent-hover)] focus:ring-2 focus:ring-[var(--platform-accent)] focus:outline-none"
                           >
                             {t.marketplace.viewLiveDemo}
                           </Link>
@@ -196,7 +196,7 @@ export function TemplateMarketplaceSection() {
                         )}
                         <Link
                           href={`/templates/${tpl.id}`}
-                          className="inline-flex min-h-[48px] items-center rounded-[10px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-5 py-2.5 text-[14px] font-semibold text-[var(--platform-text)] transition-colors hover:bg-[var(--platform-surface-subtle)] focus:ring-2 focus:ring-[#FF6B35] focus:outline-none"
+                          className="inline-flex min-h-[48px] items-center rounded-[10px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-5 py-2.5 text-[14px] font-semibold text-[var(--platform-text)] transition-colors hover:bg-[var(--platform-surface-subtle)] focus:ring-2 focus:ring-[var(--platform-accent)] focus:outline-none"
                         >
                           {t.marketplace.viewDetails}
                         </Link>
@@ -206,7 +206,7 @@ export function TemplateMarketplaceSection() {
                         type="button"
                         onClick={() => setExpandedItem(tpl)}
                         aria-label={`Preview ${tpl.name}`}
-                        className="cursor-pointer rounded-[10px] border border-[var(--platform-border)] p-3 text-[var(--platform-text-muted)] transition-colors hover:border-[#FF6B35] hover:text-[var(--platform-text)] focus:ring-2 focus:ring-[#FF6B35] focus:outline-none"
+                        className="cursor-pointer rounded-[10px] border border-[var(--platform-border)] p-3 text-[var(--platform-text-muted)] transition-colors hover:border-[var(--platform-accent)] hover:text-[var(--platform-text)] focus:ring-2 focus:ring-[var(--platform-accent)] focus:outline-none"
                       >
                         <Maximize2 className="h-4.5 w-4.5" aria-hidden="true" />
                       </button>

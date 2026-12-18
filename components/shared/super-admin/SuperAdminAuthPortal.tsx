@@ -12,7 +12,6 @@ import {
   HardDrive,
   Info,
   KeyRound,
-  Layers,
   Loader2,
   Lock,
   LogOut,
@@ -23,6 +22,7 @@ import {
   ShieldCheck,
   Sun,
 } from "lucide-react";
+import { PlatformLogo } from "@/components/shared/PlatformLogo";
 import { adminApiFetch, setInMemoryCsrfToken } from "@/components/shared/store-admin/clientApi";
 import { cn } from "@/lib/utils";
 import { ADMIN_AUTH_TRANSLATIONS, type AdminAuthLang } from "./adminAuthI18n";
@@ -332,9 +332,9 @@ export function SuperAdminAuthPortal({
         theme === "dark" ? "dark" : ""
       )}
     >
-      <div className="grid min-h-screen grid-cols-1 bg-[#F8FAFC] text-[#0F172A] lg:grid-cols-12 dark:bg-[#0B1120] dark:text-[#F8FAFC]">
+      <div className="grid min-h-screen grid-cols-1 bg-[#FFFFFF] text-[#102544] lg:grid-cols-12 dark:bg-[#0B1220] dark:text-[#F8FAFC]">
         {/* Left 5/12 Brand & Animated Control-Plane Panel */}
-        <aside className="relative flex flex-col justify-between overflow-hidden border-b border-[#1E293B] bg-[#0F172A] p-6 text-[#F8FAFC] sm:p-8 lg:col-span-5 lg:border-r lg:border-b-0 lg:p-10 xl:p-12">
+        <aside className="relative flex flex-col justify-between overflow-hidden border-b border-[#1E3557] bg-[#102544] p-6 text-[#F8FAFC] sm:p-8 lg:col-span-5 lg:border-r lg:border-b-0 lg:p-10 xl:p-12">
           {/* Subtle architectural grid & ambient glow */}
           <div
             aria-hidden="true"
@@ -353,7 +353,7 @@ export function SuperAdminAuthPortal({
                 : { x: [0, 22, -10, 0], y: [0, -18, 12, 0], scale: [1, 1.08, 0.96, 1] }
             }
             transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
-            className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[#F97316]/15 blur-3xl"
+            className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[#FF7900]/15 blur-3xl"
           />
           <motion.div
             aria-hidden="true"
@@ -370,9 +370,9 @@ export function SuperAdminAuthPortal({
             <div className="flex items-center gap-3.5">
               <motion.div
                 whileHover={shouldReduceMotion ? undefined : { scale: 1.05, rotate: -3 }}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-[#F97316] text-[#0F172A] shadow-lg shadow-[#F97316]/25"
+                className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-white/15 bg-[#102544] shadow-lg shadow-[#FF7900]/20"
               >
-                <Layers className="h-5 w-5" aria-hidden="true" />
+                <PlatformLogo variant="icon" alt={platformBrandName} className="h-11 w-11 rounded-none" />
               </motion.div>
               <div>
                 <p className="text-[17px] leading-[24px] font-semibold tracking-[-0.1px] text-[#F8FAFC]">
@@ -384,7 +384,7 @@ export function SuperAdminAuthPortal({
               </div>
             </div>
 
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#334155]/60 bg-[#1E293B]/90 px-3 py-1 font-[family-name:var(--font-admin-mono)] text-[12px] leading-[18px] text-[#F8FAFC]">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#334155]/60 bg-[#1E3557]/90 px-3 py-1 font-[family-name:var(--font-admin-mono)] text-[12px] leading-[18px] text-[#F8FAFC]">
               <span className="relative flex h-2 w-2" aria-hidden="true">
                 {!shouldReduceMotion ? (
                   <motion.span
@@ -400,7 +400,7 @@ export function SuperAdminAuthPortal({
           </div>
 
           <div className="relative z-10 my-8 flex max-w-xl flex-col gap-5 lg:my-10">
-            <span className="inline-flex items-center gap-1.5 self-start rounded-[8px] border border-[#334155]/50 bg-[#1E293B] px-3 py-1 text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#F97316]">
+            <span className="inline-flex items-center gap-1.5 self-start rounded-[8px] border border-[#334155]/50 bg-[#1E3557] px-3 py-1 text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#FF7900]">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t.restrictedInfraBadge}</span>
             </span>
@@ -414,19 +414,19 @@ export function SuperAdminAuthPortal({
             </p>
 
             {/* Animated Control-Plane Architecture Signal Topology */}
-            <div className="rounded-[12px] border border-[#1E293B] bg-[#0B1120]/70 p-4 backdrop-blur-sm">
+            <div className="rounded-[12px] border border-[#1E3557] bg-[#0B1220]/70 p-4 backdrop-blur-sm">
               <div className="relative grid grid-cols-3 items-center gap-2">
                 {!shouldReduceMotion ? (
                   <motion.div
                     aria-hidden="true"
                     animate={{ left: ["14%", "86%"], opacity: [0, 1, 1, 0] }}
                     transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
-                    className="pointer-events-none absolute top-5 z-0 h-0.5 w-10 -translate-x-1/2 rounded-full bg-gradient-to-r from-transparent via-[#F97316] to-transparent"
+                    className="pointer-events-none absolute top-5 z-0 h-0.5 w-10 -translate-x-1/2 rounded-full bg-gradient-to-r from-transparent via-[#FF7900] to-transparent"
                   />
                 ) : null}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-5 right-[18%] left-[18%] h-px bg-[#1E293B]"
+                  className="pointer-events-none absolute top-5 right-[18%] left-[18%] h-px bg-[#1E3557]"
                 />
 
                 {[
@@ -442,11 +442,11 @@ export function SuperAdminAuthPortal({
                           shouldReduceMotion
                             ? undefined
                             : {
-                                borderColor: ["#1E293B", "rgba(249,115,22,0.7)", "#1E293B"],
+                                borderColor: ["#1E3557", "rgba(255,121,0,0.7)", "#1E3557"],
                                 boxShadow: [
-                                  "0 0 0 0 rgba(249,115,22,0)",
-                                  "0 0 18px 0 rgba(249,115,22,0.22)",
-                                  "0 0 0 0 rgba(249,115,22,0)",
+                                  "0 0 0 0 rgba(255,121,0,0)",
+                                  "0 0 18px 0 rgba(255,121,0,0.22)",
+                                  "0 0 0 0 rgba(255,121,0,0)",
                                 ],
                               }
                         }
@@ -456,7 +456,7 @@ export function SuperAdminAuthPortal({
                           delay: node.delay,
                           ease: "easeInOut",
                         }}
-                        className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-[#1E293B] bg-[#1E293B] text-[#F97316]"
+                        className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-[#1E3557] bg-[#1E3557] text-[#FF7900]"
                       >
                         <NodeIcon className="h-4 w-4" aria-hidden="true" />
                       </motion.div>
@@ -470,8 +470,8 @@ export function SuperAdminAuthPortal({
             </div>
 
             {/* Verified Security Guarantees (zero fabricated metrics) */}
-            <div className="grid grid-cols-1 gap-3 border-t border-[#1E293B] pt-4 sm:grid-cols-2">
-              <div className="rounded-[10px] border border-[#1E293B] bg-[#1E293B]/60 p-3.5 transition-colors hover:border-[#334155]">
+            <div className="grid grid-cols-1 gap-3 border-t border-[#1E3557] pt-4 sm:grid-cols-2">
+              <div className="rounded-[10px] border border-[#1E3557] bg-[#1E3557]/60 p-3.5 transition-colors hover:border-[#334155]">
                 <p className="text-[18px] leading-[26px] font-semibold tracking-[-0.25px] text-[#F8FAFC] tabular-nums lg:text-[20px]">
                   {t.securityCard1Title}
                 </p>
@@ -479,7 +479,7 @@ export function SuperAdminAuthPortal({
                   {t.securityCard1Desc}
                 </p>
               </div>
-              <div className="rounded-[10px] border border-[#1E293B] bg-[#1E293B]/60 p-3.5 transition-colors hover:border-[#334155]">
+              <div className="rounded-[10px] border border-[#1E3557] bg-[#1E3557]/60 p-3.5 transition-colors hover:border-[#334155]">
                 <p className="text-[18px] leading-[26px] font-semibold tracking-[-0.25px] text-[#F8FAFC] tabular-nums lg:text-[20px]">
                   {t.securityCard2Title}
                 </p>
@@ -490,7 +490,7 @@ export function SuperAdminAuthPortal({
             </div>
           </div>
 
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-t border-[#1E293B] pt-4 text-[#94A3B8]">
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-t border-[#1E3557] pt-4 text-[#94A3B8]">
             <span className="text-[12px] leading-[16px] font-medium">
               {t.routeLabel}{" "}
               <code className="font-[family-name:var(--font-admin-mono)] text-[12px] text-[#F8FAFC]">
@@ -506,12 +506,12 @@ export function SuperAdminAuthPortal({
         {/* Right 7/12 Authentication Panel — sized proportionally for desktop viewports */}
         <section
           aria-label="Super Admin authentication panel"
-          className="flex flex-col justify-between bg-[#F8FAFC] p-6 sm:p-8 lg:col-span-7 lg:px-12 lg:py-10 xl:px-16 dark:bg-[#0B1120]"
+          className="flex flex-col justify-between bg-[#FFFFFF] p-6 sm:p-8 lg:col-span-7 lg:px-12 lg:py-10 xl:px-16 dark:bg-[#0B1220]"
         >
           {/* Top Utility Bar (Clean production controls only) */}
           <div className="flex items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-1 text-[12px] leading-[16px] font-medium text-[#64748B] dark:border-[#1E293B] dark:bg-[#0F172A] dark:text-[#94A3B8]">
-              <Shield className="h-3.5 w-3.5 text-[#F97316]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-1 text-[12px] leading-[16px] font-medium text-[#64748B] dark:border-[#1E3557] dark:bg-[#102544] dark:text-[#94A3B8]">
+              <Shield className="h-3.5 w-3.5 text-[#FF7900]" aria-hidden="true" />
               <span>{t.hostBoundStatus}</span>
             </span>
 
@@ -520,7 +520,7 @@ export function SuperAdminAuthPortal({
                 type="button"
                 onClick={handleToggleLang}
                 aria-pressed={lang === "mr"}
-                className="cursor-pointer rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-1.5 text-[12px] leading-[16px] font-medium text-[#0F172A] transition-colors duration-150 hover:bg-[#F1F5F9] focus:ring-2 focus:ring-[#F97316] focus:outline-none dark:border-[#1E293B] dark:bg-[#0F172A] dark:text-[#F8FAFC] dark:hover:bg-[#1E293B]"
+                className="cursor-pointer rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-1.5 text-[12px] leading-[16px] font-medium text-[#102544] transition-colors duration-150 hover:bg-[#F1F5F9] focus:ring-2 focus:ring-[#FF7900] focus:outline-none dark:border-[#1E3557] dark:bg-[#102544] dark:text-[#F8FAFC] dark:hover:bg-[#1E3557]"
               >
                 {t.langToggleLabel}
               </button>
@@ -529,7 +529,7 @@ export function SuperAdminAuthPortal({
                 onClick={handleToggleTheme}
                 aria-label={t.themeToggleAria}
                 aria-pressed={theme === "dark"}
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] border border-[#E2E8F0] bg-white text-[#0F172A] transition-colors duration-150 hover:bg-[#F1F5F9] focus:ring-2 focus:ring-[#F97316] focus:outline-none dark:border-[#1E293B] dark:bg-[#0F172A] dark:text-[#F8FAFC] dark:hover:bg-[#1E293B]"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] border border-[#E2E8F0] bg-white text-[#102544] transition-colors duration-150 hover:bg-[#F1F5F9] focus:ring-2 focus:ring-[#FF7900] focus:outline-none dark:border-[#1E3557] dark:bg-[#102544] dark:text-[#F8FAFC] dark:hover:bg-[#1E3557]"
               >
                 {theme === "dark" ? (
                   <Sun className="h-4 w-4" aria-hidden="true" />
@@ -542,20 +542,20 @@ export function SuperAdminAuthPortal({
 
           {/* Centered Auth Card (proportioned cleanly across desktop & mobile screens) */}
           <div className="mx-auto my-8 w-full max-w-md sm:max-w-[500px] lg:max-w-[540px] xl:max-w-[580px]">
-            <div className="rounded-[16px] border border-[#E2E8F0] bg-white p-6 shadow-md shadow-slate-900/[0.04] sm:p-8 lg:p-10 xl:p-12 dark:border-[#1E293B] dark:bg-[#0F172A] dark:shadow-black/30">
+            <div className="rounded-[16px] border border-[#E2E8F0] bg-white p-6 shadow-md shadow-slate-900/[0.04] sm:p-8 lg:p-10 xl:p-12 dark:border-[#1E3557] dark:bg-[#102544] dark:shadow-black/30">
               {isMfaStep ? (
                 <>
                   <header className="mb-7">
-                    <div className="mb-3 inline-flex items-center gap-1.5 rounded-[6px] bg-[#FFEDD5] px-2.5 py-1 text-[12px] leading-[16px] font-semibold tracking-[0.3px] text-[#0F172A] dark:bg-[#1E293B] dark:text-[#F97316]">
+                    <div className="mb-3 inline-flex items-center gap-1.5 rounded-[6px] bg-[#FFF0E0] px-2.5 py-1 text-[12px] leading-[16px] font-semibold tracking-[0.3px] text-[#102544] dark:bg-[#1E3557] dark:text-[#FF7900]">
                       <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t.mfaBadge}</span>
                     </div>
-                    <h2 className="mb-1.5 text-[24px] leading-[32px] font-semibold tracking-[-0.4px] text-[#0F172A] lg:text-[28px] lg:leading-[36px] dark:text-[#F8FAFC]">
+                    <h2 className="mb-1.5 text-[24px] leading-[32px] font-semibold tracking-[-0.4px] text-[#102544] lg:text-[28px] lg:leading-[36px] dark:text-[#F8FAFC]">
                       {t.mfaHeading}
                     </h2>
                     <p className="text-[14px] leading-[22px] text-[#64748B] lg:text-[15px] dark:text-[#94A3B8]">
                       {t.mfaSubtitlePrefix}{" "}
-                      <span className="font-medium text-[#0F172A] dark:text-[#F8FAFC]">
+                      <span className="font-medium text-[#102544] dark:text-[#F8FAFC]">
                         {ctx?.user?.email}
                       </span>
                     </p>
@@ -564,7 +564,7 @@ export function SuperAdminAuthPortal({
                   {authErrorBanner ? (
                     <div
                       role="alert"
-                      className="mb-4 flex items-start gap-2.5 rounded-[8px] border border-[#DC2626] bg-[#FEE2E2] p-3 text-[#0F172A] dark:border-red-500/60 dark:bg-red-950/40 dark:text-[#F8FAFC]"
+                      className="mb-4 flex items-start gap-2.5 rounded-[8px] border border-[#DC2626] bg-[#FEE2E2] p-3 text-[#102544] dark:border-red-500/60 dark:bg-red-950/40 dark:text-[#F8FAFC]"
                     >
                       <AlertCircle
                         className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626] dark:text-red-400"
@@ -580,7 +580,7 @@ export function SuperAdminAuthPortal({
                   ) : null}
 
                   {!ctx?.mfaEnrolled && !enrollUri ? (
-                    <div className="mb-5 space-y-3 rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 dark:border-[#1E293B] dark:bg-[#1E293B]/60">
+                    <div className="mb-5 space-y-3 rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 dark:border-[#1E3557] dark:bg-[#1E3557]/60">
                       <p className="text-[13px] leading-[18px] text-[#64748B] dark:text-[#94A3B8]">
                         {t.mfaNotEnrolledPrompt}
                       </p>
@@ -588,7 +588,7 @@ export function SuperAdminAuthPortal({
                         type="button"
                         disabled={enrollingMfa}
                         onClick={handleEnrollMfa}
-                        className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#0F172A] bg-white px-4 py-2.5 text-[13px] font-medium text-[#0F172A] transition-colors hover:bg-[#F1F5F9] focus:ring-2 focus:ring-[#F97316] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#F97316] dark:bg-[#0F172A] dark:text-[#F8FAFC] dark:hover:bg-[#1E293B]"
+                        className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#102544] bg-white px-4 py-2.5 text-[13px] font-medium text-[#102544] transition-colors hover:bg-[#F1F5F9] focus:ring-2 focus:ring-[#FF7900] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#FF7900] dark:bg-[#102544] dark:text-[#F8FAFC] dark:hover:bg-[#1E3557]"
                       >
                         {enrollingMfa ? (
                           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -603,21 +603,21 @@ export function SuperAdminAuthPortal({
                   ) : null}
 
                   {enrollUri ? (
-                    <div className="mb-5 space-y-2 rounded-[8px] border border-[#E2E8F0] bg-[#F1F5F9] p-3.5 dark:border-[#1E293B] dark:bg-[#1E293B]">
+                    <div className="mb-5 space-y-2 rounded-[8px] border border-[#E2E8F0] bg-[#F1F5F9] p-3.5 dark:border-[#1E3557] dark:bg-[#1E3557]">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[12px] leading-[16px] font-medium text-[#0F172A] dark:text-[#F8FAFC]">
+                        <span className="text-[12px] leading-[16px] font-medium text-[#102544] dark:text-[#F8FAFC]">
                           {t.enrollUriLabel}
                         </span>
                         <button
                           type="button"
                           onClick={handleCopyUri}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-[6px] border border-[#E2E8F0] bg-white px-2 py-1 text-[11px] font-medium text-[#0F172A] hover:bg-[#F8FAFC] focus:ring-2 focus:ring-[#F97316] focus:outline-none dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#F8FAFC]"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-[6px] border border-[#E2E8F0] bg-white px-2 py-1 text-[11px] font-medium text-[#102544] hover:bg-[#F8FAFC] focus:ring-2 focus:ring-[#FF7900] focus:outline-none dark:border-[#334155] dark:bg-[#102544] dark:text-[#F8FAFC]"
                         >
                           <Copy className="h-3 w-3" aria-hidden="true" />
                           <span>{copiedUri ? t.copiedUriLabel : t.copyUriButton}</span>
                         </button>
                       </div>
-                      <code className="block break-all font-[family-name:var(--font-admin-mono)] text-[11px] leading-[16px] text-[#0F172A] dark:text-[#F8FAFC]">
+                      <code className="block break-all font-[family-name:var(--font-admin-mono)] text-[11px] leading-[16px] text-[#102544] dark:text-[#F8FAFC]">
                         {enrollUri}
                       </code>
                     </div>
@@ -625,7 +625,7 @@ export function SuperAdminAuthPortal({
 
                   <form onSubmit={handleVerifyMfaSubmit} className="flex flex-col gap-4" noValidate>
                     <label className="flex flex-col gap-1.5">
-                      <span className="text-[12px] leading-[16px] font-medium text-[#0F172A] dark:text-[#F8FAFC]">
+                      <span className="text-[12px] leading-[16px] font-medium text-[#102544] dark:text-[#F8FAFC]">
                         {t.totpLabel}
                       </span>
                       <div className="relative flex items-center">
@@ -649,10 +649,10 @@ export function SuperAdminAuthPortal({
                           aria-invalid={Boolean(totpError)}
                           aria-describedby={totpError ? "mfa-totp-error" : undefined}
                           className={cn(
-                            "w-full rounded-[8px] border bg-white py-2.5 pr-3 pl-9 text-center font-[family-name:var(--font-admin-mono)] text-[16px] tracking-[0.35em] text-[#0F172A] placeholder:text-[#64748B] focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/25 focus:outline-none dark:bg-[#1E293B] dark:text-[#F8FAFC] dark:placeholder:text-[#94A3B8]",
+                            "w-full rounded-[8px] border bg-white py-2.5 pr-3 pl-9 text-center font-[family-name:var(--font-admin-mono)] text-[16px] tracking-[0.35em] text-[#102544] placeholder:text-[#64748B] focus:border-[#FF7900] focus:ring-2 focus:ring-[#FF7900]/25 focus:outline-none dark:bg-[#1E3557] dark:text-[#F8FAFC] dark:placeholder:text-[#94A3B8]",
                             totpError
                               ? "border-[#DC2626]"
-                              : "border-[#E2E8F0] dark:border-[#1E293B]"
+                              : "border-[#E2E8F0] dark:border-[#1E3557]"
                           )}
                         />
                       </div>
@@ -670,7 +670,7 @@ export function SuperAdminAuthPortal({
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[#F97316] px-4 py-2.5 text-[14px] leading-[20px] font-medium text-[#0F172A] transition-colors duration-150 hover:bg-[#EA580C] focus:ring-2 focus:ring-[#F97316] focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[#FF7900] px-4 py-2.5 text-[14px] leading-[20px] font-medium text-[#102544] transition-colors duration-150 hover:bg-[#E06A00] focus:ring-2 focus:ring-[#FF7900] focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {submitting ? (
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -681,11 +681,11 @@ export function SuperAdminAuthPortal({
                     </button>
                   </form>
 
-                  <div className="mt-5 border-t border-[#E2E8F0] pt-4 dark:border-[#1E293B]">
+                  <div className="mt-5 border-t border-[#E2E8F0] pt-4 dark:border-[#1E3557]">
                     <button
                       type="button"
                       onClick={onResetSession}
-                      className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-medium text-[#64748B] underline hover:text-[#0F172A] focus:ring-2 focus:ring-[#F97316] focus:outline-none dark:text-[#94A3B8] dark:hover:text-[#F8FAFC]"
+                      className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-medium text-[#64748B] underline hover:text-[#102544] focus:ring-2 focus:ring-[#FF7900] focus:outline-none dark:text-[#94A3B8] dark:hover:text-[#F8FAFC]"
                     >
                       <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t.cancelSignOutButton}</span>
@@ -695,7 +695,7 @@ export function SuperAdminAuthPortal({
               ) : screenMode === "forgot_password" ? (
                 <>
                   <header className="mb-6">
-                    <h2 className="mb-1 text-[24px] leading-[32px] font-semibold tracking-[-0.4px] text-[#0F172A] dark:text-[#F8FAFC]">
+                    <h2 className="mb-1 text-[24px] leading-[32px] font-semibold tracking-[-0.4px] text-[#102544] dark:text-[#F8FAFC]">
                       {t.forgotHeading}
                     </h2>
                     <p className="text-[14px] leading-[20px] text-[#64748B] dark:text-[#94A3B8]">
@@ -706,7 +706,7 @@ export function SuperAdminAuthPortal({
                   {authErrorBanner ? (
                     <div
                       role="alert"
-                      className="mb-4 flex items-start gap-2.5 rounded-[8px] border border-[#DC2626] bg-[#FEE2E2] p-3 text-[#0F172A] dark:border-red-500/60 dark:bg-red-950/40 dark:text-[#F8FAFC]"
+                      className="mb-4 flex items-start gap-2.5 rounded-[8px] border border-[#DC2626] bg-[#FEE2E2] p-3 text-[#102544] dark:border-red-500/60 dark:bg-red-950/40 dark:text-[#F8FAFC]"
                     >
                       <AlertCircle
                         className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626] dark:text-red-400"
@@ -719,7 +719,7 @@ export function SuperAdminAuthPortal({
                   {infoBanner ? (
                     <div
                       role="status"
-                      className="mb-4 flex items-start gap-2.5 rounded-[8px] border border-[#16A34A] bg-[#DCFCE7] p-3 text-[#0F172A] dark:border-emerald-500/60 dark:bg-emerald-950/40 dark:text-[#F8FAFC]"
+                      className="mb-4 flex items-start gap-2.5 rounded-[8px] border border-[#16A34A] bg-[#DCFCE7] p-3 text-[#102544] dark:border-emerald-500/60 dark:bg-emerald-950/40 dark:text-[#F8FAFC]"
                     >
                       <CheckCircle2
                         className="mt-0.5 h-4 w-4 shrink-0 text-[#16A34A] dark:text-emerald-400"
@@ -731,7 +731,7 @@ export function SuperAdminAuthPortal({
 
                   <form onSubmit={handleForgotPasswordSubmit} className="flex flex-col gap-4" noValidate>
                     <label className="flex flex-col gap-1.5">
-                      <span className="text-[12px] leading-[16px] font-medium text-[#0F172A] dark:text-[#F8FAFC]">
+                      <span className="text-[12px] leading-[16px] font-medium text-[#102544] dark:text-[#F8FAFC]">
                         {t.emailLabel}
                       </span>
                       <div className="relative flex items-center">
@@ -754,10 +754,10 @@ export function SuperAdminAuthPortal({
                           aria-invalid={Boolean(emailError)}
                           aria-describedby={emailError ? "forgot-email-error" : undefined}
                           className={cn(
-                            "w-full rounded-[8px] border bg-white py-2 pr-3 pl-9 text-[14px] leading-[20px] text-[#0F172A] placeholder:text-[#64748B] focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/25 focus:outline-none dark:bg-[#1E293B] dark:text-[#F8FAFC] dark:placeholder:text-[#94A3B8]",
+                            "w-full rounded-[8px] border bg-white py-2 pr-3 pl-9 text-[14px] leading-[20px] text-[#102544] placeholder:text-[#64748B] focus:border-[#FF7900] focus:ring-2 focus:ring-[#FF7900]/25 focus:outline-none dark:bg-[#1E3557] dark:text-[#F8FAFC] dark:placeholder:text-[#94A3B8]",
                             emailError
                               ? "border-[#DC2626]"
-                              : "border-[#E2E8F0] dark:border-[#1E293B]"
+                              : "border-[#E2E8F0] dark:border-[#1E3557]"
                           )}
                         />
                       </div>
@@ -775,7 +775,7 @@ export function SuperAdminAuthPortal({
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[#F97316] px-4 py-2.5 text-[14px] leading-[20px] font-medium text-[#0F172A] transition-colors duration-150 hover:bg-[#EA580C] focus:ring-2 focus:ring-[#F97316] focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[#FF7900] px-4 py-2.5 text-[14px] leading-[20px] font-medium text-[#102544] transition-colors duration-150 hover:bg-[#E06A00] focus:ring-2 focus:ring-[#FF7900] focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {submitting ? (
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -786,14 +786,14 @@ export function SuperAdminAuthPortal({
                     </button>
                   </form>
 
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-4 text-[13px] dark:border-[#1E293B]">
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-4 text-[13px] dark:border-[#1E3557]">
                     <button
                       type="button"
                       onClick={() => {
                         clearErrors();
                         setScreenMode("reset_password");
                       }}
-                      className="cursor-pointer font-medium text-[#0F172A] underline hover:text-[#EA580C] focus:ring-2 focus:ring-[#F97316] focus:outline-none dark:text-[#F8FAFC]"
+                      className="cursor-pointer font-medium text-[#102544] underline hover:text-[#E06A00] focus:ring-2 focus:ring-[#FF7900] focus:outline-none dark:text-[#F8FAFC]"
                     >
                       {t.haveTokenButton}
                     </button>
@@ -803,7 +803,7 @@ export function SuperAdminAuthPortal({
                         clearErrors();
                         setScreenMode("login");
                       }}
-                      className="cursor-pointer font-medium text-[#64748B] hover:text-[#0F172A] focus:ring-2 focus:ring-[#F97316] focus:outline-none dark:text-[#94A3B8] dark:hover:text-[#F8FAFC]"
+                      className="cursor-pointer font-medium text-[#64748B] hover:text-[#102544] focus:ring-2 focus:ring-[#FF7900] focus:outline-none dark:text-[#94A3B8] dark:hover:text-[#F8FAFC]"
                     >
                       {t.backToSignInButton}
                     </button>
@@ -812,7 +812,7 @@ export function SuperAdminAuthPortal({
               ) : screenMode === "reset_password" ? (
                 <>
                   <header className="mb-6">
-                    <h2 className="mb-1 text-[24px] leading-[32px] font-semibold tracking-[-0.4px] text-[#0F172A] dark:text-[#F8FAFC]">
+                    <h2 className="mb-1 text-[24px] leading-[32px] font-semibold tracking-[-0.4px] text-[#102544] dark:text-[#F8FAFC]">
                       {t.resetHeading}
                     </h2>
                     <p className="text-[14px] leading-[20px] text-[#64748B] dark:text-[#94A3B8]">
@@ -823,7 +823,7 @@ export function SuperAdminAuthPortal({
                   {authErrorBanner ? (
                     <div
                       role="alert"
-                      className="mb-4 flex items-start gap-2.5 rounded-[8px] border border-[#DC2626] bg-[#FEE2E2] p-3 text-[#0F172A] dark:border-red-500/60 dark:bg-red-950/40 dark:text-[#F8FAFC]"
+                      className="mb-4 flex items-start gap-2.5 rounded-[8px] border border-[#DC2626] bg-[#FEE2E2] p-3 text-[#102544] dark:border-red-500/60 dark:bg-red-950/40 dark:text-[#F8FAFC]"
                     >
                       <AlertCircle
                         className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626] dark:text-red-400"
@@ -835,7 +835,7 @@ export function SuperAdminAuthPortal({
 
                   <form onSubmit={handleResetPasswordSubmit} className="flex flex-col gap-4" noValidate>
                     <label className="flex flex-col gap-1.5">
-                      <span className="text-[12px] leading-[16px] font-medium text-[#0F172A] dark:text-[#F8FAFC]">
+                      <span className="text-[12px] leading-[16px] font-medium text-[#102544] dark:text-[#F8FAFC]">
                         {t.resetTokenLabel}
                       </span>
                       <input
@@ -843,14 +843,14 @@ export function SuperAdminAuthPortal({
                         value={resetToken}
                         onChange={(e) => setResetToken(e.target.value)}
                         placeholder={t.resetTokenPlaceholder}
-                        className="w-full rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-2 font-[family-name:var(--font-admin-mono)] text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/25 focus:outline-none dark:border-[#1E293B] dark:bg-[#1E293B] dark:text-[#F8FAFC] dark:placeholder:text-[#94A3B8]"
+                        className="w-full rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-2 font-[family-name:var(--font-admin-mono)] text-[13px] text-[#102544] placeholder:text-[#64748B] focus:border-[#FF7900] focus:ring-2 focus:ring-[#FF7900]/25 focus:outline-none dark:border-[#1E3557] dark:bg-[#1E3557] dark:text-[#F8FAFC] dark:placeholder:text-[#94A3B8]"
                       />
                     </label>
 
                     <div className="flex flex-col gap-1.5">
                       <label
                         htmlFor="super-admin-new-password"
-                        className="text-[12px] leading-[16px] font-medium text-[#0F172A] dark:text-[#F8FAFC]"
+                        className="text-[12px] leading-[16px] font-medium text-[#102544] dark:text-[#F8FAFC]"
                       >
                         {t.newPasswordLabel}
                       </label>
@@ -868,14 +868,14 @@ export function SuperAdminAuthPortal({
                           value={newPassword}
                           onChange={(e) => setNewPassword(e.target.value)}
                           placeholder={t.newPasswordPlaceholder}
-                          className="w-full rounded-[8px] border border-[#E2E8F0] bg-white py-2 pr-10 pl-9 text-[14px] leading-[20px] text-[#0F172A] placeholder:text-[#64748B] focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/25 focus:outline-none dark:border-[#1E293B] dark:bg-[#1E293B] dark:text-[#F8FAFC] dark:placeholder:text-[#94A3B8]"
+                          className="w-full rounded-[8px] border border-[#E2E8F0] bg-white py-2 pr-10 pl-9 text-[14px] leading-[20px] text-[#102544] placeholder:text-[#64748B] focus:border-[#FF7900] focus:ring-2 focus:ring-[#FF7900]/25 focus:outline-none dark:border-[#1E3557] dark:bg-[#1E3557] dark:text-[#F8FAFC] dark:placeholder:text-[#94A3B8]"
                         />
                         <button
                           type="button"
                           onClick={() => setShowNewPassword((prev) => !prev)}
                           aria-label={showNewPassword ? t.hidePasswordAria : t.showPasswordAria}
                           aria-pressed={showNewPassword}
-                          className="absolute right-2 cursor-pointer rounded p-1 text-[#64748B] hover:text-[#0F172A] focus:ring-2 focus:ring-[#F97316] focus:outline-none dark:text-[#94A3B8] dark:hover:text-[#F8FAFC]"
+                          className="absolute right-2 cursor-pointer rounded p-1 text-[#64748B] hover:text-[#102544] focus:ring-2 focus:ring-[#FF7900] focus:outline-none dark:text-[#94A3B8] dark:hover:text-[#F8FAFC]"
                         >
                           {showNewPassword ? (
                             <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -889,7 +889,7 @@ export function SuperAdminAuthPortal({
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[#F97316] px-4 py-2.5 text-[14px] leading-[20px] font-medium text-[#0F172A] transition-colors duration-150 hover:bg-[#EA580C] focus:ring-2 focus:ring-[#F97316] focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[#FF7900] px-4 py-2.5 text-[14px] leading-[20px] font-medium text-[#102544] transition-colors duration-150 hover:bg-[#E06A00] focus:ring-2 focus:ring-[#FF7900] focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {submitting ? (
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -902,14 +902,14 @@ export function SuperAdminAuthPortal({
                     </button>
                   </form>
 
-                  <div className="mt-5 border-t border-[#E2E8F0] pt-4 text-[13px] dark:border-[#1E293B]">
+                  <div className="mt-5 border-t border-[#E2E8F0] pt-4 text-[13px] dark:border-[#1E3557]">
                     <button
                       type="button"
                       onClick={() => {
                         clearErrors();
                         setScreenMode("login");
                       }}
-                      className="cursor-pointer font-medium text-[#64748B] hover:text-[#0F172A] focus:ring-2 focus:ring-[#F97316] focus:outline-none dark:text-[#94A3B8] dark:hover:text-[#F8FAFC]"
+                      className="cursor-pointer font-medium text-[#64748B] hover:text-[#102544] focus:ring-2 focus:ring-[#FF7900] focus:outline-none dark:text-[#94A3B8] dark:hover:text-[#F8FAFC]"
                     >
                       {t.backToSignInButton}
                     </button>
@@ -918,7 +918,7 @@ export function SuperAdminAuthPortal({
               ) : (
                 <>
                   <header className="mb-7">
-                    <h2 className="mb-1.5 text-[24px] leading-[32px] font-semibold tracking-[-0.4px] text-[#0F172A] lg:text-[30px] lg:leading-[38px] dark:text-[#F8FAFC]">
+                    <h2 className="mb-1.5 text-[24px] leading-[32px] font-semibold tracking-[-0.4px] text-[#102544] lg:text-[30px] lg:leading-[38px] dark:text-[#F8FAFC]">
                       {t.loginHeading}
                     </h2>
                     <p className="text-[14px] leading-[22px] text-[#64748B] lg:text-[15px] dark:text-[#94A3B8]">
@@ -929,7 +929,7 @@ export function SuperAdminAuthPortal({
                   {authErrorBanner ? (
                     <div
                       role="alert"
-                      className="mb-4 flex items-start gap-2.5 rounded-[8px] border border-[#DC2626] bg-[#FEE2E2] p-3 text-[#0F172A] dark:border-red-500/60 dark:bg-red-950/40 dark:text-[#F8FAFC]"
+                      className="mb-4 flex items-start gap-2.5 rounded-[8px] border border-[#DC2626] bg-[#FEE2E2] p-3 text-[#102544] dark:border-red-500/60 dark:bg-red-950/40 dark:text-[#F8FAFC]"
                     >
                       <AlertCircle
                         className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626] dark:text-red-400"
@@ -947,7 +947,7 @@ export function SuperAdminAuthPortal({
                   {infoBanner ? (
                     <div
                       role="status"
-                      className="mb-4 flex items-start gap-2.5 rounded-[8px] border border-[#16A34A] bg-[#DCFCE7] p-3 text-[#0F172A] dark:border-emerald-500/60 dark:bg-emerald-950/40 dark:text-[#F8FAFC]"
+                      className="mb-4 flex items-start gap-2.5 rounded-[8px] border border-[#16A34A] bg-[#DCFCE7] p-3 text-[#102544] dark:border-emerald-500/60 dark:bg-emerald-950/40 dark:text-[#F8FAFC]"
                     >
                       <CheckCircle2
                         className="mt-0.5 h-4 w-4 shrink-0 text-[#16A34A] dark:text-emerald-400"
@@ -960,7 +960,7 @@ export function SuperAdminAuthPortal({
                   <form onSubmit={handleLoginSubmit} className="flex flex-col gap-5" noValidate>
                     {/* Email Input */}
                     <label className="flex flex-col gap-2">
-                      <span className="text-[13px] leading-[18px] font-medium text-[#0F172A] lg:text-[14px] dark:text-[#F8FAFC]">
+                      <span className="text-[13px] leading-[18px] font-medium text-[#102544] lg:text-[14px] dark:text-[#F8FAFC]">
                         {t.emailLabel}
                       </span>
                       <div className="relative flex items-center">
@@ -984,10 +984,10 @@ export function SuperAdminAuthPortal({
                           aria-invalid={Boolean(emailError)}
                           aria-describedby={emailError ? "super-admin-email-error" : undefined}
                           className={cn(
-                            "w-full rounded-[10px] border bg-white py-3 pr-4 pl-10.5 text-[15px] leading-[22px] text-[#0F172A] placeholder:text-[#64748B] focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/25 focus:outline-none lg:py-3.5 dark:bg-[#1E293B] dark:text-[#F8FAFC] dark:placeholder:text-[#94A3B8]",
+                            "w-full rounded-[10px] border bg-white py-3 pr-4 pl-10.5 text-[15px] leading-[22px] text-[#102544] placeholder:text-[#64748B] focus:border-[#FF7900] focus:ring-2 focus:ring-[#FF7900]/25 focus:outline-none lg:py-3.5 dark:bg-[#1E3557] dark:text-[#F8FAFC] dark:placeholder:text-[#94A3B8]",
                             emailError
                               ? "border-[#DC2626]"
-                              : "border-[#E2E8F0] dark:border-[#1E293B]"
+                              : "border-[#E2E8F0] dark:border-[#1E3557]"
                           )}
                         />
                       </div>
@@ -1007,7 +1007,7 @@ export function SuperAdminAuthPortal({
                       <div className="flex items-center justify-between gap-2">
                         <label
                           htmlFor="super-admin-password"
-                          className="text-[13px] leading-[18px] font-medium text-[#0F172A] lg:text-[14px] dark:text-[#F8FAFC]"
+                          className="text-[13px] leading-[18px] font-medium text-[#102544] lg:text-[14px] dark:text-[#F8FAFC]"
                         >
                           {t.passwordLabel}
                         </label>
@@ -1018,7 +1018,7 @@ export function SuperAdminAuthPortal({
                             setResetEmail(email.trim());
                             setScreenMode("forgot_password");
                           }}
-                          className="cursor-pointer text-[13px] leading-[18px] font-medium text-[#0F172A] underline hover:text-[#EA580C] focus:ring-2 focus:ring-[#F97316] focus:outline-none dark:text-[#F8FAFC] dark:hover:text-[#F97316]"
+                          className="cursor-pointer text-[13px] leading-[18px] font-medium text-[#102544] underline hover:text-[#E06A00] focus:ring-2 focus:ring-[#FF7900] focus:outline-none dark:text-[#F8FAFC] dark:hover:text-[#FF7900]"
                         >
                           {t.forgotPasswordLink}
                         </button>
@@ -1045,10 +1045,10 @@ export function SuperAdminAuthPortal({
                             passwordError ? "super-admin-password-error" : undefined
                           }
                           className={cn(
-                            "w-full rounded-[10px] border bg-white py-3 pr-11 pl-10.5 text-[15px] leading-[22px] text-[#0F172A] placeholder:text-[#64748B] focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/25 focus:outline-none lg:py-3.5 dark:bg-[#1E293B] dark:text-[#F8FAFC] dark:placeholder:text-[#94A3B8]",
+                            "w-full rounded-[10px] border bg-white py-3 pr-11 pl-10.5 text-[15px] leading-[22px] text-[#102544] placeholder:text-[#64748B] focus:border-[#FF7900] focus:ring-2 focus:ring-[#FF7900]/25 focus:outline-none lg:py-3.5 dark:bg-[#1E3557] dark:text-[#F8FAFC] dark:placeholder:text-[#94A3B8]",
                             passwordError
                               ? "border-[#DC2626]"
-                              : "border-[#E2E8F0] dark:border-[#1E293B]"
+                              : "border-[#E2E8F0] dark:border-[#1E3557]"
                           )}
                         />
                         <button
@@ -1056,7 +1056,7 @@ export function SuperAdminAuthPortal({
                           onClick={() => setShowPassword((prev) => !prev)}
                           aria-label={showPassword ? t.hidePasswordAria : t.showPasswordAria}
                           aria-pressed={showPassword}
-                          className="absolute right-2.5 cursor-pointer rounded p-1.5 text-[#64748B] hover:text-[#0F172A] focus:ring-2 focus:ring-[#F97316] focus:outline-none dark:text-[#94A3B8] dark:hover:text-[#F8FAFC]"
+                          className="absolute right-2.5 cursor-pointer rounded p-1.5 text-[#64748B] hover:text-[#102544] focus:ring-2 focus:ring-[#FF7900] focus:outline-none dark:text-[#94A3B8] dark:hover:text-[#F8FAFC]"
                         >
                           {showPassword ? (
                             <EyeOff className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -1085,7 +1085,7 @@ export function SuperAdminAuthPortal({
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[#F97316] px-5 py-3.5 text-[15px] leading-[22px] font-semibold text-[#0F172A] transition-colors duration-150 hover:bg-[#EA580C] focus:ring-2 focus:ring-[#F97316] focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 lg:py-4"
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[#FF7900] px-5 py-3.5 text-[15px] leading-[22px] font-semibold text-[#102544] transition-colors duration-150 hover:bg-[#E06A00] focus:ring-2 focus:ring-[#FF7900] focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 lg:py-4"
                     >
                       {submitting ? (
                         <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" />
@@ -1099,7 +1099,7 @@ export function SuperAdminAuthPortal({
               )}
 
               {/* Restricted Access Footer Notice */}
-              <div className="mt-6 flex items-start gap-2.5 border-t border-[#E2E8F0] pt-4 dark:border-[#1E293B]">
+              <div className="mt-6 flex items-start gap-2.5 border-t border-[#E2E8F0] pt-4 dark:border-[#1E3557]">
                 <Info
                   className="mt-0.5 h-4 w-4 shrink-0 text-[#64748B] dark:text-[#94A3B8]"
                   aria-hidden="true"

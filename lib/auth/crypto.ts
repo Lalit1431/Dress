@@ -288,7 +288,7 @@ export function buildTotpOtpAuthUri(params: {
   accountEmail: string;
   issuer?: string;
 }): string {
-  const issuer = params.issuer ?? "AtelierCommercePlatform";
+  const issuer = params.issuer ?? "WebBharari";
   const label = `${encodeURIComponent(issuer)}:${encodeURIComponent(params.accountEmail)}`;
   return `otpauth://totp/${label}?secret=${encodeURIComponent(params.secret)}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
 }

@@ -47,7 +47,7 @@ export function createCustomHostnameAdapter(env?: {
         throw new Error("Invalid hostname for Custom Hostname provisioning.");
       }
 
-      const txtToken = `atelier-verify=${generateSecureToken(18)}`;
+      const txtToken = `webbharari-verify=${generateSecureToken(18)}`;
 
       // Live Cloudflare API call stays gated behind explicit environment flag + zone/token secrets
       if (isLiveEnabled && env?.zoneId && env?.apiToken) {
@@ -73,7 +73,7 @@ export function createCustomHostnameAdapter(env?: {
           return {
             providerMode: "cloudflare_for_saas",
             cloudflareHostnameId: data.result?.id ?? `cf_${generateSecureToken(10)}`,
-            verificationTxtName: `_atelier-verify.${hostname}`,
+            verificationTxtName: `_webbharari-verify.${hostname}`,
             verificationTxtValue: txtToken,
             verificationStatus: "pending",
             sslStatus: "pending",
@@ -84,7 +84,7 @@ export function createCustomHostnameAdapter(env?: {
       return {
         providerMode: "dry_run",
         cloudflareHostnameId: `cf_dry_${generateSecureToken(10)}`,
-        verificationTxtName: `_atelier-verify.${hostname}`,
+        verificationTxtName: `_webbharari-verify.${hostname}`,
         verificationTxtValue: txtToken,
         verificationStatus: "pending",
         sslStatus: "pending",

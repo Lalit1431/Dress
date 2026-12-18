@@ -14,23 +14,23 @@ test("SuperAdminAuthPortal renders split-screen production login safely without 
   const html = renderToStaticMarkup(
     React.createElement(SuperAdminAuthPortal, {
       ctx: { authenticated: false, mfaVerified: false, mfaEnrolled: false },
-      platformBrandName: "Atelier Commerce Studio",
+      platformBrandName: "WebBharari",
       onRefreshContext: noopAsync,
       onResetSession: noopAsync,
     })
   );
 
-  // Split-screen structure and Navy / Orange / Slate palette
+  // Split-screen structure and WebBharari Navy / Orange / White palette
   assert.ok(html.includes("lg:grid-cols-12"));
   assert.ok(html.includes("lg:col-span-5"));
   assert.ok(html.includes("lg:col-span-7"));
-  assert.ok(html.includes("#0F172A"));
-  assert.ok(html.includes("#1E293B"));
-  assert.ok(html.includes("#F97316"));
-  assert.ok(html.includes("#F8FAFC"));
+  assert.ok(html.includes("#102544"));
+  assert.ok(html.includes("#1E3557"));
+  assert.ok(html.includes("#FF7900"));
+  assert.ok(html.includes("#FFFFFF"));
 
   // Existing platform branding + /admin/login indicator + controls
-  assert.ok(html.includes("Atelier Commerce Studio"));
+  assert.ok(html.includes("WebBharari"));
   assert.ok(html.includes("/admin/login"));
   assert.ok(html.includes("Super Admin Portal"));
   assert.ok(html.includes("EN / मराठी"));
@@ -62,7 +62,7 @@ test("SuperAdminAuthPortal renders matching MFA setup and verification views cle
         mfaEnrolled: false,
         user: { id: "u_1", email: "op@atelier.example", fullName: "Lead Operator" },
       },
-      platformBrandName: "Atelier Commerce Studio",
+      platformBrandName: "WebBharari",
       onRefreshContext: noopAsync,
       onResetSession: noopAsync,
     })
@@ -82,7 +82,7 @@ test("SuperAdminAuthPortal renders matching MFA setup and verification views cle
         mfaEnrolled: true,
         user: { id: "u_1", email: "op@atelier.example", fullName: "Lead Operator" },
       },
-      platformBrandName: "Atelier Commerce Studio",
+      platformBrandName: "WebBharari",
       onRefreshContext: noopAsync,
       onResetSession: noopAsync,
     })
@@ -99,7 +99,7 @@ test("SuperAdminAuthPortal renders matching MFA setup and verification views cle
         mfaVerified: false,
         mfaEnrolled: false,
       },
-      platformBrandName: "Atelier Commerce Studio",
+      platformBrandName: "WebBharari",
       onRefreshContext: noopAsync,
       onResetSession: noopAsync,
     })

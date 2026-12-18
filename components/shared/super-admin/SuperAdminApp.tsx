@@ -271,22 +271,22 @@ interface TicketItem {
   createdAt: string;
 }
 
-const CHART_PALETTE = ["#0F172A", "#F97316", "#16A34A", "#64748B", "#EA580C", "#1E293B"];
+const CHART_PALETTE = ["#102544", "#FF7900", "#16A34A", "#64748B", "#E06A00", "#1E3557"];
 
 const inputClass =
-  "w-full rounded border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:border-[#F97316] focus:outline-none dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F8FAFC]";
+  "w-full rounded border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[13px] text-[#102544] placeholder:text-[#64748B] focus:border-[#FF7900] focus:outline-none dark:border-[#1E3557] dark:bg-[#0B1220] dark:text-[#F8FAFC]";
 
 const primaryBtnClass =
-  "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded bg-[#0F172A] px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[#1E293B] disabled:opacity-50 dark:bg-[#F97316] dark:text-[#0F172A] dark:hover:bg-[#EA580C]";
+  "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded bg-[#102544] px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[#1E3557] disabled:opacity-50 dark:bg-[#FF7900] dark:text-[#102544] dark:hover:bg-[#E06A00]";
 
 const accentBtnClass =
-  "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded bg-[#F97316] px-4 py-2 text-[13px] font-semibold text-[#0F172A] transition-colors hover:bg-[#EA580C] disabled:opacity-50";
+  "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded bg-[#FF7900] px-4 py-2 text-[13px] font-semibold text-[#102544] transition-colors hover:bg-[#E06A00] disabled:opacity-50";
 
 const secondaryBtnClass =
-  "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded border border-[#E2E8F0] bg-white px-3 py-1.5 text-[12px] font-medium text-[#0F172A] transition-colors hover:bg-[#F1F5F9] dark:border-[#1E293B] dark:bg-[#0F172A] dark:text-[#F8FAFC] dark:hover:bg-[#1E293B]";
+  "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded border border-[#E2E8F0] bg-white px-3 py-1.5 text-[12px] font-medium text-[#102544] transition-colors hover:bg-[#F1F5F9] dark:border-[#1E3557] dark:bg-[#102544] dark:text-[#F8FAFC] dark:hover:bg-[#1E3557]";
 
 const panelClass =
-  "rounded-lg border border-[#E2E8F0] bg-white p-5 dark:border-[#1E293B] dark:bg-[#0F172A]";
+  "rounded-lg border border-[#E2E8F0] bg-white p-5 dark:border-[#1E3557] dark:bg-[#102544]";
 
 function formatInitials(name: string): string {
   return name
@@ -718,11 +718,11 @@ export function SuperAdminApp({
       header: "Website",
       render: (row) => (
         <div className="flex items-center gap-3">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[#FFEDD5] text-[12px] font-semibold text-[#0F172A]">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[#FFF0E0] text-[12px] font-semibold text-[#102544]">
             {formatInitials(row.businessName)}
           </span>
           <div>
-            <p className="font-medium text-[#0F172A] dark:text-[#F8FAFC]">{row.businessName}</p>
+            <p className="font-medium text-[#102544] dark:text-[#F8FAFC]">{row.businessName}</p>
             <p className="font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8]">{row.slug}</p>
           </div>
         </div>
@@ -826,7 +826,7 @@ export function SuperAdminApp({
             <div>
               <h1
                 id="page-title"
-                className="text-[24px] font-semibold leading-8 tracking-[-0.4px] text-[#0F172A] dark:text-[#F8FAFC]"
+                className="text-[24px] font-semibold leading-8 tracking-[-0.4px] text-[#102544] dark:text-[#F8FAFC]"
               >
                 {copy.overview.welcomeTitle}
               </h1>
@@ -939,7 +939,7 @@ export function SuperAdminApp({
               title={copy.overview.revenueTitle}
               subtitle={copy.overview.revenueSub}
               rightSlot={
-                <span className="text-[12px] font-medium text-[#0F172A] tabular-nums dark:text-[#F8FAFC]">
+                <span className="text-[12px] font-medium text-[#102544] tabular-nums dark:text-[#F8FAFC]">
                   {revenueSeries.length > 0
                     ? `${revenueSeries[0].label} – ${revenueSeries[revenueSeries.length - 1].label}`
                     : "6-Month Window"}
@@ -947,8 +947,8 @@ export function SuperAdminApp({
               }
             >
               {revenueSeries.every((r) => r.amountInr === 0) ? (
-                <div className="flex h-56 flex-col items-center justify-center rounded border border-dashed border-[#E2E8F0] text-center dark:border-[#1E293B]">
-                  <p className="text-[14px] font-medium text-[#0F172A] dark:text-[#F8FAFC]">
+                <div className="flex h-56 flex-col items-center justify-center rounded border border-dashed border-[#E2E8F0] text-center dark:border-[#1E3557]">
+                  <p className="text-[14px] font-medium text-[#102544] dark:text-[#F8FAFC]">
                     No settled subscription payments or active MRR recorded yet
                   </p>
                   <p className="mt-1 text-[12px] text-[#64748B] dark:text-[#94A3B8]">
@@ -965,8 +965,8 @@ export function SuperAdminApp({
                   >
                     <defs>
                       <linearGradient id="revGradReal" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#F97316" stopOpacity="0.24" />
-                        <stop offset="100%" stopColor="#F97316" stopOpacity="0.0" />
+                        <stop offset="0%" stopColor="#FF7900" stopOpacity="0.24" />
+                        <stop offset="100%" stopColor="#FF7900" stopOpacity="0.0" />
                       </linearGradient>
                     </defs>
                     <line x1="0" y1="30" x2="600" y2="30" stroke="#E2E8F0" strokeDasharray="4 4" />
@@ -974,7 +974,7 @@ export function SuperAdminApp({
                     <line x1="0" y1="130" x2="600" y2="130" stroke="#E2E8F0" strokeDasharray="4 4" />
                     {revAreaPath ? <path d={revAreaPath} fill="url(#revGradReal)" /> : null}
                     {revLinePath ? (
-                      <path d={revLinePath} fill="none" stroke="#F97316" strokeWidth="2.5" />
+                      <path d={revLinePath} fill="none" stroke="#FF7900" strokeWidth="2.5" />
                     ) : null}
                     {revCoords.map((pt, idx) => (
                       <circle
@@ -982,13 +982,13 @@ export function SuperAdminApp({
                         cx={pt.x}
                         cy={pt.y}
                         r={idx === revCoords.length - 1 ? 5 : 4}
-                        fill={idx === revCoords.length - 1 ? "#0F172A" : "#F97316"}
-                        stroke={idx === revCoords.length - 1 ? "#F97316" : undefined}
+                        fill={idx === revCoords.length - 1 ? "#102544" : "#FF7900"}
+                        stroke={idx === revCoords.length - 1 ? "#FF7900" : undefined}
                         strokeWidth={idx === revCoords.length - 1 ? 2 : undefined}
                       />
                     ))}
                   </svg>
-                  <div className="flex items-center justify-between border-t border-[#E2E8F0] pt-2 text-[11px] font-semibold text-[#64748B] tabular-nums dark:border-[#1E293B] dark:text-[#94A3B8]">
+                  <div className="flex items-center justify-between border-t border-[#E2E8F0] pt-2 text-[11px] font-semibold text-[#64748B] tabular-nums dark:border-[#1E3557] dark:text-[#94A3B8]">
                     {revCoords.map((pt) => (
                       <span key={pt.ym}>
                         {pt.label} ({formatINR(pt.amountInr)})
@@ -1030,7 +1030,7 @@ export function SuperAdminApp({
                     x="80"
                     y="76"
                     textAnchor="middle"
-                    className="fill-[#0F172A] text-[20px] font-semibold tabular-nums dark:fill-[#F8FAFC]"
+                    className="fill-[#102544] text-[20px] font-semibold tabular-nums dark:fill-[#F8FAFC]"
                   >
                     {stats.totalTenants ?? 0}
                   </text>
@@ -1055,7 +1055,7 @@ export function SuperAdminApp({
                         key={arc.category}
                         className="flex items-center justify-between text-[13px]"
                       >
-                        <span className="flex items-center gap-2 capitalize text-[#0F172A] dark:text-[#F8FAFC]">
+                        <span className="flex items-center gap-2 capitalize text-[#102544] dark:text-[#F8FAFC]">
                           <span
                             className="h-2.5 w-2.5 rounded-full"
                             style={{ backgroundColor: arc.color }}
@@ -1085,14 +1085,14 @@ export function SuperAdminApp({
                   {(overview.subscriptionDistribution ?? []).map((pkg, idx) => (
                     <div key={pkg.packageId}>
                       <div className="mb-1 flex justify-between text-[12px] font-medium">
-                        <span className="text-[#0F172A] dark:text-[#F8FAFC]">
+                        <span className="text-[#102544] dark:text-[#F8FAFC]">
                           {pkg.packageName} ({formatINR(pkg.monthlyPriceInr)}/mo)
                         </span>
                         <span className="text-[#64748B] tabular-nums dark:text-[#94A3B8]">
                           {pkg.clientCount} client(s)
                         </span>
                       </div>
-                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#F1F5F9] dark:bg-[#1E293B]">
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#F1F5F9] dark:bg-[#1E3557]">
                         <div
                           className="h-full rounded-full transition-all"
                           style={{
@@ -1105,7 +1105,7 @@ export function SuperAdminApp({
                   ))}
                 </div>
 
-                <div className="flex items-center justify-between border-t border-[#E2E8F0] pt-3 text-[13px] dark:border-[#1E293B]">
+                <div className="flex items-center justify-between border-t border-[#E2E8F0] pt-3 text-[13px] dark:border-[#1E3557]">
                   <span className="text-[#64748B] dark:text-[#94A3B8]">Total Tenants</span>
                   <StatusBadge label={`${stats.totalTenants ?? 0} tenants`} tone="success" />
                 </div>
@@ -1124,31 +1124,31 @@ export function SuperAdminApp({
               }
             >
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-3 dark:border-[#1E293B] dark:bg-[#0B1120]">
+                <div className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-3 dark:border-[#1E3557] dark:bg-[#0B1220]">
                   <p className="text-[12px] font-medium text-[#64748B] dark:text-[#94A3B8]">
                     Published Live
                   </p>
-                  <p className="mt-1 text-[20px] font-semibold text-[#0F172A] tabular-nums dark:text-[#F8FAFC]">
+                  <p className="mt-1 text-[20px] font-semibold text-[#102544] tabular-nums dark:text-[#F8FAFC]">
                     {stats.publishedWebsites ?? 0}
                   </p>
                 </div>
-                <div className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-3 dark:border-[#1E293B] dark:bg-[#0B1120]">
+                <div className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-3 dark:border-[#1E3557] dark:bg-[#0B1220]">
                   <p className="text-[12px] font-medium text-[#64748B] dark:text-[#94A3B8]">
                     Draft / Staging
                   </p>
-                  <p className="mt-1 text-[20px] font-semibold text-[#0F172A] tabular-nums dark:text-[#F8FAFC]">
+                  <p className="mt-1 text-[20px] font-semibold text-[#102544] tabular-nums dark:text-[#F8FAFC]">
                     {stats.stagingWebsites ?? 0}
                   </p>
                 </div>
-                <div className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-3 dark:border-[#1E293B] dark:bg-[#0B1120]">
+                <div className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-3 dark:border-[#1E3557] dark:bg-[#0B1220]">
                   <p className="text-[12px] font-medium text-[#64748B] dark:text-[#94A3B8]">
                     Release Batches
                   </p>
-                  <p className="mt-1 text-[20px] font-semibold text-[#0F172A] tabular-nums dark:text-[#F8FAFC]">
+                  <p className="mt-1 text-[20px] font-semibold text-[#102544] tabular-nums dark:text-[#F8FAFC]">
                     {stats.deploymentBatchesCount ?? 0}
                   </p>
                 </div>
-                <div className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-3 dark:border-[#1E293B] dark:bg-[#0B1120]">
+                <div className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-3 dark:border-[#1E3557] dark:bg-[#0B1220]">
                   <p className="text-[12px] font-medium text-[#64748B] dark:text-[#94A3B8]">
                     Suspended
                   </p>
@@ -1166,7 +1166,7 @@ export function SuperAdminApp({
                 <button
                   type="button"
                   onClick={() => setTab("audit")}
-                  className="cursor-pointer text-[12px] font-medium text-[#0F172A] underline hover:text-[#EA580C] dark:text-[#F8FAFC]"
+                  className="cursor-pointer text-[12px] font-medium text-[#102544] underline hover:text-[#E06A00] dark:text-[#F8FAFC]"
                 >
                   {copy.overview.viewAllLogs}
                 </button>
@@ -1180,9 +1180,9 @@ export function SuperAdminApp({
                 <ul className="space-y-3">
                   {(overview.recentAuditLogs ?? []).slice(0, 5).map((log) => (
                     <li key={log.id} className="flex items-start gap-2.5">
-                      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#F97316]" />
+                      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#FF7900]" />
                       <div className="min-w-0">
-                        <p className="truncate text-[13px] text-[#0F172A] dark:text-[#F8FAFC]">
+                        <p className="truncate text-[13px] text-[#102544] dark:text-[#F8FAFC]">
                           <span className="font-semibold">{log.action}</span> · {log.targetType}
                         </p>
                         <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
@@ -1291,13 +1291,13 @@ export function SuperAdminApp({
                     value={tenantQuery}
                     onChange={(e) => setTenantQuery(e.target.value)}
                     placeholder="Search clients..."
-                    className="rounded border border-[#E2E8F0] bg-[#F8FAFC] py-1.5 pr-3 pl-8 text-[12px] focus:border-[#F97316] focus:outline-none dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F8FAFC]"
+                    className="rounded border border-[#E2E8F0] bg-[#F8FAFC] py-1.5 pr-3 pl-8 text-[12px] focus:border-[#FF7900] focus:outline-none dark:border-[#1E3557] dark:bg-[#0B1220] dark:text-[#F8FAFC]"
                   />
                 </div>
                 <select
                   value={tenantStatusFilter}
                   onChange={(e) => setTenantStatusFilter(e.target.value)}
-                  className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 text-[12px] dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F8FAFC]"
+                  className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 text-[12px] dark:border-[#1E3557] dark:bg-[#0B1220] dark:text-[#F8FAFC]"
                 >
                   <option value="">All Statuses</option>
                   <option value="active">Active</option>
@@ -1342,7 +1342,7 @@ export function SuperAdminApp({
                       });
                       await loadTabData("tenants");
                     }}
-                    className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-[12px] dark:border-[#1E293B] dark:bg-[#0B1120]"
+                    className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-[12px] dark:border-[#1E3557] dark:bg-[#0B1220]"
                   >
                     <option value="basic">basic</option>
                     <option value="premium">premium</option>
@@ -1447,11 +1447,67 @@ export function SuperAdminApp({
               key: "action",
               header: "Manage",
               align: "right",
-              render: (t) => (
-                <button type="button" onClick={() => openWorkspace(t.id)} className={secondaryBtnClass}>
-                  Open Workspace
-                </button>
-              ),
+              render: (t) => {
+                const verifiedDomain = t.domains.find(
+                  (d) => d.verificationStatus === "verified"
+                );
+                const canOpenLive = t.status === "active" && Boolean(verifiedDomain);
+                const liveHref = verifiedDomain
+                  ? typeof window !== "undefined" &&
+                    (verifiedDomain.hostname.endsWith(".localhost") ||
+                      verifiedDomain.hostname === "localhost" ||
+                      verifiedDomain.hostname === "127.0.0.1")
+                    ? `${window.location.protocol}//${verifiedDomain.hostname}${window.location.port ? `:${window.location.port}` : ""}`
+                    : `https://${verifiedDomain.hostname}`
+                  : null;
+                return (
+                  <div className="flex flex-wrap justify-end gap-1.5">
+                    <a
+                      href={`/admin/preview/${encodeURIComponent(t.id)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={accentBtnClass}
+                    >
+                      Preview Website
+                    </a>
+                    {canOpenLive && liveHref ? (
+                      <a
+                        href={liveHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={secondaryBtnClass}
+                      >
+                        Open Live Website
+                      </a>
+                    ) : null}
+                    <a
+                      href="/store-admin"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={secondaryBtnClass}
+                    >
+                      Open Store Admin
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDomTenantId(t.id);
+                        setTab("domains");
+                      }}
+                      className={secondaryBtnClass}
+                    >
+                      Connect Domain
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openWorkspace(t.id)}
+                      className={secondaryBtnClass}
+                    >
+                      Open Workspace
+                    </button>
+                  </div>
+                );
+              },
             },
           ]}
           rows={tenantsList}
@@ -1550,7 +1606,7 @@ export function SuperAdminApp({
                             setVerifyTokens((prev) => ({ ...prev, [d.id]: e.target.value }))
                           }
                           placeholder="TXT Proof Token"
-                          className="w-36 rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 font-mono text-[11px] dark:border-[#1E293B] dark:bg-[#0B1120]"
+                          className="w-36 rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 font-mono text-[11px] dark:border-[#1E3557] dark:bg-[#0B1220]"
                         />
                         <button
                           type="button"
@@ -1614,16 +1670,16 @@ export function SuperAdminApp({
             <article key={pkg.id} className={panelClass}>
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="font-mono text-[11px] font-semibold uppercase text-[#EA580C]">
+                  <p className="font-mono text-[11px] font-semibold uppercase text-[#E06A00]">
                     {pkg.id}
                   </p>
-                  <h2 className="text-[18px] font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                  <h2 className="text-[18px] font-semibold text-[#102544] dark:text-[#F8FAFC]">
                     {pkg.name}
                   </h2>
                 </div>
-                <Package className="h-5 w-5 text-[#F97316]" aria-hidden="true" />
+                <Package className="h-5 w-5 text-[#FF7900]" aria-hidden="true" />
               </div>
-              <div className="mt-4 space-y-1 border-y border-[#E2E8F0] py-3 text-[13px] dark:border-[#1E293B]">
+              <div className="mt-4 space-y-1 border-y border-[#E2E8F0] py-3 text-[13px] dark:border-[#1E3557]">
                 <p>
                   Setup Fee: <strong className="tabular-nums">{formatINR(pkg.oneTimePriceInr)}</strong>
                 </p>
@@ -1655,9 +1711,9 @@ export function SuperAdminApp({
         <div className="space-y-4">
           {packagesList.map((pkg) => (
             <section key={pkg.id} className={panelClass}>
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3 dark:border-[#1E293B]">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3 dark:border-[#1E3557]">
                 <div>
-                  <h2 className="text-[16px] font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                  <h2 className="text-[16px] font-semibold text-[#102544] dark:text-[#F8FAFC]">
                     {pkg.name} ({pkg.id})
                   </h2>
                   <p className="text-[12px] text-[#64748B] dark:text-[#94A3B8]">
@@ -1675,7 +1731,7 @@ export function SuperAdminApp({
                   return (
                     <label
                       key={f.key}
-                      className="flex cursor-pointer items-center gap-2.5 rounded border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[13px] hover:border-[#F97316] dark:border-[#1E293B] dark:bg-[#0B1120]"
+                      className="flex cursor-pointer items-center gap-2.5 rounded border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[13px] hover:border-[#FF7900] dark:border-[#1E3557] dark:bg-[#0B1220]"
                     >
                       <input
                         type="checkbox"
@@ -1693,7 +1749,7 @@ export function SuperAdminApp({
                           });
                           await loadTabData("features");
                         }}
-                        className="rounded border-[#CBD5E1] text-[#F97316] focus:ring-[#F97316]"
+                        className="rounded border-[#CBD5E1] text-[#FF7900] focus:ring-[#FF7900]"
                       />
                       <span>{f.label}</span>
                     </label>
@@ -1799,7 +1855,7 @@ export function SuperAdminApp({
                     });
                     await loadTabData("subscriptions");
                   }}
-                  className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[12px] dark:border-[#1E293B] dark:bg-[#0B1120]"
+                  className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[12px] dark:border-[#1E3557] dark:bg-[#0B1220]"
                 >
                   <option value="active">active</option>
                   <option value="past_due">past_due</option>
@@ -1937,7 +1993,7 @@ export function SuperAdminApp({
                 value={userQuery}
                 onChange={(e) => setUserQuery(e.target.value)}
                 placeholder="Search users..."
-                className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-[12px] dark:border-[#1E293B] dark:bg-[#0B1120]"
+                className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-[12px] dark:border-[#1E3557] dark:bg-[#0B1220]"
               />
             }
             columns={[
@@ -2007,7 +2063,7 @@ export function SuperAdminApp({
               <article key={role.id} className={panelClass}>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="font-mono text-[11px] font-semibold uppercase text-[#EA580C]">
+                    <p className="font-mono text-[11px] font-semibold uppercase text-[#E06A00]">
                       {role.scope}
                     </p>
                     <h3 className="text-[16px] font-semibold">{role.name}</h3>
@@ -2021,7 +2077,7 @@ export function SuperAdminApp({
                   {role.permissionIds.slice(0, 6).map((pid) => (
                     <span
                       key={pid}
-                      className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[10px] dark:bg-[#1E293B]"
+                      className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[10px] dark:bg-[#1E3557]"
                     >
                       {pid}
                     </span>
@@ -2074,7 +2130,7 @@ export function SuperAdminApp({
             {
               key: "code",
               header: "Code",
-              render: (tk) => <span className="font-mono font-semibold text-[#EA580C]">{tk.crCode}</span>,
+              render: (tk) => <span className="font-mono font-semibold text-[#E06A00]">{tk.crCode}</span>,
             },
             {
               key: "title",
@@ -2157,7 +2213,7 @@ export function SuperAdminApp({
                           {c.count} ({c.pct}%)
                         </span>
                       </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-[#F1F5F9] dark:bg-[#1E293B]">
+                      <div className="h-2 overflow-hidden rounded-full bg-[#F1F5F9] dark:bg-[#1E3557]">
                         <div
                           className="h-full rounded-full"
                           style={{
@@ -2182,7 +2238,7 @@ export function SuperAdminApp({
                         {p.clientCount} ({p.pct}%)
                       </span>
                     </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-[#F1F5F9] dark:bg-[#1E293B]">
+                    <div className="h-2 overflow-hidden rounded-full bg-[#F1F5F9] dark:bg-[#1E3557]">
                       <div
                         className="h-full rounded-full"
                         style={{
@@ -2210,7 +2266,7 @@ export function SuperAdminApp({
               header: "Table",
               render: (r) => (
                 <span className="inline-flex items-center gap-2 font-mono text-[13px] font-semibold">
-                  <Database className="h-3.5 w-3.5 text-[#F97316]" aria-hidden="true" />
+                  <Database className="h-3.5 w-3.5 text-[#FF7900]" aria-hidden="true" />
                   {r.table}
                 </span>
               ),
@@ -2240,7 +2296,7 @@ export function SuperAdminApp({
                 setAuditScope(e.target.value);
                 setAuditPage(1);
               }}
-              className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-[12px] dark:border-[#1E293B] dark:bg-[#0B1120]"
+              className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-[12px] dark:border-[#1E3557] dark:bg-[#0B1220]"
             >
               <option value="">All Scopes</option>
               <option value="platform">Platform</option>
@@ -2253,7 +2309,7 @@ export function SuperAdminApp({
               header: "Action",
               render: (a) => (
                 <span className="inline-flex items-center gap-1.5 font-mono text-[12px] font-semibold">
-                  <ScrollText className="h-3.5 w-3.5 text-[#F97316]" aria-hidden="true" />
+                  <ScrollText className="h-3.5 w-3.5 text-[#FF7900]" aria-hidden="true" />
                   {a.action}
                 </span>
               ),
@@ -2521,7 +2577,7 @@ export function SuperAdminApp({
               type="checkbox"
               checked={platMfaRequired}
               onChange={(e) => setPlatMfaRequired(e.target.checked)}
-              className="rounded border-[#CBD5E1] text-[#F97316] focus:ring-[#F97316]"
+              className="rounded border-[#CBD5E1] text-[#FF7900] focus:ring-[#FF7900]"
             />
             <span>Require TOTP MFA for Super Admin (Production Policy)</span>
           </label>

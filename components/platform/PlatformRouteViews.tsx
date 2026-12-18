@@ -56,7 +56,7 @@ function TemplateDetailInner({ item }: { item: PlatformTemplateShowcaseItem }) {
               <ul className="flex flex-col gap-3 text-[16px] text-[var(--platform-text)]">
                 {featuresList.map((feat) => (
                   <li key={feat} className="flex items-center gap-2.5">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#FF6B35]" aria-hidden="true" />
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--platform-accent)]" aria-hidden="true" />
                     <span>{feat}</span>
                   </li>
                 ))}
@@ -77,7 +77,7 @@ function TemplateDetailInner({ item }: { item: PlatformTemplateShowcaseItem }) {
                 {isAvailable && item.demoPath ? (
                   <Link
                     href={item.demoPath}
-                    className="platform-cta-btn rounded-[10px] bg-[#FF6B35] px-6 text-[#080F1E] transition-colors hover:bg-[#EA580C]"
+                    className="platform-cta-btn rounded-[10px] bg-[var(--platform-accent)] px-6 text-[var(--platform-on-accent)] transition-colors hover:bg-[var(--platform-accent-hover)]"
                   >
                     {t.marketplace.viewLiveDemo}
                   </Link>
@@ -168,7 +168,7 @@ function PlatformAboutInner() {
           </div>
           <div className="lg:col-span-5">
             <div className="flex flex-col gap-5 rounded-[18px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] p-7 lg:p-8">
-              <span className="flex h-12 w-12 items-center justify-center rounded-[12px] bg-[#FF6B35] text-[#080F1E]">
+              <span className="flex h-12 w-12 items-center justify-center rounded-[12px] bg-[var(--platform-accent)] text-[var(--platform-on-accent)]">
                 <Layers className="h-6 w-6" aria-hidden="true" />
               </span>
               <h2 className="font-[family-name:var(--font-platform-display)] text-[22px] font-bold text-[var(--platform-text)] lg:text-[24px]">

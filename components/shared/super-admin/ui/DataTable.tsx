@@ -38,13 +38,13 @@ export function DataTable<T>({
       data-component-id="table-standard"
       data-component-type="table"
       data-component-variant="standard"
-      className="overflow-hidden rounded-lg border border-[#E2E8F0] bg-white dark:border-[#1E293B] dark:bg-[#0F172A]"
+      className="overflow-hidden rounded-lg border border-[#E2E8F0] bg-white dark:border-[#1E3557] dark:bg-[#102544]"
     >
       {title || subtitle || headerActions ? (
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] p-4 dark:border-[#1E293B] sm:px-5">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] p-4 dark:border-[#1E3557] sm:px-5">
           <div>
             {title ? (
-              <h2 className="text-[16px] font-semibold leading-6 tracking-[-0.1px] text-[#0F172A] dark:text-[#F8FAFC]">
+              <h2 className="text-[16px] font-semibold leading-6 tracking-[-0.1px] text-[#102544] dark:text-[#F8FAFC]">
                 {title}
               </h2>
             ) : null}
@@ -60,10 +60,10 @@ export function DataTable<T>({
 
       {rows.length === 0 ? (
         <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-          <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-[#F1F5F9] text-[#64748B] dark:bg-[#1E293B] dark:text-[#94A3B8]">
+          <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-[#F1F5F9] text-[#64748B] dark:bg-[#1E3557] dark:text-[#94A3B8]">
             <Inbox className="h-5 w-5" aria-hidden="true" />
           </span>
-          <p className="text-[14px] font-medium text-[#0F172A] dark:text-[#F8FAFC]">{emptyTitle}</p>
+          <p className="text-[14px] font-medium text-[#102544] dark:text-[#F8FAFC]">{emptyTitle}</p>
           <p className="mt-1 max-w-md text-[13px] text-[#64748B] dark:text-[#94A3B8]">
             {emptyDescription}
           </p>
@@ -71,14 +71,14 @@ export function DataTable<T>({
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
-            <thead className="border-b border-[#E2E8F0] bg-[#F1F5F9] dark:border-[#1E293B] dark:bg-[#1E293B]">
+            <thead className="border-b border-[#E2E8F0] bg-[#F1F5F9] dark:border-[#1E3557] dark:bg-[#1E3557]">
               <tr>
                 {columns.map((col) => (
                   <th
                     key={col.key}
                     scope="col"
                     className={cn(
-                      "px-4 py-3 text-[12px] font-semibold tracking-[0.1px] text-[#0F172A] dark:text-[#F8FAFC]",
+                      "px-4 py-3 text-[12px] font-semibold tracking-[0.1px] text-[#102544] dark:text-[#F8FAFC]",
                       col.align === "right" && "text-right",
                       col.className
                     )}
@@ -88,17 +88,17 @@ export function DataTable<T>({
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
+            <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E3557]">
               {rows.map((row) => (
                 <tr
                   key={rowKey(row)}
-                  className="transition-colors hover:bg-[#F8FAFC] dark:hover:bg-[#0B1120]/60"
+                  className="transition-colors hover:bg-[#F8FAFC] dark:hover:bg-[#0B1220]/60"
                 >
                   {columns.map((col) => (
                     <td
                       key={col.key}
                       className={cn(
-                        "px-4 py-3 text-[14px] text-[#0F172A] dark:text-[#F8FAFC]",
+                        "px-4 py-3 text-[14px] text-[#102544] dark:text-[#F8FAFC]",
                         col.align === "right" && "text-right",
                         col.className
                       )}
@@ -114,7 +114,7 @@ export function DataTable<T>({
       )}
 
       {footer ? (
-        <footer className="border-t border-[#E2E8F0] px-4 py-3 dark:border-[#1E293B]">
+        <footer className="border-t border-[#E2E8F0] px-4 py-3 dark:border-[#1E3557]">
           {footer}
         </footer>
       ) : null}

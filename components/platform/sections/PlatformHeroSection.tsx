@@ -18,7 +18,7 @@ export function PlatformHeroSection() {
       {/* Controlled orange radial ambient glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-32 right-0 h-[620px] w-[620px] rounded-full bg-[#FF6B35]/10 blur-3xl"
+        className="pointer-events-none absolute -top-32 right-0 h-[620px] w-[620px] rounded-full bg-[#FF7900]/10 blur-3xl"
       />
 
       <div className="platform-container grid grid-cols-1 items-center gap-12 lg:grid-cols-12 xl:gap-16">
@@ -28,7 +28,7 @@ export function PlatformHeroSection() {
             data-hero-reveal
             className="inline-flex items-center gap-2 self-start rounded-full border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-4 py-1.5 text-[12px] font-semibold tracking-[0.45px] text-[var(--platform-accent-text)] uppercase xl:text-[13px]"
           >
-            <span className="h-2 w-2 rounded-full bg-[#FF6B35]" aria-hidden="true" />
+            <span className="h-2 w-2 rounded-full bg-[var(--platform-accent)]" aria-hidden="true" />
             <span>{t.hero.eyebrow}</span>
           </span>
 
@@ -50,7 +50,7 @@ export function PlatformHeroSection() {
           <div data-hero-reveal className="flex flex-wrap items-center gap-4 pt-1">
             <Link
               href="/templates"
-              className="platform-cta-btn inline-flex items-center gap-2 rounded-[10px] bg-[#FF6B35] font-semibold text-[#080F1E] shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#EA580C] focus:ring-2 focus:ring-[#FF6B35] focus:ring-offset-2 focus:outline-none"
+              className="platform-cta-btn inline-flex items-center gap-2 rounded-[10px] bg-[var(--platform-accent)] font-semibold text-[var(--platform-on-accent)] shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-[var(--platform-accent-hover)] focus:ring-2 focus:ring-[var(--platform-accent)] focus:ring-offset-2 focus:outline-none"
             >
               <span>{t.hero.primaryCta}</span>
               <ArrowUpRight className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -58,7 +58,7 @@ export function PlatformHeroSection() {
 
             <a
               href="#contact"
-              className="platform-cta-btn inline-flex items-center gap-2 rounded-[10px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] font-semibold text-[var(--platform-text)] transition-colors duration-150 hover:bg-[var(--platform-surface-subtle)] focus:ring-2 focus:ring-[#FF6B35] focus:outline-none"
+              className="platform-cta-btn inline-flex items-center gap-2 rounded-[10px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] font-semibold text-[var(--platform-text)] transition-colors duration-150 hover:bg-[var(--platform-surface-subtle)] focus:ring-2 focus:ring-[var(--platform-accent)] focus:outline-none"
             >
               <Calendar className="h-[18px] w-[18px] text-[var(--platform-accent-text)]" aria-hidden="true" />
               <span>{t.hero.secondaryCta}</span>
@@ -69,7 +69,7 @@ export function PlatformHeroSection() {
             data-hero-reveal
             className="flex items-center gap-2 border-t border-[var(--platform-border)] pt-5 text-[14px] text-[var(--platform-text-muted)]"
           >
-            <Sparkles className="h-4 w-4 text-[#FF6B35]" aria-hidden="true" />
+            <Sparkles className="h-4 w-4 text-[var(--platform-accent)]" aria-hidden="true" />
             <span>{t.hero.footnote}</span>
           </p>
         </div>
@@ -118,7 +118,7 @@ export function PlatformHeroSection() {
               <span className="font-[family-name:var(--font-admin-mono)] text-[10px] text-[var(--platform-text-muted)]">
                 jewellery-maison.demo
               </span>
-              <span className="h-2 w-2 rounded-full bg-[#FF6B35]" aria-hidden="true" />
+              <span className="h-2 w-2 rounded-full bg-[var(--platform-accent)]" aria-hidden="true" />
             </div>
             <div className="relative aspect-[16/10] w-full bg-[#f9f5ef]">
               <Image

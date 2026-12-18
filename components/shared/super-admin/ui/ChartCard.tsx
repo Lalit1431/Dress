@@ -19,13 +19,13 @@ export function ChartCard({
   return (
     <article
       className={cn(
-        "flex flex-col justify-between gap-5 rounded-lg border border-[#E2E8F0] bg-white p-6 dark:border-[#1E293B] dark:bg-[#0F172A]",
+        "flex flex-col justify-between gap-5 rounded-lg border border-[#E2E8F0] bg-white p-6 dark:border-[#1E3557] dark:bg-[#102544]",
         className
       )}
     >
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-[16px] font-semibold leading-6 tracking-[-0.1px] text-[#0F172A] dark:text-[#F8FAFC]">
+          <h2 className="text-[16px] font-semibold leading-6 tracking-[-0.1px] text-[#102544] dark:text-[#F8FAFC]">
             {title}
           </h2>
           {subtitle ? (

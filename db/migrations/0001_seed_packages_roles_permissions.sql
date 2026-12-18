@@ -148,4 +148,4 @@ INSERT INTO role_permissions (id, role_id, permission_id) VALUES ('order_manager
 INSERT INTO role_permissions (id, role_id, permission_id) VALUES ('order_manager:store:products:read', 'order_manager', 'store:products:read') ON CONFLICT(role_id, permission_id) DO NOTHING;
 INSERT INTO role_permissions (id, role_id, permission_id) VALUES ('order_manager:store:inventory:read', 'order_manager', 'store:inventory:read') ON CONFLICT(role_id, permission_id) DO NOTHING;
 
-INSERT INTO platform_settings (id, primary_domain, demo_domain, brand_name, support_email, support_whatsapp, preferred_payment_gateway, mfa_required_for_super_admin) VALUES ('default', 'platform.localhost', 'demo.localhost', 'Atelier Commerce SaaS Platform', 'sales@ateliercommerce.example', '+91 9000000000', 'razorpay', 1) ON CONFLICT(id) DO NOTHING;
+INSERT INTO platform_settings (id, primary_domain, demo_domain, brand_name, support_email, support_whatsapp, preferred_payment_gateway, mfa_required_for_super_admin) VALUES ('default', 'platform.localhost', 'demo.localhost', 'WebBharari', 'webbharari@gmail.com', '+91 9000000000', 'razorpay', 1) ON CONFLICT(id) DO NOTHING;

@@ -58,8 +58,8 @@ export function AdminLayout({
   return (
     <div
       className={cn(
-        "admin-portal-root flex min-h-screen bg-[#F8FAFC] text-[#0F172A] antialiased",
-        theme === "dark" && "dark bg-[#0B1120] text-[#F8FAFC]"
+        "admin-portal-root flex min-h-screen bg-[#FFFFFF] text-[#102544] antialiased",
+        theme === "dark" && "dark bg-[#0B1220] text-[#F8FAFC]"
       )}
     >
       <Sidebar
@@ -99,7 +99,7 @@ export function AdminLayout({
           {bannerMsg ? (
             <div
               role="status"
-              className="flex items-center justify-between gap-3 rounded-lg border border-[#F97316]/40 bg-[#FFEDD5] px-4 py-2.5 text-[13px] font-medium text-[#0F172A] dark:bg-orange-950/50 dark:text-orange-100"
+              className="flex items-center justify-between gap-3 rounded-lg border border-[#FF7900]/40 bg-[#FFF0E0] px-4 py-2.5 text-[13px] font-medium text-[#102544] dark:bg-orange-950/50 dark:text-orange-100"
             >
               <span>{bannerMsg}</span>
               <button

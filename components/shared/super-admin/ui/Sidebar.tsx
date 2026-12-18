@@ -10,7 +10,6 @@ import {
   FileText,
   Globe,
   Image as ImageIcon,
-  Layers,
   LayoutDashboard,
   LayoutTemplate,
   LifeBuoy,
@@ -26,6 +25,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
+import { PlatformLogo } from "@/components/shared/PlatformLogo";
 import { cn } from "@/lib/utils";
 import { ADMIN_DASHBOARD_I18N, type AdminDashboardLang } from "./adminDashboardI18n";
 import type { SuperAdminTab } from "./types";
@@ -119,7 +119,7 @@ export function Sidebar({
       {mobileOpen ? (
         <div
           onClick={onCloseMobile}
-          className="fixed inset-0 z-30 bg-[#0F172A]/60 backdrop-blur-[1px] lg:hidden"
+          className="fixed inset-0 z-30 bg-[#102544]/60 backdrop-blur-[1px] lg:hidden"
           aria-hidden="true"
         />
       ) : null}
@@ -128,19 +128,21 @@ export function Sidebar({
         id="app-sidebar"
         aria-label="Super Admin Sidebar"
         className={cn(
-          "fixed top-0 left-0 z-40 flex h-screen flex-col justify-between border-r border-[#1E293B] bg-[#0F172A] text-[#F8FAFC] transition-all duration-200 lg:sticky",
-          "dark:bg-[#090D16]",
+          "fixed top-0 left-0 z-40 flex h-screen flex-col justify-between border-r border-[#1E3557] bg-[#102544] text-[#F8FAFC] transition-all duration-200 lg:sticky",
+          "dark:bg-[#080F1B]",
           collapsed ? "w-[72px]" : "w-[260px]",
           mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         )}
       >
         <div className="flex min-h-0 flex-1 flex-col">
           {/* Brand Header */}
-          <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#1E293B] px-4">
+          <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#1E3557] px-4">
             <div className="flex items-center gap-3 overflow-hidden">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[#F97316] text-[#0F172A]">
-                <Layers className="h-4 w-4" aria-hidden="true" />
-              </div>
+              <PlatformLogo
+                variant="icon"
+                alt={brandName}
+                className="h-8 w-8 shrink-0 rounded-[6px] border border-white/15"
+              />
               {!collapsed ? (
                 <div className="min-w-0">
                   <p className="truncate text-[16px] font-semibold leading-tight tracking-[-0.1px] text-[#F8FAFC]">
@@ -193,15 +195,15 @@ export function Sidebar({
                             "flex w-full cursor-pointer items-center rounded px-2.5 py-2 text-left text-[14px] font-medium leading-5 transition-colors duration-150",
                             collapsed ? "justify-center" : "justify-between gap-2.5",
                             isActive
-                              ? "border-l-2 border-[#F97316] bg-[#1E293B] text-[#F8FAFC]"
-                              : "text-[#94A3B8] hover:bg-[#1E293B] hover:text-[#F8FAFC]"
+                              ? "border-l-2 border-[#FF7900] bg-[#18325C] text-[#F8FAFC]"
+                              : "text-[#94A3B8] hover:bg-[#18325C] hover:text-[#F8FAFC]"
                           )}
                         >
                           <span className="flex min-w-0 items-center gap-3">
                             <Icon
                               className={cn(
                                 "h-4 w-4 shrink-0",
-                                isActive ? "text-[#F97316]" : "text-current"
+                                isActive ? "text-[#FF7900]" : "text-current"
                               )}
                               aria-hidden="true"
                             />
@@ -210,7 +212,7 @@ export function Sidebar({
                             ) : null}
                           </span>
                           {!collapsed && showBadge ? (
-                            <span className="rounded-full bg-[#F97316] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[#0F172A] tabular-nums">
+                            <span className="rounded-full bg-[#FF7900] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[#0B1220] tabular-nums">
                               {openTicketsCount}
                             </span>
                           ) : null}
@@ -227,7 +229,7 @@ export function Sidebar({
         {/* Footer Platform Status */}
         <div
           className={cn(
-            "flex shrink-0 items-center border-t border-[#1E293B] p-3",
+            "flex shrink-0 items-center border-t border-[#1E3557] p-3",
             collapsed ? "justify-center" : "justify-between gap-2"
           )}
         >

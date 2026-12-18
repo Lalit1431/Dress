@@ -72,7 +72,7 @@ export function PricingSection({
                 className={cn(
                   "flex flex-col justify-between gap-7 rounded-[18px] p-7 transition-shadow lg:p-9",
                   isRecommended
-                    ? "border-2 border-[#FF6B35] bg-[var(--platform-accent-soft)]/40 shadow-[var(--platform-shadow)]"
+                    ? "border-2 border-[var(--platform-accent)] bg-[var(--platform-accent-soft)]/40 shadow-[var(--platform-shadow)]"
                     : "border border-[var(--platform-border)] bg-[var(--platform-card)] shadow-xs"
                 )}
               >
@@ -82,7 +82,7 @@ export function PricingSection({
                       {pkg.name}
                     </h3>
                     {isRecommended ? (
-                      <span className="rounded-full bg-[#FF6B35] px-3.5 py-1 text-[12px] font-semibold text-[#080F1E]">
+                      <span className="rounded-full bg-[var(--platform-accent)] px-3.5 py-1 text-[12px] font-semibold text-[var(--platform-on-accent)]">
                         {t.pricing.recommendedBadge}
                       </span>
                     ) : (
@@ -114,7 +114,7 @@ export function PricingSection({
                     {pkg.highlights.map((bullet) => (
                       <li key={bullet} className="flex items-start gap-2.5">
                         <Check
-                          className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#FF6B35]"
+                          className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[var(--platform-accent)]"
                           aria-hidden="true"
                         />
                         <span>{bullet}</span>
@@ -129,9 +129,9 @@ export function PricingSection({
                       href="#contact"
                       onClick={() => onSelectPlan(pkg.id)}
                       className={cn(
-                        "inline-flex min-h-[52px] w-full items-center justify-center rounded-[10px] px-5 text-center text-[15px] font-semibold transition-colors focus:ring-2 focus:ring-[#FF6B35] focus:outline-none",
+                        "inline-flex min-h-[52px] w-full items-center justify-center rounded-[10px] px-5 text-center text-[15px] font-semibold transition-colors focus:ring-2 focus:ring-[var(--platform-accent)] focus:outline-none",
                         isRecommended
-                          ? "bg-[#FF6B35] text-[#080F1E] hover:bg-[#EA580C]"
+                          ? "bg-[var(--platform-accent)] text-[var(--platform-on-accent)] hover:bg-[var(--platform-accent-hover)]"
                           : "border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] text-[var(--platform-text)] hover:bg-[var(--platform-surface-subtle)]"
                       )}
                     >
@@ -141,9 +141,9 @@ export function PricingSection({
                     <Link
                       href={`/contact?plan=${pkg.id}`}
                       className={cn(
-                        "inline-flex min-h-[52px] w-full items-center justify-center rounded-[10px] px-5 text-center text-[15px] font-semibold transition-colors focus:ring-2 focus:ring-[#FF6B35] focus:outline-none",
+                        "inline-flex min-h-[52px] w-full items-center justify-center rounded-[10px] px-5 text-center text-[15px] font-semibold transition-colors focus:ring-2 focus:ring-[var(--platform-accent)] focus:outline-none",
                         isRecommended
-                          ? "bg-[#FF6B35] text-[#080F1E] hover:bg-[#EA580C]"
+                          ? "bg-[var(--platform-accent)] text-[var(--platform-on-accent)] hover:bg-[var(--platform-accent-hover)]"
                           : "border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] text-[var(--platform-text)] hover:bg-[var(--platform-surface-subtle)]"
                       )}
                     >
@@ -166,7 +166,7 @@ export function PricingSection({
             type="button"
             aria-expanded={showTable}
             onClick={() => setShowTable((prev) => !prev)}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-[10px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-5 py-2.5 text-[14px] font-semibold text-[var(--platform-text)] transition-colors hover:bg-[var(--platform-surface-subtle)] focus:ring-2 focus:ring-[#FF6B35] focus:outline-none"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-[10px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-5 py-2.5 text-[14px] font-semibold text-[var(--platform-text)] transition-colors hover:bg-[var(--platform-surface-subtle)] focus:ring-2 focus:ring-[var(--platform-accent)] focus:outline-none"
           >
             <span>{showTable ? t.pricing.hideComparisonBtn : t.pricing.comparePlansBtn}</span>
             <ChevronDown

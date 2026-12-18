@@ -33,7 +33,7 @@ export function HighlightsStrip() {
           const Icon = HIGHLIGHT_ICONS[idx % HIGHLIGHT_ICONS.length];
           return (
             <div key={label} className="flex items-center gap-3">
-              <Icon className="h-5 w-5 shrink-0 text-[#FF6B35]" aria-hidden="true" />
+              <Icon className="h-5 w-5 shrink-0 text-[var(--platform-accent)]" aria-hidden="true" />
               <span className="text-[13px] leading-[18px] font-semibold text-[var(--platform-text)] xl:text-[14px]">
                 {label}
               </span>

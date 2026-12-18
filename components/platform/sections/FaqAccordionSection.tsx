@@ -43,13 +43,13 @@ export function FaqAccordionSection() {
                       aria-expanded={isOpen}
                       aria-controls={panelId}
                       onClick={() => setOpenIndex(isOpen ? null : idx)}
-                      className="flex w-full cursor-pointer items-center justify-between gap-4 px-6 py-5 text-left text-[16px] font-semibold text-[var(--platform-text)] focus:ring-2 focus:ring-[#FF6B35] focus:outline-none sm:text-[17px]"
+                      className="flex w-full cursor-pointer items-center justify-between gap-4 px-6 py-5 text-left text-[16px] font-semibold text-[var(--platform-text)] focus:ring-2 focus:ring-[var(--platform-accent)] focus:outline-none sm:text-[17px]"
                     >
                       <span>{item.q}</span>
                       <ChevronDown
                         className={cn(
                           "h-5 w-5 shrink-0 text-[var(--platform-text-muted)] transition-transform duration-200",
-                          isOpen && "rotate-180 text-[#FF6B35]"
+                          isOpen && "rotate-180 text-[var(--platform-accent)]"
                         )}
                         aria-hidden="true"
                       />

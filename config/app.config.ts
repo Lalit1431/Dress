@@ -22,10 +22,10 @@ export const APP_CONFIG = {
    * Intentionally separated from the demonstration fashion boutique's customer support number.
    */
   salesEnquiry: {
-    agencyName: "Atelier Commerce Studio",
+    agencyName: "WebBharari",
     whatsappNumber: process.env.NEXT_PUBLIC_SALES_WHATSAPP_NUMBER?.trim() || "+91 9000000000",
     whatsappDigits: process.env.NEXT_PUBLIC_SALES_WHATSAPP_DIGITS?.trim() || "919000000000",
-    email: process.env.NEXT_PUBLIC_SALES_EMAIL?.trim() || "sales@ateliercommerce.example",
+    email: process.env.NEXT_PUBLIC_SALES_EMAIL?.trim() || "webbharari@gmail.com",
   },
 } as const;
 

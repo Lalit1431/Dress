@@ -64,10 +64,9 @@ test("Platform light/dark CSS tokens and EN/Marathi dictionaries are complete an
   );
   assert.ok(tokensCss.includes("#ffffff"));
   assert.ok(tokensCss.includes("#f8fafc"));
-  assert.ok(tokensCss.includes("#ff6b35"));
-  assert.ok(tokensCss.includes("#080f1e"));
-  assert.ok(tokensCss.includes("#111c30"));
-  assert.ok(tokensCss.includes("#162238"));
+  assert.ok(tokensCss.includes("#ff7900"));
+  assert.ok(tokensCss.includes("#0b1220"));
+  assert.ok(tokensCss.includes("#102544"));
 
   assert.deepEqual(
     Object.keys(PLATFORM_TRANSLATIONS.en).sort(),

@@ -31,7 +31,7 @@ export function HowItWorksSection() {
                 data-stagger-item
                 className={
                   isFinal
-                    ? "flex flex-col gap-2.5 rounded-[14px] border-2 border-[#FF6B35] bg-[var(--platform-card)] p-6 shadow-xs"
+                    ? "flex flex-col gap-2.5 rounded-[14px] border-2 border-[var(--platform-accent)] bg-[var(--platform-card)] p-6 shadow-xs"
                     : "flex flex-col gap-2.5 rounded-[14px] border border-[var(--platform-border)] bg-[var(--platform-card)] p-6 shadow-xs"
                 }
               >

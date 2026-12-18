@@ -115,7 +115,7 @@ export function LiveDemoSection() {
                     className={cn(
                       "inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-[12px] font-semibold transition-colors",
                       active
-                        ? "bg-[#FF6B35] text-[#080F1E]"
+                        ? "bg-[var(--platform-accent)] text-[var(--platform-on-accent)]"
                         : "text-[var(--platform-text-secondary)] hover:text-[var(--platform-text)]"
                     )}
                   >
@@ -139,7 +139,7 @@ export function LiveDemoSection() {
                     setSelectedThemeId(matched.defaultThemePresetId);
                   }
                 }}
-                className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-1.5 text-[12px] font-semibold text-[var(--platform-text)] focus:border-[#FF6B35] focus:outline-none"
+                className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-1.5 text-[12px] font-semibold text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
               >
                 {LIVE_TEMPLATES.map((tpl) => (
                   <option key={tpl.id} value={tpl.id}>
@@ -152,7 +152,7 @@ export function LiveDemoSection() {
                 aria-label={t.liveDemo.themeLabel}
                 value={selectedThemeId}
                 onChange={(e) => setSelectedThemeId(e.target.value)}
-                className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-1.5 text-[12px] font-semibold text-[var(--platform-text)] focus:border-[#FF6B35] focus:outline-none"
+                className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-1.5 text-[12px] font-semibold text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
               >
                 {THEME_PRESETS.map((preset) => (
                   <option key={preset.id} value={preset.id}>
@@ -165,7 +165,7 @@ export function LiveDemoSection() {
                 aria-label={t.liveDemo.packageLabel}
                 value={selectedPackage}
                 onChange={(e) => setSelectedPackage(e.target.value as PackageType)}
-                className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-1.5 text-[12px] font-semibold text-[var(--platform-text)] focus:border-[#FF6B35] focus:outline-none"
+                className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-1.5 text-[12px] font-semibold text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
               >
                 {PACKAGE_ORDER.map((pkgId) => (
                   <option key={pkgId} value={pkgId}>
@@ -186,7 +186,7 @@ export function LiveDemoSection() {
               </button>
               <Link
                 href={fullDemoPath}
-                className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#FF6B35] px-3.5 py-1.5 text-[12px] font-semibold text-[#080F1E] transition-colors hover:bg-[#EA580C]"
+                className="inline-flex items-center gap-1.5 rounded-[8px] bg-[var(--platform-accent)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--platform-on-accent)] transition-colors hover:bg-[var(--platform-accent-hover)]"
               >
                 <span>{t.liveDemo.openFullDemo}</span>
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

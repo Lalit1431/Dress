@@ -69,7 +69,7 @@ export function CustomizationShowcaseSection() {
                 type="text"
                 value={businessName}
                 onChange={(e) => setBusinessName(e.target.value)}
-                className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2 text-[14px] text-[var(--platform-text)] focus:border-[#FF6B35] focus:outline-none"
+                className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2 text-[14px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
               />
             </label>
 
@@ -81,7 +81,7 @@ export function CustomizationShowcaseSection() {
                 type="text"
                 value={tagline}
                 onChange={(e) => setTagline(e.target.value)}
-                className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2 text-[14px] text-[var(--platform-text)] focus:border-[#FF6B35] focus:outline-none"
+                className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2 text-[14px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
               />
             </label>
 
@@ -101,7 +101,7 @@ export function CustomizationShowcaseSection() {
                       style={{ backgroundColor: preset.colors.primary }}
                       className={`h-7 w-7 cursor-pointer rounded-full border-2 transition-transform ${
                         presetId === preset.id
-                          ? "scale-110 border-[#FF6B35]"
+                          ? "scale-110 border-[var(--platform-accent)]"
                           : "border-[var(--platform-border)]"
                       }`}
                     />
@@ -116,7 +116,7 @@ export function CustomizationShowcaseSection() {
                 <select
                   value={storeLanguage}
                   onChange={(e) => setStoreLanguage(e.target.value)}
-                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2 text-[13px] text-[var(--platform-text)] focus:border-[#FF6B35] focus:outline-none"
+                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2 text-[13px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
                 >
                   <option>English + मराठी</option>
                   <option>English Only</option>
@@ -133,7 +133,7 @@ export function CustomizationShowcaseSection() {
                 type="tel"
                 value={whatsappNumber}
                 onChange={(e) => setWhatsappNumber(e.target.value)}
-                className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2 text-[13px] text-[var(--platform-text)] focus:border-[#FF6B35] focus:outline-none"
+                className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2 text-[13px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
               />
             </label>
 
@@ -144,7 +144,7 @@ export function CustomizationShowcaseSection() {
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <Link
                 href="/contact"
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-[8px] bg-[#FF6B35] px-4 py-2.5 text-[13px] font-semibold text-[#080F1E] transition-colors hover:bg-[#EA580C]"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-[8px] bg-[var(--platform-accent)] px-4 py-2.5 text-[13px] font-semibold text-[var(--platform-on-accent)] transition-colors hover:bg-[var(--platform-accent-hover)]"
               >
                 <span>{t.customization.ctaBtn}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

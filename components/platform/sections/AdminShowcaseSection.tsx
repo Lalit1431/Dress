@@ -28,7 +28,7 @@ export function AdminShowcaseSection() {
           <ul className="grid grid-cols-1 gap-3 text-[15px] text-[var(--platform-text)] sm:grid-cols-2 lg:text-[16px]">
             {t.adminShowcase.modules.map((mod) => (
               <li key={mod} className="flex items-center gap-2.5">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#FF6B35]" aria-hidden="true" />
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--platform-accent)]" aria-hidden="true" />
                 <span>{mod}</span>
               </li>
             ))}
@@ -37,10 +37,10 @@ export function AdminShowcaseSection() {
           <div className="pt-2">
             <Link
               href="/demo/admin"
-              className="platform-cta-btn rounded-[10px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-6 text-[var(--platform-text)] transition-colors hover:border-[#FF6B35] hover:bg-[var(--platform-surface-subtle)]"
+              className="platform-cta-btn rounded-[10px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-6 text-[var(--platform-text)] transition-colors hover:border-[var(--platform-accent)] hover:bg-[var(--platform-surface-subtle)]"
             >
               <span>{t.adminShowcase.previewCta}</span>
-              <ArrowRight className="h-4 w-4 text-[#FF6B35]" aria-hidden="true" />
+              <ArrowRight className="h-4 w-4 text-[var(--platform-accent)]" aria-hidden="true" />
             </Link>
           </div>
         </div>

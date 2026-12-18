@@ -6,19 +6,19 @@ import { cn } from "@/lib/utils";
 export type StatusTone = "success" | "warning" | "error" | "neutral" | "accent" | "navy";
 
 const TONE_MAP: Record<StatusTone, string> = {
-  success: "bg-[#DCFCE7] text-[#0F172A] dark:bg-emerald-950/60 dark:text-emerald-200",
-  warning: "bg-[#FEF3C7] text-[#0F172A] dark:bg-amber-950/60 dark:text-amber-200",
-  error: "bg-[#FEE2E2] text-[#0F172A] dark:bg-rose-950/60 dark:text-rose-200",
-  accent: "bg-[#FFEDD5] text-[#0F172A] dark:bg-orange-950/60 dark:text-orange-200",
-  navy: "bg-[#0F172A] text-white dark:bg-[#1E293B] dark:text-[#F8FAFC]",
-  neutral: "bg-[#F1F5F9] text-[#0F172A] dark:bg-[#1E293B] dark:text-[#F8FAFC]",
+  success: "bg-[#DCFCE7] text-[#102544] dark:bg-emerald-950/60 dark:text-emerald-200",
+  warning: "bg-[#FEF3C7] text-[#102544] dark:bg-amber-950/60 dark:text-amber-200",
+  error: "bg-[#FEE2E2] text-[#102544] dark:bg-rose-950/60 dark:text-rose-200",
+  accent: "bg-[#FFF0E0] text-[#102544] dark:bg-orange-950/60 dark:text-orange-200",
+  navy: "bg-[#102544] text-white dark:bg-[#1E3557] dark:text-[#F8FAFC]",
+  neutral: "bg-[#F1F5F9] text-[#102544] dark:bg-[#1E3557] dark:text-[#F8FAFC]",
 };
 
 const DOT_MAP: Record<StatusTone, string> = {
   success: "bg-[#16A34A]",
   warning: "bg-[#D97706]",
   error: "bg-[#DC2626]",
-  accent: "bg-[#F97316]",
+  accent: "bg-[#FF7900]",
   navy: "bg-white",
   neutral: "bg-[#64748B]",
 };

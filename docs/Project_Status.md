@@ -19,6 +19,14 @@ Current Branch: feature/multi-tenant-saas
 - Agency Platform Marketing Landing Page (`/`, `/templates`, `/templates/[templateId]`, `/demo/[templateId]`, `/features`, `/pricing`, light-first + dark theme isolation, EN/Marathi support, GSAP ScrollTrigger animations, isolated iframe Live Demo, and Cloudflare Pages static export)
 - Stitch Super Admin SaaS Control Plane UI & Real D1 Data Integration (`/admin` collapsible `260px`/`72px` sidebar, `KPICard`, `ChartCard`, `DataTable`, `StatusBadge`, EN/मराठी, light/dark persistence, global search, and `GET /api/super-admin/operations`)
 - D1 Database Scalability Preparation (`db/adapter.ts` atomic batching & shard routing, `0003_scalability_indexes.sql` composite indexes, `lib/db/pagination.ts` keyset cursor pagination, `lib/db/telemetry.ts` slow-query monitoring, `lib/cache/tenant-cache.ts` stampede-safe L1+KV cache, Super Admin live DB Health & migration thresholds, and `tests/db-scalability-load.test.ts` benchmark)
+- WebBharari Platform Rebrand (landing page, header, footer, Super Admin auth & dashboard, favicon, PWA manifest, SEO metadata, and `/branding/` SVG/PNG assets)
+- Permanent Multi-Tenant Local Routing & Super Admin Website Preview (`/admin/preview/[tenantId]`, `*.localhost` local dev routing fix in `extractTrustedHostname`, and Websites/Workspace actions: Preview Website, Open Live Website, Open Store Admin, Connect Domain)
+
+## Local Routing & Website Preview Architecture
+- **Root Cause & Fix**: `next dev` binds to `localhost`, so `request.url` carried `localhost` while browsers sent `Host: <tenant>.localhost:3000`. `extractTrustedHostname` in `lib/routing/host-classifier.ts` now accepts `*.localhost` host headers only when `NODE_ENV !== "production"` and the server bind host is local loopback (`localhost`, `127.0.0.1`, `0.0.0.0`). Production mismatch checks and spoofed-header stripping remain strictly enforced.
+- **Local Development Workflow**: Run `npm run dev` once and open `http://<tenant>.localhost:3000` (e.g., `http://vastraudyog.localhost:3000`) in any modern browser without editing `hosts` or restarting the server.
+- **Super Admin Website Preview**: `/admin/preview/[tenantId]/[[...slug]]` (rewritten to `/internal/platform-admin/preview/[tenantId]/[[...slug]]`) enforces Super Admin auth (`evaluatePlatformAdminPageAccess`), loads actual D1 tenant data (`loadTenantStorefrontById(..., { allowPreview: true })`) before domain verification, sets `noindex, nofollow` + `no-store`, and renders a clear Preview Mode banner.
+- **Security Guarantees**: Arbitrary external `Host` headers against `localhost` are rejected with HTTP 400; `x-forwarded-host`, `x-original-host`, `x-host`, `x-tenant-id`, and `x-resolved-*` are stripped; customer storefront & Store Admin routes remain isolated.
 
 ## Pending
 - Phase G: Commerce and Integrations

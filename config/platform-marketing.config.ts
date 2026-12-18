@@ -44,9 +44,53 @@ export interface PlatformUpcomingCategory {
   iconName: "utensils" | "building" | "scissors" | "stethoscope" | "graduation-cap" | "briefcase";
 }
 
+export const PLATFORM_BRAND = {
+  name: "WebBharari",
+  shortMark: "WB",
+  domain: "webbharari.in",
+  email: "webbharari@gmail.com",
+  instagramUrl: "https://www.instagram.com/webbharari/",
+  instagramHandle: "@webbharari",
+  colors: {
+    primary: "#102544",
+    accent: "#FF7900",
+    accentHover: "#E06A00",
+    lightBg: "#FFFFFF",
+    darkBg: "#0B1220",
+  },
+  assets: {
+    logoSvg: "/branding/logo.svg",
+    logoHorizontalSvg: "/branding/logo-horizontal.svg",
+    logoHorizontalPng: "/branding/logo-horizontal.png",
+    logoDarkSvg: "/branding/logo-dark.svg",
+    logoDarkPng: "/branding/logo-dark.png",
+    logoWhiteSvg: "/branding/logo-white.svg",
+    appIconSvg: "/branding/app-icon.svg",
+    appIconPng: "/branding/app-icon.png",
+    faviconIco: "/branding/favicon.ico",
+    favicon16: "/branding/favicon-16.png",
+    favicon32: "/branding/favicon-32.png",
+    favicon48: "/branding/favicon-48.png",
+    favicon180: "/branding/favicon-180.png",
+    favicon192: "/branding/favicon-192.png",
+    favicon512: "/branding/favicon-512.png",
+    ogImage: "/branding/logo-dark.png",
+  },
+} as const;
+
+function resolvePlatformBaseUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configured) return configured;
+  if (process.env.NODE_ENV === "development") {
+    return "http://localhost:3000";
+  }
+  return `https://${PLATFORM_BRAND.domain}`;
+}
+
 export const PLATFORM_AGENCY_CONFIG = {
   brandName: process.env.NEXT_PUBLIC_AGENCY_NAME?.trim() || APP_CONFIG.salesEnquiry.agencyName,
-  shortMark: "AC",
+  shortMark: PLATFORM_BRAND.shortMark,
+  domain: PLATFORM_BRAND.domain,
   whatsappNumber: APP_CONFIG.salesEnquiry.whatsappNumber,
   whatsappDigits: APP_CONFIG.salesEnquiry.whatsappDigits,
   email: APP_CONFIG.salesEnquiry.email,
@@ -57,11 +101,11 @@ export const PLATFORM_AGENCY_CONFIG = {
     title: `${process.env.NEXT_PUBLIC_AGENCY_NAME?.trim() || APP_CONFIG.salesEnquiry.agencyName} — Multi-Business Website Builder & Agency Platform`,
     description:
       "Launch a fast, mobile-first business website tailored to your brand. Preview live industry templates, compare Basic, Premium & Advanced packages, and launch on Cloudflare infrastructure.",
-    baseUrl: process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://ateliercommerce.example",
+    baseUrl: resolvePlatformBaseUrl(),
   },
   social: {
-    instagramUrl: "https://instagram.com",
-    linkedinUrl: "https://linkedin.com",
+    instagramUrl: PLATFORM_BRAND.instagramUrl,
+    instagramHandle: PLATFORM_BRAND.instagramHandle,
   },
 } as const;
 

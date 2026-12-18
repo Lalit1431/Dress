@@ -192,13 +192,29 @@ export function getHostConfigFromEnv(
   };
 }
 
+const LOCAL_LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0"]);
+
+function isLocalhostSubdomainOrLoopback(hostname: string): boolean {
+  return (
+    LOCAL_LOOPBACK_HOSTS.has(hostname) ||
+    hostname.endsWith(".localhost")
+  );
+}
+
 /**
  * Extracts trusted request hostname ONLY from the server request URL.
  * Rejects mismatched Host headers and completely ignores `x-forwarded-host` & `x-tenant-id`.
+ *
+ * In non-production local development (`NODE_ENV !== "production"`), Next.js `next dev`
+ * binds to `localhost` / `127.0.0.1` so `request.url` carries the bind host while browsers
+ * send `Host: <tenant>.localhost:3000`. When both the server bind host is local loopback
+ * and the incoming `Host` header is a valid `*.localhost` subdomain (or loopback),
+ * the `*.localhost` hostname is accepted without disabling production mismatch checks.
  */
 export function extractTrustedHostname(params: {
   requestUrl: string;
   hostHeader?: string | null;
+  allowLocalhostSubdomainMismatch?: boolean;
 }): { hostname: string; error?: never } | { hostname: null; error: "invalid_host" | "host_mismatch" } {
   let parsedUrl: URL;
   try {
@@ -218,6 +234,15 @@ export function extractTrustedHostname(params: {
       return { hostname: null, error: "invalid_host" };
     }
     if (normalizedHeaderHost !== urlHostname) {
+      const allowLocalDev =
+        params.allowLocalhostSubdomainMismatch ?? process.env.NODE_ENV !== "production";
+      if (
+        allowLocalDev &&
+        LOCAL_LOOPBACK_HOSTS.has(urlHostname) &&
+        isLocalhostSubdomainOrLoopback(normalizedHeaderHost)
+      ) {
+        return { hostname: normalizedHeaderHost };
+      }
       return { hostname: null, error: "host_mismatch" };
     }
   }

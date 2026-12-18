@@ -65,8 +65,8 @@ export function FeaturesBentoSection() {
                 data-stagger-item
                 className={
                   isWide
-                    ? "flex flex-col justify-between gap-6 rounded-[16px] border border-[var(--platform-border)] bg-[var(--platform-card)] p-7 shadow-xs transition-colors hover:border-[#FF6B35]/50 md:col-span-3 lg:p-8"
-                    : "flex flex-col justify-between gap-5 rounded-[16px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] p-7 transition-colors hover:border-[#FF6B35]/50 md:col-span-2 lg:p-8"
+                    ? "flex flex-col justify-between gap-6 rounded-[16px] border border-[var(--platform-border)] bg-[var(--platform-card)] p-7 shadow-xs transition-colors hover:border-[#FF7900]/50 md:col-span-3 lg:p-8"
+                    : "flex flex-col justify-between gap-5 rounded-[16px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] p-7 transition-colors hover:border-[#FF7900]/50 md:col-span-2 lg:p-8"
                 }
               >
                 <div className="flex items-center justify-between gap-2">

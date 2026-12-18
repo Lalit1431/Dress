@@ -14,7 +14,7 @@ function sqlQuote(value: string): string {
 }
 
 async function main() {
-  const emailRaw = getArg("--email=") ?? "superadmin@atelier.local";
+  const emailRaw = getArg("--email=") ?? "superadmin@webbharari.in";
   const email = emailRaw.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     console.error(`Invalid email address: ${email}`);

@@ -253,13 +253,14 @@ function buildTenantPolicies(
 export async function loadTenantStorefrontById(
   db: AppDatabase,
   tenantId: string,
-  trustedHostname: string | null = null
+  trustedHostname: string | null = null,
+  options?: { allowPreview?: boolean }
 ): Promise<SerializedStorefrontPayload | null> {
   return measureDbQuery("storefront.loadTenantStorefront", { scope: "tenant", tenantId }, async () => {
     const tenantDb = createTenantDb(db, tenantId);
     const tenant = await tenantDb.getTenantProfile();
 
-    if (!tenant || tenant.status !== "active") {
+    if (!tenant || (!options?.allowPreview && tenant.status !== "active")) {
       return null;
     }
 
