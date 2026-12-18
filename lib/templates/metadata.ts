@@ -94,10 +94,10 @@ export const TEMPLATE_METADATA_REGISTRY: Record<string, TemplateMetadataEntry> =
   },
   "jewellery-maison": {
     templateId: "jewellery-maison",
-    name: "Jewellery Maison (Luxury & Fashion)",
+    name: "Royal Maharashtrian Bridal & Jewellery",
     domain: "jewellery",
     templateType: "reusable",
-    defaultThemeId: "jewellery-ivory-emerald-gold",
+    defaultThemeId: "royal-maharashtrian",
     supportedBusinessModes: ["catalogue_only", "catalogue_whatsapp", "ecommerce"],
     supportedLocales: ["en", "mr", "hi"],
     minPackage: "basic",
@@ -109,14 +109,22 @@ export const TEMPLATE_METADATA_REGISTRY: Record<string, TemplateMetadataEntry> =
       "ProductDetailLayout",
       "HeroAnimation",
     ],
-    defaultVersion: "1.0.0",
+    defaultVersion: "2.0.0",
     versions: {
       "1.0.0": {
         version: "1.0.0",
         status: "active",
         designVariant: "jewellery",
         releaseNotes:
-          "Supports Luxury (Gold, Diamond, Bridal) and Fashion (Artificial, Oxidised, Western) modes.",
+          "Legacy Luxury & Fashion Jewellery Maison layout preserved for existing pinned tenants.",
+      },
+      "2.0.0": {
+        version: "2.0.0",
+        status: "active",
+        designVariant: "jewellery",
+        rollbackVersion: "1.0.0",
+        releaseNotes:
+          "Royal Maharashtrian Bridal Jewellery experience with bilingual EN/Marathi support, antique gold filigree framing, Instagram-style catalogue and WhatsApp enquiry flows.",
       },
     },
   },
@@ -225,13 +233,21 @@ export function applyBusinessModeToEntitlements(
       (f) =>
         f !== "shoppingCart" &&
         f !== "paymentGateway" &&
+        f !== "customerAuth" &&
+        f !== "orderTracking" &&
+        f !== "couponManagement" &&
         f !== "whatsappOrdering" &&
         f !== "whatsappEnquiry"
     );
   }
   if (businessMode === "catalogue_whatsapp") {
     return entitledFeatures.filter(
-      (f) => f !== "shoppingCart" && f !== "paymentGateway"
+      (f) =>
+        f !== "shoppingCart" &&
+        f !== "paymentGateway" &&
+        f !== "customerAuth" &&
+        f !== "orderTracking" &&
+        f !== "couponManagement"
     );
   }
   return [...entitledFeatures];

@@ -5,6 +5,7 @@ import { BasicHomepage } from "@/components/shared/basic/BasicHomepage";
 import { PremiumHomepage } from "@/components/fashion/templates/couture/PremiumHomepage";
 import { PremiumHomepageV110 } from "@/components/fashion/templates/couture/PremiumHomepageV110";
 import { JewelleryHomepage } from "@/components/jewellery/templates/maison/JewelleryHomepage";
+import { JewelleryHomepageV2 } from "@/components/jewellery/templates/maison/v2/JewelleryHomepageV2";
 import {
   FashionEditorialHeaderOverride,
   FashionSignatureHeroOverride,
@@ -37,6 +38,7 @@ export const TEMPLATE_COMPONENT_REGISTRY: Record<string, HomepageTemplateCompone
   "fashion-couture@1.0.0": PremiumHomepage,
   "fashion-couture@1.1.0": PremiumHomepageV110,
   "jewellery-maison@1.0.0": JewelleryHomepage,
+  "jewellery-maison@2.0.0": JewelleryHomepageV2,
 };
 
 /**
@@ -115,7 +117,7 @@ export function resolveTemplateHomeComponent(
   }
 
   if (designVariant === "basic") return BasicHomepage;
-  if (designVariant === "jewellery") return JewelleryHomepage;
+  if (designVariant === "jewellery") return JewelleryHomepageV2;
   return PremiumHomepage;
 }
 

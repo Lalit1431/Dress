@@ -5,7 +5,11 @@ import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { categories } from "@/data/categories";
 import { isDemoMode } from "@/config/app.config";
-import { demoJewelleryCategories } from "@/clients/demo-jewellery/categories";
+import {
+  demoJewelleryCategories,
+  demoJewelleryOccasions,
+} from "@/clients/demo-jewellery/categories";
+import { demoJewelleryClientConfig } from "@/clients/demo-jewellery/client.config";
 import { demoJewelleryProducts } from "@/clients/demo-jewellery/products";
 import {
   assertStorefrontFeature,
@@ -21,7 +25,12 @@ const STATIC_COLLECTION_SLUGS = Array.from(
     "new-arrivals",
     "best-sellers",
     ...categories.map((c) => c.slug),
-    ...(isDemoMode() ? demoJewelleryCategories.map((c) => c.slug) : []),
+    ...(isDemoMode()
+      ? [
+          ...demoJewelleryCategories.map((c) => c.slug),
+          ...demoJewelleryOccasions.map((o) => o.slug),
+        ]
+      : []),
   ])
 );
 
@@ -44,9 +53,29 @@ function resolveCollectionData(
       subtitle: demoJewelleryCat.subtitle,
       items: demoJewelleryProducts.filter((p) => p.categorySlug === slug),
       filtersApplied: false,
+      isDemoJewelleryCollection: true,
     };
   }
-  return queryStorefrontCollection(storefront, { slug });
+
+  const demoJewelleryOcc =
+    storefront.mode === "demo"
+      ? demoJewelleryOccasions.find((o) => o.slug === slug)
+      : undefined;
+
+  if (demoJewelleryOcc) {
+    return {
+      title: demoJewelleryOcc.title,
+      subtitle: demoJewelleryOcc.description,
+      items: demoJewelleryProducts.filter((p) => p.occasion.includes(slug)),
+      filtersApplied: false,
+      isDemoJewelleryCollection: true,
+    };
+  }
+
+  return {
+    ...queryStorefrontCollection(storefront, { slug }),
+    isDemoJewelleryCollection: false,
+  };
 }
 
 export async function generateMetadata({
@@ -95,7 +124,9 @@ async function CollectionContent({ params }: { params: Promise<{ slug: string }>
 
       <header className="mb-10 max-w-2xl">
         <p className="text-burgundy text-[11px] font-medium tracking-[0.28em] uppercase">
-          {storefront.brand.businessName}
+          {collection.isDemoJewelleryCollection
+            ? demoJewelleryClientConfig.brand.businessName
+            : storefront.brand.businessName}
         </p>
         <h1 className="font-display text-charcoal mt-2 text-3xl font-normal sm:text-4xl lg:text-5xl">
           {collection.title}
@@ -104,9 +135,13 @@ async function CollectionContent({ params }: { params: Promise<{ slug: string }>
           {collection.subtitle}
         </p>
         <p className="text-muted-text mt-2 text-[11px] tracking-[0.16em] uppercase">
-          {storefront.mode === "demo"
-            ? "Sample demonstration pricing in INR · Worldwide Shipping Available"
-            : `Prices in ${storefront.brand.currency.code} · Concierge Assistance Available`}
+          {collection.isDemoJewelleryCollection || storefront.businessMode === "catalogue_whatsapp"
+            ? storefront.mode === "demo"
+              ? "Sample bridal catalogue · Direct WhatsApp enquiry"
+              : "Curated bridal catalogue · Direct WhatsApp enquiry"
+            : storefront.mode === "demo"
+              ? "Sample demonstration pricing in INR · Worldwide Shipping Available"
+              : `Prices in ${storefront.brand.currency.code} · Concierge Assistance Available`}
         </p>
       </header>
 

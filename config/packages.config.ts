@@ -7,15 +7,15 @@ export const PACKAGE_EXCLUSION_NOTE =
 export const PACKAGES_CONFIG: Record<PackageType, PackageDefinition> = {
   basic: {
     id: "basic",
-    name: "Basic",
-    badge: "Essential Storefront",
+    name: "Starter",
+    badge: "Small Businesses",
     tagline: "Fast, elegant boutique showcase with direct WhatsApp product enquiries.",
     targetBusiness: "Boutiques, home-run studios & local retail stores starting online",
     pricing: {
-      oneTimePrice: 5000,
-      oneTimeLabel: "₹5,000",
-      monthlyMaintenance: 500,
-      monthlyLabel: "₹500/month",
+      oneTimePrice: 2999,
+      oneTimeLabel: "₹2,999",
+      monthlyMaintenance: 200,
+      monthlyLabel: "₹200/month · 3 months free",
     },
     highlights: [
       "Professional mobile-responsive design",
@@ -31,15 +31,15 @@ export const PACKAGES_CONFIG: Record<PackageType, PackageDefinition> = {
   },
   premium: {
     id: "premium",
-    name: "Premium",
-    badge: "Most Popular",
+    name: "Business",
+    badge: "Recommended",
     tagline: "Cinematic luxury campaign experience with GSAP motion, cart & search.",
     targetBusiness: "Growing fashion brands, couture labels & Instagram-first boutiques",
     pricing: {
-      oneTimePrice: 10000,
-      oneTimeLabel: "₹10,000",
-      monthlyMaintenance: 750,
-      monthlyLabel: "₹750/month",
+      oneTimePrice: 5999,
+      oneTimeLabel: "₹5,999",
+      monthlyMaintenance: 400,
+      monthlyLabel: "₹400/month · 3 months free",
     },
     highlights: [
       "All Basic package features",
@@ -60,11 +60,10 @@ export const PACKAGES_CONFIG: Record<PackageType, PackageDefinition> = {
     tagline: "Complete admin dashboard, database, online checkout, inventory & analytics.",
     targetBusiness: "Established retail brands scaling multi-channel & online payments",
     pricing: {
-      oneTimePrice: 25000,
-      oneTimeLabel: "Starting from ₹25,000",
-      monthlyMaintenance: 1500,
-      monthlyLabel: "₹1,500/month",
-      isStartingFrom: true,
+      oneTimePrice: 9999,
+      oneTimeLabel: "₹9,999",
+      monthlyMaintenance: 600,
+      monthlyLabel: "₹600/month · 3 months free",
     },
     highlights: [
       "All Premium package features",

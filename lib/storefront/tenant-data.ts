@@ -1,6 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import { activeClientConfig } from "@/config/active-client";
+import { demoJewelleryClientConfig } from "@/clients/demo-jewellery/client.config";
 import { APP_CONFIG } from "@/config/app.config";
 import { getPackageFeatures } from "@/config/features.config";
 import { getCloudflareDb, type AppDatabase } from "@/db";
@@ -534,16 +535,22 @@ function buildStorefrontPayloadFromRows(params: {
  * Preserved static / Demo Mode storefront payload backed by active client config.
  */
 export function buildStaticFallbackStorefront(
-  forcedMode?: AppMode
+  forcedMode?: AppMode,
+  demoTemplateHint?: "fashion" | "jewellery"
 ): SerializedStorefrontPayload {
   const mode = forcedMode ?? APP_CONFIG.mode;
+  const staticClient =
+    mode === "demo" && demoTemplateHint === "jewellery"
+      ? demoJewelleryClientConfig
+      : activeClientConfig;
+
   const packageType: PackageType =
-    mode === "demo" ? APP_CONFIG.defaultPackage : activeClientConfig.purchasedPackage;
+    mode === "demo" ? APP_CONFIG.defaultPackage : staticClient.purchasedPackage;
   const baseEntitlements = getPackageFeatures(packageType);
-  const hp = activeClientConfig.brand.homepage;
+  const hp = staticClient.brand.homepage;
   const resolvedTemplate = resolveTenantTemplateSelection({
-    tenantId: activeClientConfig.clientId,
-    industryType: activeClientConfig.brand.industry,
+    tenantId: staticClient.clientId,
+    industryType: staticClient.brand.industry,
     packageType,
     entitledFeatures: baseEntitlements,
     designVariant:
@@ -566,41 +573,35 @@ export function buildStaticFallbackStorefront(
   return {
     source: "static_fallback",
     mode,
-    tenantId: activeClientConfig.clientId,
-    tenantSlug: activeClientConfig.clientId,
+    tenantId: staticClient.clientId,
+    tenantSlug: staticClient.clientId,
     trustedHostname: null,
     packageType,
     designVariant,
     resolvedTemplate,
     enabledFeatures,
-    brand: activeClientConfig.brand,
-    categories: activeClientConfig.categories,
-    occasions: activeClientConfig.occasions,
-    products: activeClientConfig.products,
-    instagramPosts: activeClientConfig.brand.homepage.instagramPosts,
+    brand: staticClient.brand,
+    categories: staticClient.categories,
+    occasions: staticClient.occasions,
+    products: staticClient.products,
+    instagramPosts: staticClient.brand.homepage.instagramPosts,
     brandHighlights: [
       {
         id: "collections",
-        title: "Designer Ethnic Collections",
-        detail: "Curated bridal, festive & couture silhouettes",
+        title:
+          staticClient.brand.industry === "jewellery"
+            ? "Royal Maharashtrian Bridal"
+            : "Designer Ethnic Collections",
+        detail:
+          staticClient.brand.industry === "jewellery"
+            ? "Nath, Thushi, Tanmani, Kolhapuri Saaj & Bridal Sets"
+            : "Curated bridal, festive & couture silhouettes",
         icon: "sparkles",
       },
       {
-        id: "shipping",
-        title: "Worldwide Shipping",
-        detail: "Dispatched globally across 25+ destinations",
-        icon: "globe",
-      },
-      {
-        id: "wholesale",
-        title: "Wholesale Opportunities",
-        detail: "Partner pricing for boutiques & resellers",
-        icon: "briefcase",
-      },
-      {
         id: "whatsapp",
-        title: "WhatsApp Assistance",
-        detail: "Personal styling & direct order support",
+        title: "WhatsApp Enquiry",
+        detail: "Direct piece-by-piece consultation & availability",
         icon: "message",
       },
     ],
@@ -633,8 +634,26 @@ export async function getStorefrontForCurrentRequest(): Promise<SerializedStoref
     return null;
   }
 
+  let demoHint: "fashion" | "jewellery" | undefined;
+  try {
+    const { cookies, headers } = await import("next/headers");
+    const h = await headers();
+    const invokePath = h.get("x-invoke-path") ?? h.get("next-url") ?? "";
+    if (invokePath.includes("/demo/jewellery-maison")) {
+      demoHint = "jewellery";
+    } else {
+      const c = await cookies();
+      const tplCookie = c.get("ddo_demo_template_v1")?.value;
+      if (tplCookie === "jewellery") demoHint = "jewellery";
+      else if (tplCookie === "fashion") demoHint = "fashion";
+    }
+  } catch {
+    // Ignore headers/cookies outside request scope
+  }
+
   return buildStaticFallbackStorefront(
-    routingCtx.hostKind === "platform_demo" ? "demo" : undefined
+    routingCtx.hostKind === "platform_demo" ? "demo" : undefined,
+    demoHint
   );
 }
 

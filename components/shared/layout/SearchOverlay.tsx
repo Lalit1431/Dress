@@ -6,10 +6,10 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Search, X, ArrowRight } from "lucide-react";
 import { useStore } from "@/components/shared/providers/StoreProvider";
-import { useBrand, usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, useFeatures, usePlatform } from "@/components/shared/providers/PlatformProvider";
 import { formatINR } from "@/lib/utils";
 
-const QUICK_SEARCH_TERMS = [
+const FASHION_QUICK_TERMS = [
   "Lehenga",
   "Saree",
   "Anarkali",
@@ -19,13 +19,28 @@ const QUICK_SEARCH_TERMS = [
   "Wedding",
 ];
 
+const JEWELLERY_QUICK_TERMS = [
+  "Nath",
+  "Thushi",
+  "Tanmani",
+  "Kolhapuri Saaj",
+  "Mangalsutra",
+  "Bangles",
+  "Bridal",
+];
+
 export function SearchOverlay() {
   const { isSearchOpen, closeSearch, openQuickView } = useStore();
   const { brand } = useBrand();
+  const { hasFeature } = useFeatures();
   const { products } = usePlatform();
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const prefersReduced = useReducedMotion();
+  const isJewellery = brand.industry === "jewellery";
+  const hidePrices = brand.homepage.jewelleryTemplate?.showPrices === false;
+  const canQuickView = hasFeature("productQuickView");
+  const quickTerms = isJewellery ? JEWELLERY_QUICK_TERMS : FASHION_QUICK_TERMS;
 
   useEffect(() => {
     if (isSearchOpen) {
@@ -86,7 +101,11 @@ export function SearchOverlay() {
                     type="search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search lehengas, sarees, anarkalis, colours or codes..."
+                    placeholder={
+                      isJewellery
+                        ? "Search Nath, Thushi, Tanmani, Kolhapuri Saaj or codes..."
+                        : "Search lehengas, sarees, anarkalis, colours or codes..."
+                    }
                     aria-label="Search products"
                     className="text-charcoal placeholder:text-muted-text/75 w-full bg-transparent text-base focus:outline-none sm:text-lg"
                   />
@@ -106,7 +125,7 @@ export function SearchOverlay() {
                 <span className="text-muted-text text-[10px] font-medium tracking-[0.22em] uppercase">
                   Popular:
                 </span>
-                {QUICK_SEARCH_TERMS.map((term) => (
+                {quickTerms.map((term) => (
                   <button
                     key={term}
                     type="button"
@@ -139,10 +158,12 @@ export function SearchOverlay() {
                 {filteredProducts.length === 0 ? (
                   <div className="border-gold/25 border bg-white/60 px-6 py-10 text-center">
                     <p className="font-display text-charcoal text-lg">
-                      No matching ensembles found for &ldquo;{query}&rdquo;
+                      No matching {isJewellery ? "jewellery pieces" : "ensembles"} found for &ldquo;{query}&rdquo;
                     </p>
                     <p className="text-muted-text mt-1 text-xs">
-                      Try searching by silhouette (Lehenga, Saree, Anarkali, Gown) or colour.
+                      {isJewellery
+                        ? "Try searching by piece (Nath, Thushi, Tanmani, Kolhapuri Saaj) or product code."
+                        : "Try searching by silhouette (Lehenga, Saree, Anarkali, Gown) or colour."}
                     </p>
                   </div>
                 ) : (
@@ -177,18 +198,30 @@ export function SearchOverlay() {
                           </div>
                           <div className="mt-1.5 flex items-center justify-between">
                             <span className="text-burgundy text-xs font-medium">
-                              {formatINR(product.price, brand.currency)}
+                              {hidePrices || product.hidePrice || product.price <= 0
+                                ? "Price on WhatsApp Enquiry"
+                                : formatINR(product.price, brand.currency)}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                closeSearch();
-                                openQuickView(product);
-                              }}
-                              className="text-charcoal/70 hover:text-burgundy cursor-pointer text-[10px] font-medium tracking-[0.18em] uppercase underline-offset-4 hover:underline"
-                            >
-                              Quick View
-                            </button>
+                            {canQuickView ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  closeSearch();
+                                  openQuickView(product);
+                                }}
+                                className="text-charcoal/70 hover:text-burgundy cursor-pointer text-[10px] font-medium tracking-[0.18em] uppercase underline-offset-4 hover:underline"
+                              >
+                                Quick View
+                              </button>
+                            ) : (
+                              <Link
+                                href={`/products/${product.slug}`}
+                                onClick={closeSearch}
+                                className="text-charcoal/70 hover:text-burgundy text-[10px] font-medium tracking-[0.18em] uppercase underline-offset-4 hover:underline"
+                              >
+                                View Piece
+                              </Link>
+                            )}
                           </div>
                         </div>
                       </div>

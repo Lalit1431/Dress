@@ -65,19 +65,27 @@ export interface JewelleryCraftPillar {
 export interface JewelleryTemplateConfig {
   styleMode: JewelleryStyleMode;
   defaultActiveTab?: "luxury" | "fashion";
+  showPrices?: boolean;
+  isDemoCatalog?: boolean;
   heroEyebrow?: string;
+  heroEyebrowMr?: string;
   luxuryHeroTitle?: string;
+  luxuryHeroTitleMr?: string;
   luxuryHeroSubtitle?: string;
+  luxuryHeroSubtitleMr?: string;
   luxuryHeroImage?: string;
   luxuryHeroAlt?: string;
   fashionHeroTitle?: string;
+  fashionHeroTitleMr?: string;
   fashionHeroSubtitle?: string;
+  fashionHeroSubtitleMr?: string;
   fashionHeroImage?: string;
   fashionHeroAlt?: string;
   atelierBannerEyebrow?: string;
   atelierBannerTitle?: string;
   atelierBannerSubtitle?: string;
   atelierBannerDescription?: string;
+  atelierBannerDescriptionMr?: string;
   atelierBannerImage?: string;
   atelierBannerImageAlt?: string;
   craftsmanshipPillars?: JewelleryCraftPillar[];
@@ -104,13 +112,16 @@ export interface ThemePreset {
 
 export interface BrandConfig {
   businessName: string;
+  businessNameMr?: string;
   shortName: string;
   logoTextTop: string;
   logoTextBottom: string;
   logoUrl?: string;
   faviconUrl: string;
   tagline: string;
+  taglineMr?: string;
   description: string;
+  descriptionMr?: string;
   industry: IndustryType;
   colors: BrandColors;
   typography: {

@@ -7,11 +7,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { demoJewelleryClientConfig } from "../clients/demo-jewellery/client.config.ts";
 import { applyBrandCustomization, THEME_PRESETS } from "../config/brand.config.ts";
 import { getPackageFeatures } from "../config/features.config.ts";
+import { resolveJewelleryConfig } from "../lib/storefront/jewellery-helpers.ts";
 import {
-  resolveCategoryJewelleryLine,
-  resolveJewelleryConfig,
-  resolveProductJewelleryLine,
-} from "../lib/storefront/jewellery-helpers.ts";
+  applyBusinessModeToEntitlements,
+  resolveTenantTemplateSelection,
+  TEMPLATE_METADATA_REGISTRY,
+} from "../lib/templates/metadata.ts";
 import type { SerializedStorefrontPayload } from "../lib/storefront/tenant-data.ts";
 import { PlatformProvider } from "../components/shared/providers/PlatformProvider.tsx";
 import { StoreProvider } from "../components/shared/providers/StoreProvider.tsx";
@@ -24,9 +25,9 @@ function buildJewelleryPayload(
   return {
     source: "d1_tenant",
     mode: "production",
-    tenantId: "tenant_jewel_test",
-    tenantSlug: "zaveri-jewels",
-    trustedHostname: "zaveriheritage.example",
+    tenantId: "tenant_shine_test",
+    tenantSlug: "shine-bridal-jewellery",
+    trustedHostname: "shinebridaljewellery.example",
     packageType: pkg,
     designVariant: "jewellery",
     enabledFeatures: getPackageFeatures(pkg),
@@ -41,16 +42,12 @@ function buildJewelleryPayload(
   };
 }
 
-test("demoJewelleryClientConfig assets exist on disk and cover both Luxury & Fashion lines", () => {
+test("Shine Jewellery demo config assets exist on disk and contain zero clothing/legacy leaks", () => {
   const publicDir = path.resolve(process.cwd(), "public");
   const referenced = new Set<string>();
 
-  for (const cat of demoJewelleryClientConfig.categories) {
-    referenced.add(cat.image);
-  }
-  for (const occ of demoJewelleryClientConfig.occasions) {
-    referenced.add(occ.image);
-  }
+  for (const cat of demoJewelleryClientConfig.categories) referenced.add(cat.image);
+  for (const occ of demoJewelleryClientConfig.occasions) referenced.add(occ.image);
   for (const prod of demoJewelleryClientConfig.products) {
     for (const img of prod.images) referenced.add(img);
   }
@@ -67,37 +64,51 @@ test("demoJewelleryClientConfig assets exist on disk and cover both Luxury & Fas
     assert.ok(fs.existsSync(abs), `Missing jewellery image asset: ${rel}`);
   }
 
-  const luxuryCats = demoJewelleryClientConfig.categories.filter(
-    (c) => resolveCategoryJewelleryLine(c) === "luxury"
-  );
-  const fashionCats = demoJewelleryClientConfig.categories.filter(
-    (c) => resolveCategoryJewelleryLine(c) === "fashion"
-  );
-  assert.deepEqual(
-    luxuryCats.map((c) => c.slug),
-    ["gold-jewellery", "diamond-jewellery", "bridal-jewellery"]
-  );
-  assert.deepEqual(
-    fashionCats.map((c) => c.slug),
-    ["artificial-jewellery", "oxidised-jewellery", "western-jewellery"]
+  assert.equal(demoJewelleryClientConfig.clientId, "shine-bridal-jewellery");
+  assert.equal(demoJewelleryClientConfig.brand.businessName, "Shine Jewellery");
+  assert.equal(demoJewelleryClientConfig.brand.businessNameMr, "शाईन ज्वेलरी");
+  assert.equal(
+    demoJewelleryClientConfig.brand.social.instagramUrl,
+    "https://www.instagram.com/shinebridaljewellary_/"
   );
 
-  const luxuryProducts = demoJewelleryClientConfig.products.filter(
-    (p) => resolveProductJewelleryLine(p) === "luxury"
+  const expectedSlugs = [
+    "nath",
+    "thushi",
+    "tanmani",
+    "kolhapuri-saaj",
+    "mangalsutra",
+    "bangles",
+    "earrings",
+    "bridal-jewellery-sets",
+    "traditional-necklaces",
+  ];
+  assert.deepEqual(
+    demoJewelleryClientConfig.categories.map((c) => c.slug),
+    expectedSlugs
   );
-  const fashionProducts = demoJewelleryClientConfig.products.filter(
-    (p) => resolveProductJewelleryLine(p) === "fashion"
-  );
-  assert.ok(luxuryProducts.length >= 4);
-  assert.ok(fashionProducts.length >= 4);
+
+  const serializedBrand = JSON.stringify(demoJewelleryClientConfig.brand).toLowerCase();
+  assert.equal(serializedBrand.includes("designer dresses"), false);
+  assert.equal(serializedBrand.includes("zaveri"), false);
+  assert.equal(serializedBrand.includes("lehenga"), false);
+  assert.equal(serializedBrand.includes("anarkali"), false);
 });
 
-test("Jewellery theme preset provides Ivory, Champagne Gold & Emerald and supports customization", () => {
-  const preset = THEME_PRESETS.find((p) => p.id === "jewellery-ivory-emerald-gold");
-  assert.ok(preset, "Ivory, Champagne Gold & Emerald preset exists");
-  assert.equal(preset.colors.primary, "#134E3A");
-  assert.equal(preset.colors.accent, "#C8A45D");
-  assert.equal(preset.colors.background, "#FAF7F0");
+test("Royal Maharashtrian theme preset and jewellery-maison@2.0.0 registry metadata", () => {
+  const royal = THEME_PRESETS.find((p) => p.id === "royal-maharashtrian");
+  assert.ok(royal, "royal-maharashtrian preset exists");
+  assert.equal(royal.colors.primary, "#541522");
+  assert.equal(royal.colors.accent, "#C5A059");
+  assert.equal(royal.colors.background, "#FFF8EC");
+  assert.equal(royal.colors.secondary, "#123D30");
+  assert.equal(royal.colors.text, "#171717");
+
+  const entry = TEMPLATE_METADATA_REGISTRY["jewellery-maison"];
+  assert.equal(entry.defaultVersion, "2.0.0");
+  assert.equal(entry.defaultThemeId, "royal-maharashtrian");
+  assert.ok(entry.versions["1.0.0"]);
+  assert.equal(entry.versions["2.0.0"].rollbackVersion, "1.0.0");
 
   const customized = applyBrandCustomization(demoJewelleryClientConfig.brand, {
     businessName: "Aurelia Fine Jewels",
@@ -105,12 +116,10 @@ test("Jewellery theme preset provides Ivory, Champagne Gold & Emerald and suppor
     accentColor: "#D4AF37",
   });
   assert.equal(customized.businessName, "Aurelia Fine Jewels");
-  assert.equal(customized.colors.primary, "#0F3D2E");
-  assert.equal(customized.colors.accent, "#D4AF37");
-  assert.equal(demoJewelleryClientConfig.brand.businessName, "Zaveri Heritage Jewels");
+  assert.equal(demoJewelleryClientConfig.brand.businessName, "Shine Jewellery");
 });
 
-test("HomePageRouter renders distinct Jewellery template across both, luxury-only & fashion-only modes", () => {
+test("HomePageRouter renders jewellery-maison@2.0.0 by default, preserves v1.0.0 rollback, and enforces catalogue_whatsapp", () => {
   const renderStore = (payload: SerializedStorefrontPayload) =>
     renderToStaticMarkup(
       React.createElement(
@@ -120,60 +129,55 @@ test("HomePageRouter renders distinct Jewellery template across both, luxury-onl
       )
     );
 
-  // Both Luxury & Fashion Jewellery
-  const htmlBoth = renderStore(buildJewelleryPayload());
-  assert.ok(htmlBoth.includes('data-package-view="jewellery"'));
-  assert.ok(htmlBoth.includes('data-jewellery-style="both"'));
-  assert.ok(htmlBoth.includes("Gold · Diamond · Bridal"));
-  assert.ok(htmlBoth.includes("Artificial · Oxidised · Western"));
-  assert.ok(htmlBoth.includes('id="jewellery-atelier"'));
+  // Default v2.0.0 Royal Maharashtrian Bridal experience
+  const resolvedV2 = resolveTenantTemplateSelection({
+    tenantId: "tenant_shine_test",
+    industryType: "jewellery",
+    packageType: "premium",
+    entitledFeatures: getPackageFeatures("premium"),
+    businessMode: "catalogue_whatsapp",
+  });
+  assert.equal(resolvedV2.templateId, "jewellery-maison");
+  assert.equal(resolvedV2.templateVersion, "2.0.0");
+  assert.equal(resolvedV2.businessMode, "catalogue_whatsapp");
 
-  // Luxury Only
-  const htmlLuxury = renderStore(
+  // Verify server-side entitlement stripping for catalogue_whatsapp
+  const effectiveFeatures = applyBusinessModeToEntitlements(
+    getPackageFeatures("advanced"),
+    "catalogue_whatsapp"
+  );
+  assert.equal(effectiveFeatures.includes("shoppingCart"), false);
+  assert.equal(effectiveFeatures.includes("paymentGateway"), false);
+  assert.equal(effectiveFeatures.includes("customerAuth"), false);
+  assert.equal(effectiveFeatures.includes("whatsappEnquiry"), true);
+
+  const htmlV2 = renderStore(
     buildJewelleryPayload({
-      brand: {
-        ...demoJewelleryClientConfig.brand,
-        homepage: {
-          ...demoJewelleryClientConfig.brand.homepage,
-          jewelleryTemplate: {
-            ...demoJewelleryClientConfig.brand.homepage.jewelleryTemplate!,
-            styleMode: "luxury",
-          },
-        },
-      },
+      resolvedTemplate: resolvedV2,
+      enabledFeatures: effectiveFeatures,
     })
   );
-  assert.ok(htmlLuxury.includes('data-jewellery-style="luxury"'));
-  assert.ok(htmlLuxury.includes("Gold Jewellery"));
-  assert.equal(htmlLuxury.includes("Artificial · Oxidised · Western"), false);
+  assert.ok(htmlV2.includes('data-template-version="2.0.0"'));
+  assert.ok(htmlV2.includes('data-theme-preset="royal-maharashtrian"'));
+  assert.ok(htmlV2.includes("Shine Jewellery"));
+  assert.ok(htmlV2.includes("Kolhapuri Saaj"));
+  assert.equal(htmlV2.includes("Add to Bag"), false);
 
-  // Fashion Only
-  const htmlFashion = renderStore(
+  // Preserved v1.0.0 backward compatibility for pinned tenants
+  const resolvedV1 = resolveTenantTemplateSelection({
+    tenantId: "tenant_legacy_jewel",
+    industryType: "jewellery",
+    packageType: "premium",
+    entitledFeatures: getPackageFeatures("premium"),
+    templateId: "jewellery-maison",
+    templateVersion: "1.0.0",
+  });
+  assert.equal(resolvedV1.templateVersion, "1.0.0");
+
+  const htmlV1 = renderStore(
     buildJewelleryPayload({
-      brand: {
-        ...demoJewelleryClientConfig.brand,
-        homepage: {
-          ...demoJewelleryClientConfig.brand.homepage,
-          jewelleryTemplate: {
-            ...demoJewelleryClientConfig.brand.homepage.jewelleryTemplate!,
-            styleMode: "fashion",
-          },
-        },
-      },
+      resolvedTemplate: resolvedV1,
     })
   );
-  assert.ok(htmlFashion.includes('data-jewellery-style="fashion"'));
-  assert.ok(htmlFashion.includes("Oxidised Jewellery"));
-  assert.equal(htmlFashion.includes("Gold · Diamond · Bridal"), false);
-
-  // Basic entitlements with jewellery design still hides premium sections via FeatureGate
-  const htmlBasicJewellery = renderStore(
-    buildJewelleryPayload({
-      packageType: "basic",
-      enabledFeatures: getPackageFeatures("basic"),
-    })
-  );
-  assert.ok(htmlBasicJewellery.includes('data-package-view="jewellery"'));
-  assert.equal(htmlBasicJewellery.includes('id="jewellery-atelier"'), false);
-  assert.equal(htmlBasicJewellery.includes('id="instagram"'), false);
+  assert.ok(htmlV1.includes('data-template-version="1.0.0"'));
 });

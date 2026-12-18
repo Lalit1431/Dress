@@ -10,11 +10,9 @@ import { FaqAccordionSection } from "./sections/FaqAccordionSection";
 import { FeaturesBentoSection } from "./sections/FeaturesBentoSection";
 import { HighlightsStrip } from "./sections/HighlightsStrip";
 import { HowItWorksSection } from "./sections/HowItWorksSection";
-import { IndustriesSection } from "./sections/IndustriesSection";
 import { LeadEnquirySection } from "./sections/LeadEnquirySection";
 import { LiveDemoSection } from "./sections/LiveDemoSection";
 import { PlatformHeroSection } from "./sections/PlatformHeroSection";
-import { PortfolioSection } from "./sections/PortfolioSection";
 import { PricingSection } from "./sections/PricingSection";
 import { TemplateMarketplaceSection } from "./sections/TemplateMarketplaceSection";
 
@@ -33,8 +31,6 @@ function PlatformLandingInner() {
       <PricingSection onSelectPlan={(pkg) => setSelectedPlan(pkg)} />
       <HowItWorksSection />
       <AdminShowcaseSection />
-      <IndustriesSection />
-      <PortfolioSection />
       <FaqAccordionSection />
       <LeadEnquirySection selectedPlan={selectedPlan} onPlanChange={setSelectedPlan} />
     </div>

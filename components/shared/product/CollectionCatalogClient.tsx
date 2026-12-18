@@ -4,7 +4,12 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpDown, Search, X } from "lucide-react";
 import { ProductCard } from "@/components/shared/product/ProductCard";
-import { useBrand, useFeatures, usePackage, usePlatform } from "@/components/shared/providers/PlatformProvider";
+import {
+  useBrand,
+  useFeatures,
+  usePackage,
+  usePlatform,
+} from "@/components/shared/providers/PlatformProvider";
 import { resolveProductJewelleryLine } from "@/lib/storefront/jewellery-helpers";
 import { cn } from "@/lib/utils";
 import type { OccasionSlug, Product } from "@/types";
@@ -18,7 +23,7 @@ type SortOption = "featured" | "price-asc" | "price-desc";
 type PriceBand = "all" | "under-5k" | "5k-30k" | "30k-45k" | "above-45k" | "above-100k";
 type LineFilter = "all" | "luxury" | "fashion";
 
-const OCCASION_LABELS: Array<{ slug: OccasionSlug | "all"; label: string }> = [
+const FASHION_OCCASION_LABELS: Array<{ slug: OccasionSlug | "all"; label: string }> = [
   { slug: "all", label: "All Occasions" },
   { slug: "wedding-celebrations", label: "Wedding" },
   { slug: "festive-moments", label: "Festive" },
@@ -27,17 +32,30 @@ const OCCASION_LABELS: Array<{ slug: OccasionSlug | "all"; label: string }> = [
   { slug: "party-evening-wear", label: "Party & Evening" },
 ];
 
+const JEWELLERY_OCCASION_LABELS: Array<{ slug: OccasionSlug | "all"; label: string }> = [
+  { slug: "all", label: "All Collections" },
+  { slug: "royal-bridal-collection", label: "Royal Bridal Collection" },
+  { slug: "maharashtrian-heritage", label: "Maharashtrian Heritage" },
+  { slug: "muhurat-collection", label: "Muhurat Collection" },
+  { slug: "haldi-mehendi-jewellery", label: "Haldi & Mehendi Jewellery" },
+  { slug: "festive-jewellery", label: "Festive Jewellery" },
+  { slug: "reception-jewellery", label: "Reception Jewellery" },
+];
+
 export function CollectionCatalogClient({
   currentSlug,
   initialProducts,
 }: CollectionCatalogClientProps) {
   const { categories, products: platformProducts } = usePlatform();
   const { brand } = useBrand();
-  const { isDemoMode, demoTemplate } = usePackage();
+  const { isDemoMode, demoTemplate, resolvedTemplate } = usePackage();
   const { hasFeature } = useFeatures();
   const canFilter = hasFeature("productFilters");
 
   const isJewelleryContext = brand.industry === "jewellery" || demoTemplate === "jewellery";
+  const isJewelleryV2 = isJewelleryContext && resolvedTemplate?.templateVersion !== "1.0.0";
+  const showPrices = brand.homepage.jewelleryTemplate?.showPrices !== false;
+  const occasionOptions = isJewelleryContext ? JEWELLERY_OCCASION_LABELS : FASHION_OCCASION_LABELS;
 
   const [sortBy, setSortBy] = useState<SortOption>("featured");
   const [occasionFilter, setOccasionFilter] = useState<OccasionSlug | "all">("all");
@@ -76,22 +94,24 @@ export function CollectionCatalogClient({
     let list = [...effectiveSourceProducts];
 
     if (canFilter) {
-      if (isJewelleryContext && lineFilter !== "all") {
+      if (isJewelleryContext && !isJewelleryV2 && lineFilter !== "all") {
         list = list.filter((p) => resolveProductJewelleryLine(p) === lineFilter);
       }
       if (occasionFilter !== "all") {
         list = list.filter((p) => p.occasion.includes(occasionFilter));
       }
-      if (priceBand === "under-5k") {
-        list = list.filter((p) => p.price < 5000);
-      } else if (priceBand === "5k-30k") {
-        list = list.filter((p) => p.price >= 5000 && p.price <= 30000);
-      } else if (priceBand === "30k-45k") {
-        list = list.filter((p) => p.price >= 30000 && p.price <= 45000);
-      } else if (priceBand === "above-45k") {
-        list = list.filter((p) => p.price > 45000);
-      } else if (priceBand === "above-100k") {
-        list = list.filter((p) => p.price >= 100000);
+      if (showPrices) {
+        if (priceBand === "under-5k") {
+          list = list.filter((p) => p.price < 5000);
+        } else if (priceBand === "5k-30k") {
+          list = list.filter((p) => p.price >= 5000 && p.price <= 30000);
+        } else if (priceBand === "30k-45k") {
+          list = list.filter((p) => p.price >= 30000 && p.price <= 45000);
+        } else if (priceBand === "above-45k") {
+          list = list.filter((p) => p.price > 45000);
+        } else if (priceBand === "above-100k") {
+          list = list.filter((p) => p.price >= 100000);
+        }
       }
       const q = keyword.trim().toLowerCase();
       if (q) {
@@ -166,7 +186,7 @@ export function CollectionCatalogClient({
                 : "Ensembles"}
           </span>
 
-          {canFilter ? (
+          {canFilter && showPrices ? (
             <div className="border-charcoal/20 flex items-center gap-2 border bg-white px-3 py-1.5">
               <ArrowUpDown className="text-burgundy h-3.5 w-3.5" aria-hidden="true" />
               <label htmlFor="collection-sort" className="sr-only">
@@ -194,7 +214,7 @@ export function CollectionCatalogClient({
           className="border-gold/20 flex flex-wrap items-center justify-between gap-3 border-b bg-white/70 px-3 py-3 sm:px-4"
         >
           <div className="flex flex-wrap items-center gap-2">
-            {isJewelleryContext ? (
+            {isJewelleryContext && !isJewelleryV2 ? (
               <select
                 aria-label="Filter by jewellery line"
                 value={lineFilter}
@@ -213,34 +233,36 @@ export function CollectionCatalogClient({
               onChange={(e) => setOccasionFilter(e.target.value as OccasionSlug | "all")}
               className="border-charcoal/20 text-charcoal cursor-pointer border bg-white px-3 py-1.5 text-xs focus:border-burgundy focus:outline-none"
             >
-              {OCCASION_LABELS.map((occ) => (
+              {occasionOptions.map((occ) => (
                 <option key={occ.slug} value={occ.slug}>
                   {occ.label}
                 </option>
               ))}
             </select>
 
-            <select
-              aria-label="Filter by price range"
-              value={priceBand}
-              onChange={(e) => setPriceBand(e.target.value as PriceBand)}
-              className="border-charcoal/20 text-charcoal cursor-pointer border bg-white px-3 py-1.5 text-xs focus:border-burgundy focus:outline-none"
-            >
-              <option value="all">All Prices</option>
-              {isJewelleryContext ? (
-                <>
-                  <option value="under-5k">Under ₹5,000 (Fashion)</option>
-                  <option value="5k-30k">₹5,000 – ₹30,000</option>
-                  <option value="above-100k">₹1,00,000+ (Luxury)</option>
-                </>
-              ) : (
-                <>
-                  <option value="5k-30k">Under ₹30,000</option>
-                  <option value="30k-45k">₹30,000 – ₹45,000</option>
-                  <option value="above-45k">Above ₹45,000</option>
-                </>
-              )}
-            </select>
+            {showPrices ? (
+              <select
+                aria-label="Filter by price range"
+                value={priceBand}
+                onChange={(e) => setPriceBand(e.target.value as PriceBand)}
+                className="border-charcoal/20 text-charcoal cursor-pointer border bg-white px-3 py-1.5 text-xs focus:border-burgundy focus:outline-none"
+              >
+                <option value="all">All Prices</option>
+                {isJewelleryContext ? (
+                  <>
+                    <option value="under-5k">Under ₹5,000 (Fashion)</option>
+                    <option value="5k-30k">₹5,000 – ₹30,000</option>
+                    <option value="above-100k">₹1,00,000+ (Luxury)</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="5k-30k">Under ₹30,000</option>
+                    <option value="30k-45k">₹30,000 – ₹45,000</option>
+                    <option value="above-45k">Above ₹45,000</option>
+                  </>
+                )}
+              </select>
+            ) : null}
 
             <div className="relative flex items-center">
               <Search className="text-muted-text pointer-events-none absolute left-2.5 h-3.5 w-3.5" aria-hidden="true" />

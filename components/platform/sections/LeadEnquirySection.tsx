@@ -12,6 +12,14 @@ import { validateEmail } from "@/lib/validation";
 import type { PackageType } from "@/types/platform";
 import { usePlatformAppearance } from "../PlatformThemeProvider";
 
+const FIELD_BASE_CLASS =
+  "w-full rounded-[10px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3.5 text-[14px] text-[var(--platform-text)] placeholder:text-[var(--platform-text-muted)] transition-colors focus:border-[var(--platform-accent)] focus:ring-2 focus:ring-[var(--platform-accent)]/25 focus:outline-none aria-[invalid=true]:border-red-500 aria-[invalid=true]:focus:ring-red-500/20";
+
+const INPUT_CLASS = `h-11 ${FIELD_BASE_CLASS}`;
+const TEXTAREA_CLASS = `min-h-[112px] py-3 leading-relaxed ${FIELD_BASE_CLASS}`;
+const CTA_BUTTON_BASE =
+  "inline-flex min-h-[50px] items-center justify-center gap-2.5 rounded-[10px] px-6 py-3 text-[14px] font-semibold leading-none transition-colors focus:ring-2 focus:ring-[var(--platform-accent)] focus:ring-offset-2 focus:outline-none";
+
 export function LeadEnquirySection({
   selectedPlan = "premium",
   onPlanChange,
@@ -109,7 +117,10 @@ export function LeadEnquirySection({
       return;
     }
 
-    // Static Cloudflare Pages mode: honestly indicate WhatsApp/email handoff readiness
+    // Static Cloudflare Pages mode: open WhatsApp directly & show handoff readiness
+    if (typeof window !== "undefined") {
+      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+    }
     setSubmittedState("static_ready");
   };
 
@@ -117,10 +128,10 @@ export function LeadEnquirySection({
     <section
       id="contact"
       data-scroll-reveal
-      className="bg-[var(--platform-bg)] py-20 lg:py-24"
+      className="bg-[var(--platform-bg)] py-20 lg:py-28"
     >
-      <div className="platform-container grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-12">
-        <div className="flex flex-col gap-5 lg:col-span-5">
+      <div className="platform-container grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-14">
+        <div className="flex flex-col gap-6 lg:col-span-5">
           <h2 className="platform-section-h2 text-balance text-[var(--platform-text)]">
             {t.enquiry.title}
           </h2>
@@ -128,20 +139,23 @@ export function LeadEnquirySection({
             {t.enquiry.subtitle}
           </p>
 
-          <div className="flex flex-wrap gap-3 pt-1">
+          <div className="flex flex-wrap items-center gap-3.5 pt-1">
             <a
               href="#platform-enquiry-form"
-              className="platform-cta-btn rounded-[10px] bg-[var(--platform-accent)] px-6 text-[var(--platform-on-accent)] transition-colors hover:bg-[var(--platform-accent-hover)]"
+              className={`${CTA_BUTTON_BASE} bg-[var(--platform-accent)] text-[var(--platform-on-accent)] shadow-xs hover:bg-[var(--platform-accent-hover)]`}
             >
-              {t.enquiry.primaryCta}
+              <span>{t.enquiry.primaryCta}</span>
             </a>
             <a
               href={`https://wa.me/${PLATFORM_AGENCY_CONFIG.whatsappDigits}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="platform-cta-btn rounded-[10px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-6 text-[var(--platform-text)] transition-colors hover:border-[var(--platform-accent)]"
+              className={`${CTA_BUTTON_BASE} border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] text-[var(--platform-text)] hover:border-[var(--platform-accent)] hover:bg-[var(--platform-surface-subtle)]`}
             >
-              <MessageCircle className="h-4 w-4 text-[var(--platform-accent)]" aria-hidden="true" />
+              <MessageCircle
+                className="h-4 w-4 shrink-0 text-[var(--platform-accent)]"
+                aria-hidden="true"
+              />
               <span>{t.enquiry.whatsappCta}</span>
             </a>
           </div>
@@ -149,9 +163,9 @@ export function LeadEnquirySection({
 
         <div className="lg:col-span-7">
           {submittedState !== "none" ? (
-            <div className="flex flex-col gap-4 rounded-[16px] border border-[var(--platform-border)] bg-[var(--platform-card)] p-6 shadow-sm sm:p-8">
+            <div className="flex flex-col gap-4 rounded-[18px] border border-[var(--platform-border)] bg-[var(--platform-card)] p-6 shadow-[var(--platform-shadow)] sm:p-8 lg:p-9">
               <div className="flex items-center gap-3">
-                <CheckCircle2 className="h-7 w-7 text-emerald-600" aria-hidden="true" />
+                <CheckCircle2 className="h-7 w-7 shrink-0 text-emerald-600" aria-hidden="true" />
                 <h3 className="font-[family-name:var(--font-platform-display)] text-[22px] font-bold text-[var(--platform-text)]">
                   {t.enquiry.readyTitle}
                 </h3>
@@ -169,29 +183,29 @@ export function LeadEnquirySection({
                 </p>
               ) : null}
 
-              <div className="flex flex-wrap gap-3 pt-2">
+              <div className="flex flex-wrap items-center gap-3 pt-2">
                 <a
                   href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--platform-accent)] px-5 py-3 text-[14px] font-semibold text-[var(--platform-on-accent)] transition-colors hover:bg-[var(--platform-accent-hover)]"
+                  className={`${CTA_BUTTON_BASE} bg-[var(--platform-accent)] text-[var(--platform-on-accent)] hover:bg-[var(--platform-accent-hover)]`}
                 >
-                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                  <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{t.enquiry.openWhatsAppReady}</span>
                 </a>
                 <a
                   href={mailtoUrl}
-                  className="inline-flex items-center gap-2 rounded-[10px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-5 py-3 text-[14px] font-semibold text-[var(--platform-text)]"
+                  className={`${CTA_BUTTON_BASE} border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] text-[var(--platform-text)] hover:border-[var(--platform-accent)]`}
                 >
-                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{t.enquiry.sendEmailReady}</span>
                 </a>
                 <button
                   type="button"
                   onClick={() => setSubmittedState("none")}
-                  className="cursor-pointer rounded-[10px] border border-[var(--platform-border)] px-4 py-3 text-[13px] font-semibold text-[var(--platform-text-muted)]"
+                  className={`${CTA_BUTTON_BASE} cursor-pointer border border-[var(--platform-border)] text-[var(--platform-text-muted)] hover:text-[var(--platform-text)]`}
                 >
-                  {t.enquiry.resetFormBtn}
+                  <span>{t.enquiry.resetFormBtn}</span>
                 </button>
               </div>
             </div>
@@ -200,10 +214,10 @@ export function LeadEnquirySection({
               id="platform-enquiry-form"
               onSubmit={handleSubmit}
               noValidate
-              className="grid grid-cols-1 gap-4 rounded-[16px] border border-[var(--platform-border)] bg-[var(--platform-card)] p-6 shadow-sm sm:grid-cols-2 sm:p-8"
+              className="grid grid-cols-1 gap-5 rounded-[18px] border border-[var(--platform-border)] bg-[var(--platform-card)] p-6 shadow-[var(--platform-shadow)] sm:grid-cols-2 sm:p-8 lg:p-9"
             >
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[12px] font-semibold text-[var(--platform-text)]">
+              <label className="flex flex-col gap-2">
+                <span className="text-[13px] font-semibold text-[var(--platform-text)]">
                   {t.enquiry.fullNameLabel}
                 </span>
                 <input
@@ -212,7 +226,7 @@ export function LeadEnquirySection({
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder={t.enquiry.fullNamePlaceholder}
                   aria-invalid={Boolean(errors.fullName)}
-                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
+                  className={INPUT_CLASS}
                 />
                 {errors.fullName ? (
                   <span role="alert" className="text-[12px] text-red-600 dark:text-red-400">
@@ -221,8 +235,8 @@ export function LeadEnquirySection({
                 ) : null}
               </label>
 
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[12px] font-semibold text-[var(--platform-text)]">
+              <label className="flex flex-col gap-2">
+                <span className="text-[13px] font-semibold text-[var(--platform-text)]">
                   {t.enquiry.businessNameLabel}
                 </span>
                 <input
@@ -231,7 +245,7 @@ export function LeadEnquirySection({
                   onChange={(e) => setBusinessName(e.target.value)}
                   placeholder={t.enquiry.businessNamePlaceholder}
                   aria-invalid={Boolean(errors.businessName)}
-                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
+                  className={INPUT_CLASS}
                 />
                 {errors.businessName ? (
                   <span role="alert" className="text-[12px] text-red-600 dark:text-red-400">
@@ -240,14 +254,14 @@ export function LeadEnquirySection({
                 ) : null}
               </label>
 
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[12px] font-semibold text-[var(--platform-text)]">
+              <label className="flex flex-col gap-2">
+                <span className="text-[13px] font-semibold text-[var(--platform-text)]">
                   {t.enquiry.categoryLabel}
                 </span>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
+                  className={INPUT_CLASS}
                 >
                   <option>Fashion &amp; Boutiques</option>
                   <option>Jewellery</option>
@@ -257,8 +271,8 @@ export function LeadEnquirySection({
                 </select>
               </label>
 
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[12px] font-semibold text-[var(--platform-text)]">
+              <label className="flex flex-col gap-2">
+                <span className="text-[13px] font-semibold text-[var(--platform-text)]">
                   {t.enquiry.phoneLabel}
                 </span>
                 <input
@@ -267,7 +281,7 @@ export function LeadEnquirySection({
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder={t.enquiry.phonePlaceholder}
                   aria-invalid={Boolean(errors.phone)}
-                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
+                  className={INPUT_CLASS}
                 />
                 {errors.phone ? (
                   <span role="alert" className="text-[12px] text-red-600 dark:text-red-400">
@@ -276,8 +290,8 @@ export function LeadEnquirySection({
                 ) : null}
               </label>
 
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[12px] font-semibold text-[var(--platform-text)]">
+              <label className="flex flex-col gap-2 sm:col-span-2">
+                <span className="text-[13px] font-semibold text-[var(--platform-text)]">
                   {t.enquiry.emailLabel}
                 </span>
                 <input
@@ -286,7 +300,7 @@ export function LeadEnquirySection({
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={t.enquiry.emailPlaceholder}
                   aria-invalid={Boolean(errors.email)}
-                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
+                  className={INPUT_CLASS}
                 />
                 {errors.email ? (
                   <span role="alert" className="text-[12px] text-red-600 dark:text-red-400">
@@ -295,15 +309,15 @@ export function LeadEnquirySection({
                 ) : null}
               </label>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[12px] font-semibold text-[var(--platform-text)]">
+              <div className="grid grid-cols-1 gap-5 sm:col-span-2 sm:grid-cols-2">
+                <label className="flex flex-col gap-2">
+                  <span className="text-[13px] font-semibold text-[var(--platform-text)]">
                     {t.enquiry.templateLabel}
                   </span>
                   <select
                     value={templateId}
                     onChange={(e) => setTemplateId(e.target.value)}
-                    className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
+                    className={INPUT_CLASS}
                   >
                     {PLATFORM_TEMPLATE_SHOWCASE.map((tpl) => (
                       <option key={tpl.id} value={tpl.id}>
@@ -313,14 +327,14 @@ export function LeadEnquirySection({
                   </select>
                 </label>
 
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[12px] font-semibold text-[var(--platform-text)]">
+                <label className="flex flex-col gap-2">
+                  <span className="text-[13px] font-semibold text-[var(--platform-text)]">
                     {t.enquiry.planLabel}
                   </span>
                   <select
                     value={effectivePlan}
                     onChange={(e) => setPlan(e.target.value as PackageType)}
-                    className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
+                    className={INPUT_CLASS}
                   >
                     {PACKAGE_ORDER.map((pkgId) => (
                       <option key={pkgId} value={pkgId}>
@@ -331,8 +345,8 @@ export function LeadEnquirySection({
                 </label>
               </div>
 
-              <label className="flex flex-col gap-1.5 sm:col-span-2">
-                <span className="text-[12px] font-semibold text-[var(--platform-text)]">
+              <label className="flex flex-col gap-2 sm:col-span-2">
+                <span className="text-[13px] font-semibold text-[var(--platform-text)]">
                   {t.enquiry.messageLabel}
                 </span>
                 <textarea
@@ -341,7 +355,7 @@ export function LeadEnquirySection({
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder={t.enquiry.messagePlaceholder}
                   aria-invalid={Boolean(errors.message)}
-                  className="rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-3 py-2.5 text-[14px] text-[var(--platform-text)] focus:border-[var(--platform-accent)] focus:outline-none"
+                  className={TEXTAREA_CLASS}
                 />
                 {errors.message ? (
                   <span role="alert" className="text-[12px] text-red-600 dark:text-red-400">
@@ -353,9 +367,9 @@ export function LeadEnquirySection({
               <button
                 type="submit"
                 disabled={submitting}
-                className="platform-cta-btn cursor-pointer rounded-[10px] bg-[var(--platform-accent)] px-6 text-[var(--platform-on-accent)] transition-colors hover:bg-[var(--platform-accent-hover)] focus:ring-2 focus:ring-[var(--platform-accent)] focus:ring-offset-2 focus:outline-none disabled:opacity-60 sm:col-span-2"
+                className={`${CTA_BUTTON_BASE} w-full cursor-pointer bg-[var(--platform-accent)] text-[var(--platform-on-accent)] shadow-xs hover:bg-[var(--platform-accent-hover)] disabled:opacity-60 sm:col-span-2`}
               >
-                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{submitting ? t.enquiry.submittingBtn : t.enquiry.submitBtn}</span>
               </button>
             </form>

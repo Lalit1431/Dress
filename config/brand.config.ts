@@ -113,7 +113,113 @@ export const THEME_PRESETS: ThemePreset[] = [
       mutedText: "#5B6B64",
     },
   },
+  {
+    id: "royal-maharashtrian",
+    name: "Royal Maharashtrian Bridal",
+    description: "Royal maroon, antique gold filigree, luminous ivory, emerald green and obsidian black",
+    colors: {
+      primary: "#541522",
+      primaryDeep: "#360B14",
+      secondary: "#123D30",
+      accent: "#C5A059",
+      accentLight: "#DFC48C",
+      background: "#FFF8EC",
+      backgroundMuted: "#F5EBDD",
+      text: "#171717",
+      mutedText: "#5C4B4E",
+    },
+  },
+  {
+    id: "emerald-green-gold",
+    name: "Emerald Green & Gold",
+    description: "Imperial emerald green paired with antique gold filigree and warm ivory",
+    colors: {
+      primary: "#123D30",
+      primaryDeep: "#0A261D",
+      secondary: "#D4E5DD",
+      accent: "#C5A059",
+      accentLight: "#DFC48C",
+      background: "#FAF7F0",
+      backgroundMuted: "#EFF2EC",
+      text: "#16221D",
+      mutedText: "#586961",
+    },
+  },
+  {
+    id: "ivory-antique-gold",
+    name: "Ivory & Antique Gold",
+    description: "Luminous pearl ivory with warm antique gold and deep espresso accents",
+    colors: {
+      primary: "#7A5B32",
+      primaryDeep: "#4E381C",
+      secondary: "#EFE4D2",
+      accent: "#C5A059",
+      accentLight: "#E2C890",
+      background: "#FFFDF8",
+      backgroundMuted: "#F5EFE2",
+      text: "#261E14",
+      mutedText: "#6E5E4B",
+    },
+  },
+  {
+    id: "royal-purple-gold",
+    name: "Royal Purple & Gold",
+    description: "Regal paithani plum purple paired with burnished gold and soft ivory",
+    colors: {
+      primary: "#43184A",
+      primaryDeep: "#290D2E",
+      secondary: "#EADCF0",
+      accent: "#C5A059",
+      accentLight: "#DFC48C",
+      background: "#FCF8FD",
+      backgroundMuted: "#F2EAF6",
+      text: "#211624",
+      mutedText: "#68586D",
+    },
+  },
+  {
+    id: "premium-black-gold",
+    name: "Premium Black & Gold",
+    description: "Obsidian black luxury showcase accented with champagne gold and warm ivory",
+    colors: {
+      primary: "#161618",
+      primaryDeep: "#09090B",
+      secondary: "#2A2620",
+      accent: "#C5A059",
+      accentLight: "#E2C890",
+      background: "#FAF8F4",
+      backgroundMuted: "#EFECE4",
+      text: "#171717",
+      mutedText: "#5A5650",
+    },
+  },
 ];
+
+export const TEMPLATE_THEME_IDS: Record<"fashion" | "jewellery", readonly string[]> = {
+  fashion: [
+    "burgundy-gold",
+    "modern-monochrome",
+    "rose-ivory",
+    "royal-blue-gold",
+    "beige-brown",
+  ],
+  jewellery: [
+    "royal-maharashtrian",
+    "emerald-green-gold",
+    "ivory-antique-gold",
+    "royal-purple-gold",
+    "premium-black-gold",
+  ],
+};
+
+export function getDefaultThemeForTemplate(template: "fashion" | "jewellery"): string {
+  return template === "jewellery" ? "royal-maharashtrian" : "burgundy-gold";
+}
+
+export function getThemesForTemplate(template: "fashion" | "jewellery"): ThemePreset[] {
+  const allowed = new Set(TEMPLATE_THEME_IDS[template]);
+  return THEME_PRESETS.filter((preset) => allowed.has(preset.id));
+}
 
 function normalizeHex(hex: string | undefined, fallback: string): string {
   if (!hex) return fallback;

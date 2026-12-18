@@ -11,7 +11,7 @@ export function AnimatedHeroHeading() {
     <div className="relative z-20 text-center sm:text-left">
       <h1
         className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 font-display font-bold uppercase leading-[0.94] tracking-[-0.02em] text-charcoal sm:flex-nowrap sm:justify-between sm:gap-x-3 lg:gap-x-4"
-        style={{ fontSize: "clamp(1.85rem, 6.6vw, 6.2rem)" }}
+        style={{ fontSize: "clamp(1.85rem, 6.2vw, 5.95rem)" }}
       >
         <span className="inline-block overflow-hidden py-1">
           <span data-hero-heading-word className="inline-block will-change-transform">

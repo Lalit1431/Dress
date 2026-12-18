@@ -7,8 +7,8 @@ import {
 import { demoJewelleryProducts } from "@/clients/demo-jewellery/products";
 
 export const demoJewelleryClientConfig: ClientConfig = {
-  clientId: "demo-jewellery",
-  domain: "zaveriheritage.example",
+  clientId: "shine-bridal-jewellery",
+  domain: "shinebridaljewellery.example",
   purchasedPackage: "premium",
   appMode: "production",
   brand: demoJewelleryBrand,

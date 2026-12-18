@@ -18,6 +18,7 @@ import { resolveTemplateHomeComponent } from "../lib/templates/component-registr
 import { BasicHomepage } from "../components/shared/basic/BasicHomepage.tsx";
 import { PremiumHomepageV110 } from "../components/fashion/templates/couture/PremiumHomepageV110.tsx";
 import { JewelleryHomepage } from "../components/jewellery/templates/maison/JewelleryHomepage.tsx";
+import { JewelleryHomepageV2 } from "../components/jewellery/templates/maison/v2/JewelleryHomepageV2.tsx";
 import {
   buildStaticFallbackStorefront,
   loadTenantStorefrontById,
@@ -152,8 +153,19 @@ test("Phase H1 preserves designVariant compatibility and multi-version pinning +
     designVariant: "jewellery",
   });
   assert.equal(resolvedJewellery.templateId, "jewellery-maison");
+  assert.equal(resolvedJewellery.templateVersion, "2.0.0");
   assert.equal(resolvedJewellery.designVariant, "jewellery");
-  assert.equal(resolveTemplateHomeComponent(resolvedJewellery, "jewellery"), JewelleryHomepage);
+  assert.equal(resolveTemplateHomeComponent(resolvedJewellery, "jewellery"), JewelleryHomepageV2);
+
+  const resolvedJewelleryPinnedV1 = resolveTenantTemplateSelection({
+    tenantId: "t_jewel_legacy",
+    industryType: "jewellery",
+    packageType: "premium",
+    entitledFeatures: premiumFeatures,
+    templateId: "jewellery-maison",
+    templateVersion: "1.0.0",
+  });
+  assert.equal(resolveTemplateHomeComponent(resolvedJewelleryPinnedV1, "jewellery"), JewelleryHomepage);
 
   // Unknown version falls back safely to template's defaultVersion cleanly
   const unknownVersion = resolveTenantTemplateSelection({

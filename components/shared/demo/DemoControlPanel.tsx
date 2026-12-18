@@ -2,26 +2,45 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  ChevronDown,
   ChevronUp,
   EyeOff,
   LayoutDashboard,
+  Monitor,
   Palette,
   RotateCcw,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
+  Tablet,
   Upload,
   X,
 } from "lucide-react";
-import { useBrand, usePackage } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, usePackage, usePlatform } from "@/components/shared/providers/PlatformProvider";
 import { PACKAGES_CONFIG, PACKAGE_ORDER } from "@/config/packages.config";
-import { THEME_PRESETS } from "@/config/brand.config";
+import {
+  getDefaultThemeForTemplate,
+  getThemesForTemplate,
+  THEME_PRESETS,
+} from "@/config/brand.config";
 import { cn } from "@/lib/utils";
-import type { BrandCustomizationOverride } from "@/types/platform";
+import type { BrandCustomizationOverride, PackageType } from "@/types/platform";
 
-export function DemoControlPanel() {
+export type DemoViewportDevice = "desktop" | "tablet" | "mobile";
+
+interface DemoControlPanelProps {
+  device?: DemoViewportDevice;
+  onDeviceChange?: (device: DemoViewportDevice) => void;
+}
+
+export function DemoControlPanel({
+  device: controlledDevice,
+  onDeviceChange,
+}: DemoControlPanelProps = {}) {
+  const { source } = usePlatform();
   const {
     isDemoMode,
     packageType,
@@ -30,6 +49,7 @@ export function DemoControlPanel() {
     setDemoTemplate,
     demoJewelleryStyle,
     setDemoJewelleryStyle,
+    resolvedTemplate,
     setDemoPackage,
     resetDemo,
   } = usePackage();
@@ -41,10 +61,18 @@ export function DemoControlPanel() {
   } = useBrand();
 
   const pathname = usePathname();
+  const router = useRouter();
   const [isHidden, setIsHidden] = useState(false);
   const [isEmbedded, setIsEmbedded] = useState(false);
   const [isCustomizerOpen, setIsCustomizerOpen] = useState(false);
   const [isMobileExpanded, setIsMobileExpanded] = useState(false);
+  const [localDevice, setLocalDevice] = useState<DemoViewportDevice>("desktop");
+
+  const activeDevice = controlledDevice ?? localDevice;
+  const setDevice = (next: DemoViewportDevice) => {
+    if (onDeviceChange) onDeviceChange(next);
+    else setLocalDevice(next);
+  };
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -84,7 +112,7 @@ export function DemoControlPanel() {
       tagline: brand.tagline,
       whatsappNumber: brand.contact.whatsappNumber,
       instagramUrl: brand.social.instagramUrl,
-      presetId: brandCustomization?.presetId,
+      presetId: activeThemeId,
     });
     setIsCustomizerOpen(true);
   };
@@ -98,9 +126,52 @@ export function DemoControlPanel() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isCustomizerOpen]);
 
-  if (!isDemoMode || isEmbedded) {
+  if (!isDemoMode || isEmbedded || source === "d1_tenant") {
     return null;
   }
+
+  const availableThemes = getThemesForTemplate(demoTemplate);
+  const activeThemeId = availableThemes.some(
+    (t) => t.id === (brandCustomization?.presetId || brand.themeId)
+  )
+    ? brandCustomization?.presetId || brand.themeId
+    : getDefaultThemeForTemplate(demoTemplate);
+
+  const syncUrlParams = (updates: { pkg?: PackageType; theme?: string }) => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (updates.pkg) url.searchParams.set("pkg", updates.pkg);
+    if (updates.theme) url.searchParams.set("theme", updates.theme);
+    window.history.replaceState({}, "", url.toString());
+  };
+
+  const handleThemeChange = (nextThemeId: string) => {
+    applyDemoBrandCustomization({
+      ...brandCustomization,
+      presetId: nextThemeId,
+      primaryColor: undefined,
+      secondaryColor: undefined,
+      accentColor: undefined,
+      backgroundColor: undefined,
+    });
+    syncUrlParams({ theme: nextThemeId });
+  };
+
+  const handlePackageChange = (nextPkg: PackageType) => {
+    setDemoPackage(nextPkg);
+    syncUrlParams({ pkg: nextPkg });
+  };
+
+  const handleResetAll = () => {
+    resetDemo();
+    setDevice("desktop");
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("pkg");
+      url.searchParams.delete("theme");
+      window.history.replaceState({}, "", url.toString());
+    }
+  };
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -117,161 +188,218 @@ export function DemoControlPanel() {
   const handleApplyBrand = (e: React.FormEvent) => {
     e.preventDefault();
     applyDemoBrandCustomization(draft);
+    if (draft.presetId) {
+      syncUrlParams({ theme: draft.presetId });
+    }
     setIsCustomizerOpen(false);
   };
 
   if (isHidden) {
     return (
-      <button
-        type="button"
-        onClick={() => setIsHidden(false)}
-        aria-label="Show Demo Control Panel"
-        data-testid="demo-panel-restore"
-        className="fixed bottom-20 left-3 z-40 inline-flex cursor-pointer items-center gap-2 rounded-full border border-gold/60 bg-charcoal px-3.5 py-2 text-[11px] font-medium uppercase tracking-[0.14em] text-ivory shadow-lg transition-transform hover:scale-105 lg:bottom-5 lg:left-5"
-      >
-        <SlidersHorizontal className="h-3.5 w-3.5 text-gold-light" aria-hidden="true" />
-        <span>Demo ({packageInfo.name})</span>
-        <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-      </button>
+      <div className="sticky top-0 z-[55] flex justify-end px-4 py-1.5 pointer-events-none">
+        <button
+          type="button"
+          onClick={() => setIsHidden(false)}
+          aria-label="Show Demo Control Panel"
+          data-testid="demo-panel-restore"
+          className="pointer-events-auto inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-700 bg-[#0F172A] px-3.5 py-1.5 text-[11px] font-semibold text-white shadow-lg transition-colors hover:border-[#F97316]"
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5 text-[#F97316]" aria-hidden="true" />
+          <span>Demo ({packageInfo.name})</span>
+          <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </div>
     );
   }
 
   return (
     <>
-      {/* Floating Demo Control Bar */}
+      {/* Compact Sticky Top Demo Control Bar (WebBharari Navy / Orange / White) */}
       <aside
         aria-label="Live Demo Control Panel"
         data-testid="demo-control-panel"
-        className="fixed bottom-20 left-3 right-3 z-40 mx-auto max-w-5xl rounded-2xl border border-gold/45 bg-charcoal/95 px-3 py-2.5 text-ivory shadow-[0_20px_50px_-15px_rgba(0,0,0,0.55)] backdrop-blur-md lg:bottom-5 lg:left-5 lg:right-auto lg:mx-0"
+        className="sticky top-0 z-[55] w-full border-b border-slate-800 bg-[#0F172A] text-white shadow-md"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {/* Demo Mode Badge + Active Pricing */}
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-gold/20 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-gold-light ring-1 ring-gold/40">
-              <Sparkles className="h-3 w-3" aria-hidden="true" />
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2.5 px-3 py-2 sm:px-5">
+          {/* Left: Platform Back + Demo Badge + Pricing */}
+          <div className="flex items-center gap-2">
+            <Link
+              href="/templates"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-slate-700 bg-[#1E293B] px-2.5 text-[11px] font-semibold text-slate-200 transition-colors hover:border-[#F97316] hover:text-white"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Platform</span>
+            </Link>
+
+            <span className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[#F97316]/15 px-2.5 text-[11px] font-semibold text-[#FF9A62] ring-1 ring-[#F97316]/40">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#F97316]" aria-hidden="true" />
               <span>Demo Mode</span>
             </span>
 
-            <div className="hidden text-[11px] sm:block" data-testid="demo-active-pricing">
-              <span className="font-semibold text-ivory">{packageInfo.pricing.oneTimeLabel}</span>
-              <span className="mx-1.5 text-ivory/40">·</span>
-              <span className="text-gold-light">{packageInfo.pricing.monthlyLabel}</span>
+            <div className="hidden text-[11px] xl:block" data-testid="demo-active-pricing">
+              <span className="font-semibold text-white">{packageInfo.pricing.oneTimeLabel}</span>
+              <span className="mx-1.5 text-slate-500">·</span>
+              <span className="text-slate-300">{packageInfo.pricing.monthlyLabel}</span>
             </div>
 
             <button
               type="button"
               onClick={() => setIsMobileExpanded((p) => !p)}
-              className="ml-1 inline-flex cursor-pointer items-center gap-1 rounded-full border border-ivory/20 px-2.5 py-1 text-[10px] uppercase tracking-wider text-ivory/90 sm:hidden"
+              className="ml-1 inline-flex h-8 cursor-pointer items-center gap-1 rounded-[8px] border border-slate-700 bg-[#1E293B] px-2.5 text-[11px] font-semibold text-slate-200 lg:hidden"
             >
-              <span>{packageInfo.name}</span>
+              <span>Controls</span>
               <ChevronUp
-                className={cn("h-3 w-3 transition-transform", isMobileExpanded && "rotate-180")}
+                className={cn("h-3.5 w-3.5 transition-transform", !isMobileExpanded && "rotate-180")}
               />
             </button>
           </div>
 
-          {/* Segmented Template Switcher (Fashion / Jewellery) */}
-          <div
-            role="group"
-            aria-label="Select demo website template"
-            className="flex items-center rounded-full border border-ivory/15 bg-black/35 p-0.5"
-          >
-            <button
-              type="button"
-              aria-pressed={demoTemplate === "fashion"}
-              data-testid="demo-template-fashion"
-              onClick={() => setDemoTemplate("fashion")}
-              className={cn(
-                "cursor-pointer rounded-full px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] transition-all",
-                demoTemplate === "fashion"
-                  ? "bg-ivory text-charcoal shadow-xs"
-                  : "text-ivory/80 hover:text-ivory"
-              )}
-            >
-              Fashion
-            </button>
-            <button
-              type="button"
-              aria-pressed={demoTemplate === "jewellery"}
-              data-testid="demo-template-jewellery"
-              onClick={() => setDemoTemplate("jewellery")}
-              className={cn(
-                "cursor-pointer rounded-full px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] transition-all",
-                demoTemplate === "jewellery"
-                  ? "bg-ivory text-charcoal shadow-xs"
-                  : "text-ivory/80 hover:text-ivory"
-              )}
-            >
-              Jewellery
-            </button>
-          </div>
-
-          {demoTemplate === "jewellery" ? (
-            <select
-              aria-label="Jewellery showcase style focus"
-              data-testid="demo-jewellery-style"
-              value={demoJewelleryStyle}
-              onChange={(e) =>
-                setDemoJewelleryStyle(e.target.value as "both" | "luxury" | "fashion")
-              }
-              className="cursor-pointer rounded-full border border-gold/40 bg-black/45 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.1em] text-gold-light focus:outline-none"
-            >
-              <option value="both">Luxury + Fashion</option>
-              <option value="luxury">Luxury Only</option>
-              <option value="fashion">Fashion Only</option>
-            </select>
-          ) : null}
-
-          {/* Segmented Package Switcher */}
-          <div
-            role="group"
-            aria-label="Select demo package"
-            className="flex items-center rounded-full border border-ivory/15 bg-black/35 p-0.5"
-          >
-            {PACKAGE_ORDER.map((pkgId) => {
-              const def = PACKAGES_CONFIG[pkgId];
-              const isActive = packageType === pkgId;
-              return (
-                <button
-                  key={pkgId}
-                  type="button"
-                  aria-pressed={isActive}
-                  data-testid={`demo-switch-${pkgId}`}
-                  onClick={() => setDemoPackage(pkgId)}
-                  className={cn(
-                    "cursor-pointer rounded-full px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] transition-all sm:px-3.5",
-                    isActive
-                      ? "bg-gold text-charcoal shadow-xs"
-                      : "text-ivory/80 hover:text-ivory"
-                  )}
-                >
-                  {def.name}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Action Buttons */}
+          {/* Center: Viewport Switcher + Template / Theme / Package Selectors */}
           <div
             className={cn(
-              "w-full flex-wrap items-center gap-1.5 border-t border-ivory/10 pt-2 sm:flex sm:w-auto sm:border-t-0 sm:pt-0",
-              isMobileExpanded ? "flex" : "hidden sm:flex"
+              "w-full flex-wrap items-center gap-2 lg:flex lg:w-auto",
+              isMobileExpanded ? "flex" : "hidden lg:flex"
             )}
           >
-            <Link
-              href="/templates"
-              className="inline-flex items-center gap-1 rounded-full border border-ivory/25 px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ivory transition-colors hover:border-gold hover:text-gold-light"
+            {/* Responsive Viewport Switcher */}
+            <div
+              role="group"
+              aria-label="Preview device viewport"
+              className="inline-flex h-8 items-center gap-0.5 rounded-[8px] border border-slate-700 bg-[#1E293B] p-0.5"
             >
-              <ArrowLeft className="h-3 w-3" aria-hidden="true" />
-              <span>Platform</span>
-            </Link>
+              {(
+                [
+                  { id: "desktop", label: "Desktop", Icon: Monitor },
+                  { id: "tablet", label: "Tablet", Icon: Tablet },
+                  { id: "mobile", label: "Mobile", Icon: Smartphone },
+                ] as const
+              ).map(({ id, label, Icon }) => {
+                const active = activeDevice === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setDevice(id)}
+                    className={cn(
+                      "inline-flex h-7 cursor-pointer items-center gap-1 rounded-[6px] px-2.5 text-[11px] font-semibold transition-colors",
+                      active
+                        ? "bg-[#F97316] text-white"
+                        : "text-slate-300 hover:text-white"
+                    )}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="hidden sm:inline">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Template Dropdown */}
+            <select
+              aria-label="Select demo website template"
+              data-testid="demo-template-select"
+              value={demoTemplate}
+              onChange={(e) => {
+                const nextTpl = e.target.value as "fashion" | "jewellery";
+                setDemoTemplate(nextTpl);
+                const nextDefault = getDefaultThemeForTemplate(nextTpl);
+                const isCompatible = getThemesForTemplate(nextTpl).some(
+                  (t) => t.id === activeThemeId
+                );
+                const nextTheme = isCompatible ? activeThemeId : nextDefault;
+                if (!isCompatible) {
+                  applyDemoBrandCustomization({
+                    ...brandCustomization,
+                    presetId: nextDefault,
+                    primaryColor: undefined,
+                    secondaryColor: undefined,
+                    accentColor: undefined,
+                    backgroundColor: undefined,
+                  });
+                }
+                if (pathname?.startsWith("/demo/")) {
+                  const targetRoute =
+                    nextTpl === "jewellery"
+                      ? "/demo/jewellery-maison"
+                      : "/demo/designer-dresses";
+                  const params = new URLSearchParams();
+                  params.set("pkg", packageType);
+                  params.set("theme", nextTheme);
+                  router.push(`${targetRoute}?${params.toString()}`);
+                } else {
+                  syncUrlParams({ theme: nextTheme });
+                }
+              }}
+              className="h-8 cursor-pointer rounded-[8px] border border-slate-700 bg-[#1E293B] px-2.5 text-[11px] font-semibold text-white focus:border-[#F97316] focus:outline-none"
+            >
+              <option value="fashion">Fashion — Designer Dresses</option>
+              <option value="jewellery">Jewellery — Rajwada Jewellery</option>
+            </select>
+
+            {demoTemplate === "jewellery" && resolvedTemplate?.templateVersion === "1.0.0" ? (
+              <select
+                aria-label="Jewellery showcase style focus"
+                data-testid="demo-jewellery-style"
+                value={demoJewelleryStyle}
+                onChange={(e) =>
+                  setDemoJewelleryStyle(e.target.value as "both" | "luxury" | "fashion")
+                }
+                className="h-8 cursor-pointer rounded-[8px] border border-slate-700 bg-[#1E293B] px-2.5 text-[11px] font-semibold text-slate-200 focus:border-[#F97316] focus:outline-none"
+              >
+                <option value="both">Luxury + Fashion</option>
+                <option value="luxury">Luxury Only</option>
+                <option value="fashion">Fashion Only</option>
+              </select>
+            ) : null}
+
+            {/* Theme Dropdown */}
+            <select
+              aria-label="Select demo theme"
+              value={activeThemeId}
+              onChange={(e) => handleThemeChange(e.target.value)}
+              className="h-8 cursor-pointer rounded-[8px] border border-slate-700 bg-[#1E293B] px-2.5 text-[11px] font-semibold text-white focus:border-[#F97316] focus:outline-none"
+            >
+              {availableThemes.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.name}
+                </option>
+              ))}
+            </select>
+
+            {/* Package Dropdown */}
+            <select
+              aria-label="Select demo package"
+              data-testid="demo-package-select"
+              value={packageType}
+              onChange={(e) => handlePackageChange(e.target.value as PackageType)}
+              className="h-8 cursor-pointer rounded-[8px] border border-slate-700 bg-[#1E293B] px-2.5 text-[11px] font-semibold text-white focus:border-[#F97316] focus:outline-none"
+            >
+              {PACKAGE_ORDER.map((pkgId) => {
+                const def = PACKAGES_CONFIG[pkgId];
+                return (
+                  <option key={pkgId} value={pkgId}>
+                    {def.name} ({def.pricing.oneTimeLabel})
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+
+          {/* Right: Action Buttons */}
+          <div
+            className={cn(
+              "w-full flex-wrap items-center gap-1.5 border-t border-slate-800 pt-2 lg:flex lg:w-auto lg:border-t-0 lg:pt-0",
+              isMobileExpanded ? "flex" : "hidden lg:flex"
+            )}
+          >
             {packageType === "advanced" ? (
               <Link
                 href="/demo/admin"
                 data-testid="demo-open-admin"
-                className="inline-flex items-center gap-1.5 rounded-full bg-burgundy px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ivory ring-1 ring-gold/40 transition-colors hover:bg-deep-burgundy"
+                className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[#F97316] px-3 text-[11px] font-semibold text-white transition-colors hover:bg-[#EA580C]"
               >
-                <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
+                <LayoutDashboard className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Admin Preview</span>
               </Link>
             ) : null}
@@ -279,7 +407,7 @@ export function DemoControlPanel() {
             <Link
               href="/demo/pricing"
               data-testid="demo-compare-packages"
-              className="inline-flex items-center rounded-full border border-ivory/25 px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ivory transition-colors hover:border-gold hover:text-gold-light"
+              className="inline-flex h-8 items-center rounded-[8px] border border-slate-700 bg-[#1E293B] px-3 text-[11px] font-semibold text-slate-200 transition-colors hover:border-[#F97316] hover:text-white"
             >
               Compare Packages
             </Link>
@@ -289,26 +417,26 @@ export function DemoControlPanel() {
               data-testid="demo-customize-brand"
               onClick={openCustomizer}
               className={cn(
-                "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.12em] transition-colors",
+                "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[8px] border px-3 text-[11px] font-semibold transition-colors",
                 brandCustomization
-                  ? "border-gold bg-gold/20 text-gold-light"
-                  : "border-ivory/25 text-ivory hover:border-gold hover:text-gold-light"
+                  ? "border-[#F97316] bg-[#F97316]/15 text-[#FF9A62]"
+                  : "border-slate-700 bg-[#1E293B] text-slate-200 hover:border-[#F97316] hover:text-white"
               )}
             >
-              <Palette className="h-3.5 w-3.5" aria-hidden="true" />
+              <Palette className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Customize Brand</span>
             </button>
 
             <button
               type="button"
               data-testid="demo-reset"
-              onClick={resetDemo}
+              onClick={handleResetAll}
               title="Reset Demo Package & Branding"
               aria-label="Reset Demo"
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-ivory/20 px-2.5 py-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ivory/80 transition-colors hover:border-gold hover:text-ivory"
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-[8px] border border-slate-700 bg-[#1E293B] px-2.5 text-[11px] font-semibold text-slate-300 transition-colors hover:border-[#F97316] hover:text-white"
             >
-              <RotateCcw className="h-3 w-3" aria-hidden="true" />
-              <span className="hidden md:inline">Reset</span>
+              <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden xl:inline">Reset</span>
             </button>
 
             <button
@@ -317,7 +445,7 @@ export function DemoControlPanel() {
               onClick={() => setIsHidden(true)}
               title="Hide Demo Panel"
               aria-label="Hide Demo Panel"
-              className="inline-flex cursor-pointer items-center justify-center rounded-full border border-ivory/20 p-1.5 text-ivory/75 transition-colors hover:border-gold hover:text-ivory"
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] border border-slate-700 bg-[#1E293B] text-slate-300 transition-colors hover:border-[#F97316] hover:text-white"
             >
               <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -365,7 +493,7 @@ export function DemoControlPanel() {
                   Theme Presets
                 </p>
                 <div className="mt-2.5 grid grid-cols-2 gap-2">
-                  {THEME_PRESETS.map((preset) => (
+                  {availableThemes.map((preset) => (
                     <button
                       key={preset.id}
                       type="button"

@@ -1,60 +1,91 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import {
-  Briefcase,
-  Building,
-  GraduationCap,
-  Maximize2,
-  Scissors,
-  Stethoscope,
-  Utensils,
-  X,
-} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Loader2, Maximize2, X } from "lucide-react";
+import { getDefaultThemeForTemplate } from "@/config/brand.config";
+import { PACKAGE_ORDER } from "@/config/packages.config";
 import {
   PLATFORM_TEMPLATE_SHOWCASE,
-  PLATFORM_UPCOMING_CATEGORIES,
   type PlatformIndustryFilter,
   type PlatformTemplateShowcaseItem,
 } from "@/config/platform-marketing.config";
 import { cn } from "@/lib/utils";
 import { usePlatformAppearance } from "../PlatformThemeProvider";
 
-const UPCOMING_ICONS = {
-  utensils: Utensils,
-  building: Building,
-  scissors: Scissors,
-  stethoscope: Stethoscope,
-  "graduation-cap": GraduationCap,
-  briefcase: Briefcase,
-};
+const LANDING_TEMPLATE_IDS = new Set(["designer-dresses", "jewellery-maison"]);
+
+function LiveTemplateCardPreview({
+  src,
+  title,
+}: {
+  src: string;
+  title: string;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.38);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const update = () => {
+      if (el.clientWidth > 0) {
+        setScale(el.clientWidth / 1440);
+      }
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", update);
+      return () => window.removeEventListener("resize", update);
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-[#3D0D17]">
+      <iframe
+        src={src}
+        title={title}
+        tabIndex={-1}
+        loading="lazy"
+        style={{
+          width: "1440px",
+          height: "900px",
+          transform: `scale(${scale})`,
+          transformOrigin: "top left",
+        }}
+        className="pointer-events-none block border-0"
+      />
+    </div>
+  );
+}
 
 export function TemplateMarketplaceSection() {
   const { lang, t } = usePlatformAppearance();
+  const router = useRouter();
   const [activeFilter, setActiveFilter] = useState<PlatformIndustryFilter>("all");
   const [expandedItem, setExpandedItem] = useState<PlatformTemplateShowcaseItem | null>(null);
+  const [loadingDemoId, setLoadingDemoId] = useState<string | null>(null);
 
   const filterTabs: Array<{ id: PlatformIndustryFilter; label: string }> = [
     { id: "all", label: t.marketplace.allFilter },
     { id: "fashion", label: t.marketplace.fashionFilter },
     { id: "jewellery", label: t.marketplace.jewelleryFilter },
-    ...PLATFORM_UPCOMING_CATEGORIES.map((c) => ({
-      id: c.id as PlatformIndustryFilter,
-      label: lang === "mr" ? c.nameMr : c.name,
-    })),
   ];
 
-  const filteredTemplates = useMemo(() => {
-    if (activeFilter === "all") return PLATFORM_TEMPLATE_SHOWCASE;
-    return PLATFORM_TEMPLATE_SHOWCASE.filter((item) => item.category === activeFilter);
-  }, [activeFilter]);
+  const landingTemplates = useMemo(
+    () => PLATFORM_TEMPLATE_SHOWCASE.filter((item) => LANDING_TEMPLATE_IDS.has(item.id)),
+    []
+  );
 
-  const filteredUpcoming = useMemo(() => {
-    if (activeFilter === "all") return PLATFORM_UPCOMING_CATEGORIES;
-    return PLATFORM_UPCOMING_CATEGORIES.filter((c) => c.id === activeFilter);
-  }, [activeFilter]);
+  const filteredTemplates = useMemo(() => {
+    if (activeFilter === "all") return landingTemplates;
+    return landingTemplates.filter((item) => item.category === activeFilter);
+  }, [activeFilter, landingTemplates]);
 
   return (
     <section
@@ -119,13 +150,22 @@ export function TemplateMarketplaceSection() {
                 >
                   <div className="relative border-b border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] p-4 sm:p-5">
                     <div className="relative aspect-video overflow-hidden rounded-[12px] border border-[var(--platform-border)] bg-[#f9f5ef]">
-                      <Image
-                        src={tpl.desktopImage}
-                        alt={`${tpl.name} desktop preview`}
-                        fill
-                        sizes="(max-width: 1024px) 92vw, 720px"
-                        className="object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
-                      />
+                      {tpl.id === "jewellery-maison" && tpl.demoPath ? (
+                        <LiveTemplateCardPreview
+                          src={`${tpl.demoPath}?embed=1&pkg=premium&theme=${encodeURIComponent(
+                            tpl.defaultThemePresetId || "royal-maharashtrian"
+                          )}`}
+                          title={`${tpl.name} desktop preview`}
+                        />
+                      ) : (
+                        <Image
+                          src={tpl.desktopImage}
+                          alt={`${tpl.name} desktop preview`}
+                          fill
+                          sizes="(max-width: 1024px) 92vw, 720px"
+                          className="object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
+                        />
+                      )}
                     </div>
                     <div className="absolute right-8 bottom-7 hidden w-28 overflow-hidden rounded-[10px] border-2 border-[var(--platform-border)] bg-[var(--platform-card)] shadow-xl sm:block lg:w-32">
                       <div className="relative aspect-[9/15] w-full">
@@ -182,14 +222,29 @@ export function TemplateMarketplaceSection() {
 
                     <div className="flex items-center justify-between gap-3 border-t border-[var(--platform-border)] pt-5">
                       <div className="flex flex-wrap items-center gap-3">
-                        {isAvailable && tpl.demoPath ? (
-                          <Link
-                            href={tpl.demoPath}
-                            className="inline-flex min-h-[48px] items-center rounded-[10px] bg-[var(--platform-accent)] px-5 py-2.5 text-[14px] font-semibold text-[var(--platform-on-accent)] transition-colors hover:bg-[var(--platform-accent-hover)] focus:ring-2 focus:ring-[var(--platform-accent)] focus:outline-none"
-                          >
-                            {t.marketplace.viewLiveDemo}
-                          </Link>
-                        ) : (
+                        {isAvailable && tpl.demoPath ? (() => {
+                          const demoHref = `${tpl.demoPath}?pkg=${
+                            PACKAGE_ORDER[PACKAGE_ORDER.length - 1]
+                          }&theme=${encodeURIComponent(
+                            getDefaultThemeForTemplate(
+                              tpl.demoTemplateParam === "jewellery" ? "jewellery" : "fashion"
+                            )
+                          )}`;
+                          return (
+                            <Link
+                              href={demoHref}
+                              onMouseEnter={() => router.prefetch(demoHref)}
+                              onFocus={() => router.prefetch(demoHref)}
+                              onClick={() => setLoadingDemoId(tpl.id)}
+                              className="inline-flex min-h-[48px] items-center gap-2 rounded-[10px] bg-[var(--platform-accent)] px-5 py-2.5 text-[14px] font-semibold text-[var(--platform-on-accent)] transition-colors hover:bg-[var(--platform-accent-hover)] focus:ring-2 focus:ring-[var(--platform-accent)] focus:outline-none"
+                            >
+                              <span>{t.marketplace.viewLiveDemo}</span>
+                              {loadingDemoId === tpl.id ? (
+                                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                              ) : null}
+                            </Link>
+                          );
+                        })() : (
                           <span className="inline-flex min-h-[48px] items-center rounded-[10px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-5 py-2.5 text-[14px] font-semibold text-[var(--platform-text-muted)]">
                             {t.marketplace.comingSoonBadge}
                           </span>
@@ -215,43 +270,6 @@ export function TemplateMarketplaceSection() {
                 </article>
               );
             })}
-          </div>
-        ) : null}
-
-        {/* Upcoming Categories */}
-        {filteredUpcoming.length > 0 ? (
-          <div className="space-y-4">
-            <h3 className="text-[14px] font-semibold tracking-[0.3px] text-[var(--platform-text-muted)] uppercase">
-              {t.marketplace.upcomingTitle}
-            </h3>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredUpcoming.map((cat) => {
-                const Icon = UPCOMING_ICONS[cat.iconName];
-                return (
-                  <article
-                    key={cat.id}
-                    className="flex items-center justify-between gap-4 rounded-[12px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] p-4"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-card)] text-[var(--platform-text-muted)]">
-                        <Icon className="h-5 w-5" aria-hidden="true" />
-                      </span>
-                      <div>
-                        <h4 className="text-[15px] font-semibold text-[var(--platform-text)]">
-                          {lang === "mr" ? cat.nameMr : cat.name}
-                        </h4>
-                        <p className="text-[13px] text-[var(--platform-text-secondary)]">
-                          {lang === "mr" ? cat.descriptionMr : cat.description}
-                        </p>
-                      </div>
-                    </div>
-                    <span className="shrink-0 rounded-full border border-[var(--platform-border)] bg-[var(--platform-bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--platform-text-muted)]">
-                      {t.marketplace.comingSoonBadge}
-                    </span>
-                  </article>
-                );
-              })}
-            </div>
           </div>
         ) : null}
       </div>

@@ -11,7 +11,7 @@ export function HeroFashionModel() {
   return (
     <div
       data-hero-model
-      className="pointer-events-none relative z-20 mx-auto flex w-[230px] justify-center will-change-transform sm:w-[270px] lg:w-[265px] xl:w-[280px]"
+      className="pointer-events-none relative z-20 mx-auto flex w-[230px] justify-center will-change-transform sm:w-[270px] lg:w-[270px] xl:w-[280px]"
     >
       <div className="relative aspect-[458/927] w-full">
         <Image

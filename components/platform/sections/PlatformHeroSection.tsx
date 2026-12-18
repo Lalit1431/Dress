@@ -122,7 +122,7 @@ export function PlatformHeroSection() {
             </div>
             <div className="relative aspect-[16/10] w-full bg-[#f9f5ef]">
               <Image
-                src="/images/platform/jewellery-maison-desktop.png"
+                src="/images/jewellery/hero-luxury-bridal.jpg"
                 alt="Jewellery Maison website template screenshot"
                 fill
                 sizes="304px"

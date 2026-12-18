@@ -6,7 +6,10 @@ import { usePathname } from "next/navigation";
 import { ArrowRight, Menu, Moon, Sun, X } from "lucide-react";
 import { PlatformLogo } from "@/components/shared/PlatformLogo";
 import { InstagramIcon } from "@/components/shared/ui/Icons";
-import { PLATFORM_AGENCY_CONFIG } from "@/config/platform-marketing.config";
+import {
+  PLATFORM_AGENCY_CONFIG,
+  PLATFORM_TEMPLATE_SHOWCASE,
+} from "@/config/platform-marketing.config";
 import { cn } from "@/lib/utils";
 import { PlatformThemeProvider, usePlatformAppearance } from "./PlatformThemeProvider";
 
@@ -85,17 +88,7 @@ function PlatformShellInner({ children }: { children: React.ReactNode }) {
             ))}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-            <button
-              type="button"
-              onClick={toggleLang}
-              aria-pressed={lang === "mr"}
-              data-testid="platform-lang-toggle"
-              className="cursor-pointer rounded-[8px] border border-[var(--platform-border)] bg-[var(--platform-bg-secondary)] px-2.5 py-1.5 text-[12px] font-semibold whitespace-nowrap text-[var(--platform-text)] transition-colors hover:border-[var(--platform-accent)] focus:ring-2 focus:ring-[var(--platform-accent)] focus:outline-none xl:px-3.5 xl:py-2 xl:text-[13px]"
-            >
-              {t.nav.langToggle}
-            </button>
-
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={toggleTheme}
@@ -233,24 +226,21 @@ function PlatformShellInner({ children }: { children: React.ReactNode }) {
 
             <div>
               <h3 className="mb-3.5 text-[13px] font-semibold tracking-[0.4px] text-[var(--platform-text)] uppercase">
-                {t.footer.industriesHeading}
+                Website Templates
               </h3>
               <ul className="flex flex-col gap-2.5 text-[14px] text-[var(--platform-text-secondary)]">
-                <li>
-                  <Link href="/templates/designer-dresses" className="hover:text-[var(--platform-text)]">
-                    Designer Dresses
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/templates/jewellery-maison" className="hover:text-[var(--platform-text)]">
-                    Jewellery Maison
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/templates/basic-essential" className="hover:text-[var(--platform-text)]">
-                    Essential Storefront
-                  </Link>
-                </li>
+                {PLATFORM_TEMPLATE_SHOWCASE.filter(
+                  (tpl) => tpl.status === "available" && tpl.id !== "basic-essential"
+                ).map((tpl) => (
+                  <li key={tpl.id}>
+                    <Link
+                      href={`/templates/${tpl.id}`}
+                      className="transition-colors hover:text-[var(--platform-text)]"
+                    >
+                      {tpl.id === "jewellery-maison" ? "Rajwada Jewellery" : tpl.name}
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </div>
 
@@ -282,11 +272,10 @@ function PlatformShellInner({ children }: { children: React.ReactNode }) {
                 {t.footer.contactHeading}
               </h3>
               <ul className="flex flex-col gap-2.5 text-[14px] text-[var(--platform-text-secondary)]">
-                <li>{PLATFORM_AGENCY_CONFIG.phone}</li>
                 <li>
                   <a
                     href={`mailto:${PLATFORM_AGENCY_CONFIG.email}`}
-                    className="hover:text-[var(--platform-text)]"
+                    className="transition-colors hover:text-[var(--platform-text)]"
                   >
                     {PLATFORM_AGENCY_CONFIG.email}
                   </a>
@@ -328,13 +317,6 @@ function PlatformShellInner({ children }: { children: React.ReactNode }) {
               <Link href="/contact" className="hover:text-[var(--platform-text)]">
                 {t.footer.terms}
               </Link>
-              <button
-                type="button"
-                onClick={toggleLang}
-                className="cursor-pointer font-medium text-[var(--platform-accent-text)] hover:underline"
-              >
-                {t.footer.switchLangLabel}
-              </button>
             </div>
           </div>
         </div>

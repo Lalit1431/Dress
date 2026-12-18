@@ -23,7 +23,7 @@ export async function generateMetadata({
   const titleMap: Record<string, string> = {
     "designer-dresses": "Designer Dresses — Live Fashion Demo",
     "fashion-couture": "Royal Ethnic Couture — Live Fashion Demo",
-    "jewellery-maison": "Jewellery Maison — Live Jewellery Demo",
+    "jewellery-maison": "Rajwada Jewellery — Royal Maharashtrian Bridal Demo",
     "basic-essential": "Essential Storefront — Live Basic Demo",
   };
   return {

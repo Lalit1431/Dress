@@ -7,7 +7,7 @@ export function HeroBackgroundPanel() {
     <div
       data-hero-panel
       aria-hidden="true"
-      className="pointer-events-none absolute left-1/2 top-[13%] bottom-[11%] z-10 w-[76%] max-w-[270px] -translate-x-1/2 overflow-hidden rounded-[26px] border border-gold/45 bg-gradient-to-b from-burgundy via-burgundy to-deep-burgundy shadow-[0_32px_70px_-24px_rgba(66,16,32,0.58)] will-change-transform sm:max-w-[300px] sm:rounded-[34px] lg:max-w-[280px] xl:max-w-[295px]"
+      className="pointer-events-none absolute left-1/2 top-[13%] bottom-[11%] z-10 w-[76%] max-w-[270px] -translate-x-1/2 overflow-hidden rounded-[26px] border border-gold/45 bg-gradient-to-b from-burgundy via-burgundy to-deep-burgundy shadow-[0_32px_70px_-24px_rgba(66,16,32,0.58)] will-change-transform sm:max-w-[300px] sm:rounded-[34px] lg:max-w-[285px] xl:max-w-[295px]"
     >
       {/* Subtle decorative gold & soft-rose floral mandala filigree inside the burgundy panel */}
       <svg

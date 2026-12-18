@@ -162,12 +162,12 @@ export function PlatformProvider({
   );
   const [storedJewelleryStyle, setStoredJewelleryStyle] = useLocalStorage<JewelleryStyleMode>(
     DEMO_JEWELLERY_STYLE_KEY,
-    "both"
+    "luxury"
   );
-  const [brandOverride, setBrandOverride] = useLocalStorage<BrandCustomizationOverride | null>(
-    DEMO_BRAND_STORAGE_KEY,
-    null
-  );
+  const [fashionBrandOverride, setFashionBrandOverride] =
+    useLocalStorage<BrandCustomizationOverride | null>(`${DEMO_BRAND_STORAGE_KEY}_fashion`, null);
+  const [jewelleryBrandOverride, setJewelleryBrandOverride] =
+    useLocalStorage<BrandCustomizationOverride | null>(`${DEMO_BRAND_STORAGE_KEY}_jewellery`, null);
 
   const pathname = usePathname();
   const isPlatformRoute = isPlatformMarketingPath(pathname, {
@@ -259,11 +259,39 @@ export function PlatformProvider({
         (storedDemoTemplate === "jewellery" ? "jewellery" : defaultDemoTemplate)
       : defaultDemoTemplate;
 
+  // Keep localStorage & demo routing cookie synchronized whenever a /demo/* route forces a template
+  useEffect(() => {
+    if (typeof document === "undefined" || isTenantRuntime || !isDemo) return;
+    const effectiveTpl = routeForcedTemplate ?? activeDemoTemplate;
+    document.cookie = `${DEMO_TEMPLATE_STORAGE_KEY}=${effectiveTpl}; Path=/; SameSite=Lax`;
+    if (routeForcedTemplate && storedDemoTemplate !== routeForcedTemplate) {
+      setStoredDemoTemplate(routeForcedTemplate);
+    }
+  }, [
+    isTenantRuntime,
+    isDemo,
+    routeForcedTemplate,
+    activeDemoTemplate,
+    storedDemoTemplate,
+    setStoredDemoTemplate,
+  ]);
+
+  const brandOverride =
+    activeDemoTemplate === "jewellery" ? jewelleryBrandOverride : fashionBrandOverride;
+  const setBrandOverride =
+    activeDemoTemplate === "jewellery" ? setJewelleryBrandOverride : setFashionBrandOverride;
+
   const useDemoJewelleryPreset =
     !isTenantRuntime &&
     isDemo &&
     activeDemoTemplate === "jewellery" &&
     activeClientConfig.brand.industry !== "jewellery";
+
+  const useStaticDemoOverride =
+    !isTenantRuntime &&
+    isDemo &&
+    ((activeDemoTemplate === "jewellery" && initialStorefront?.brand.industry !== "jewellery") ||
+      (activeDemoTemplate === "fashion" && initialStorefront?.brand.industry === "jewellery"));
 
   const activeStaticClient = useDemoJewelleryPreset ? demoJewelleryClientConfig : activeClientConfig;
 
@@ -272,9 +300,12 @@ export function PlatformProvider({
     isDemo &&
     (storedJewelleryStyle === "luxury" || storedJewelleryStyle === "fashion")
       ? storedJewelleryStyle
-      : "both";
+      : "luxury";
 
-  const baseBrand = initialStorefront?.brand ?? activeStaticClient.brand;
+  const baseBrand =
+    useStaticDemoOverride || !initialStorefront
+      ? activeStaticClient.brand
+      : initialStorefront.brand;
   const syncedThemeId = demoQuerySync?.themeId;
   const effectiveBrand = useMemo<BrandConfig>(() => {
     let resolved =
@@ -295,7 +326,12 @@ export function PlatformProvider({
       }
     }
 
-    if (!isTenantRuntime && isDemo && (activeDemoTemplate === "jewellery" || resolved.industry === "jewellery")) {
+    if (
+      !isTenantRuntime &&
+      isDemo &&
+      (activeDemoTemplate === "jewellery" || resolved.industry === "jewellery") &&
+      resolved.homepage.templateVersion === "1.0.0"
+    ) {
       return {
         ...resolved,
         homepage: {
@@ -333,6 +369,7 @@ export function PlatformProvider({
   const setDemoPackage = useCallback(
     (pkg: PackageType) => {
       if (!isDemo || isTenantRuntime) return;
+      setDemoQuerySync((prev) => (prev ? { ...prev, packageType: undefined } : prev));
       setStoredPackage(pkg);
     },
     [isDemo, isTenantRuntime, setStoredPackage]
@@ -341,6 +378,7 @@ export function PlatformProvider({
   const applyDemoBrandCustomization = useCallback(
     (override: BrandCustomizationOverride) => {
       if (!isDemo || isTenantRuntime) return;
+      setDemoQuerySync((prev) => (prev ? { ...prev, themeId: undefined } : prev));
       setBrandOverride(override);
     },
     [isDemo, isTenantRuntime, setBrandOverride]
@@ -348,15 +386,23 @@ export function PlatformProvider({
 
   const resetDemoBrandCustomization = useCallback(() => {
     if (!isDemo || isTenantRuntime) return;
+    setDemoQuerySync((prev) => (prev ? { ...prev, themeId: undefined } : prev));
     setBrandOverride(null);
   }, [isDemo, isTenantRuntime, setBrandOverride]);
 
   const resetDemo = useCallback(() => {
     if (!isDemo || isTenantRuntime) return;
+    setDemoQuerySync((prev) =>
+      prev ? { ...prev, packageType: undefined, themeId: undefined } : prev
+    );
     setStoredPackage(APP_CONFIG.defaultPackage);
     setStoredDemoTemplate(defaultDemoTemplate);
-    setStoredJewelleryStyle("both");
-    setBrandOverride(null);
+    setStoredJewelleryStyle("luxury");
+    setFashionBrandOverride(null);
+    setJewelleryBrandOverride(null);
+    if (typeof document !== "undefined") {
+      document.cookie = `${DEMO_TEMPLATE_STORAGE_KEY}=${defaultDemoTemplate}; Path=/; SameSite=Lax`;
+    }
   }, [
     isDemo,
     isTenantRuntime,
@@ -364,16 +410,19 @@ export function PlatformProvider({
     setStoredDemoTemplate,
     defaultDemoTemplate,
     setStoredJewelleryStyle,
-    setBrandOverride,
+    setFashionBrandOverride,
+    setJewelleryBrandOverride,
   ]);
 
   const setDemoTemplate = useCallback(
     (tpl: DemoTemplateType) => {
       if (!isDemo || isTenantRuntime) return;
       setStoredDemoTemplate(tpl);
-      setBrandOverride(null);
+      if (typeof document !== "undefined") {
+        document.cookie = `${DEMO_TEMPLATE_STORAGE_KEY}=${tpl}; Path=/; SameSite=Lax`;
+      }
     },
-    [isDemo, isTenantRuntime, setStoredDemoTemplate, setBrandOverride]
+    [isDemo, isTenantRuntime, setStoredDemoTemplate]
   );
 
   const setDemoJewelleryStyle = useCallback(
@@ -403,10 +452,10 @@ export function PlatformProvider({
       isTenantRuntime && initialStorefront
         ? initialStorefront.designVariant
         : isDemo
-          ? effectivePackage === "basic"
-            ? "basic"
-            : activeDemoTemplate === "jewellery" || effectiveBrand.homepage.designVariant === "jewellery"
-              ? "jewellery"
+          ? activeDemoTemplate === "jewellery" || effectiveBrand.homepage.designVariant === "jewellery"
+            ? "jewellery"
+            : effectivePackage === "basic"
+              ? "basic"
               : "premium"
           : effectiveBrand.homepage.designVariant;
 
@@ -417,10 +466,10 @@ export function PlatformProvider({
       entitledFeatures: baseEntitlements,
       designVariant: demoDesignVariant,
       templateId:
-        !isTenantRuntime && isDemo && effectivePackage === "basic"
-          ? "basic-essential"
-          : !isTenantRuntime && isDemo && activeDemoTemplate === "jewellery"
-            ? "jewellery-maison"
+        !isTenantRuntime && isDemo && activeDemoTemplate === "jewellery"
+          ? "jewellery-maison"
+          : !isTenantRuntime && isDemo && effectivePackage === "basic"
+            ? "basic-essential"
             : effectiveBrand.homepage.templateId,
       templateVersion: effectiveBrand.homepage.templateVersion,
       themeId: effectiveBrand.homepage.themeId,
@@ -449,6 +498,13 @@ export function PlatformProvider({
       applyBusinessModeToEntitlements(baseEntitlements, resolvedTemplate.businessMode)
     );
   }, [isTenantRuntime, initialStorefront, effectivePackage, resolvedTemplate.businessMode]);
+
+  useEffect(() => {
+    if (typeof document === "undefined" || !isDemo || isTenantRuntime) return;
+    if (brandOverride?.businessName?.trim()) {
+      document.title = `${effectiveBrand.businessName} — Live Demo`;
+    }
+  }, [isDemo, isTenantRuntime, brandOverride?.businessName, effectiveBrand.businessName]);
 
   const checkFeature = useCallback(
     (feature: FeatureKey) => enabledFeatures.has(feature),
@@ -484,11 +540,22 @@ export function PlatformProvider({
       brandCustomization: isDemo && !isTenantRuntime ? brandOverride : null,
       applyDemoBrandCustomization,
       resetDemoBrandCustomization,
-      categories: initialStorefront?.categories ?? activeStaticClient.categories,
-      occasions: initialStorefront?.occasions ?? activeStaticClient.occasions,
-      products: initialStorefront?.products ?? activeStaticClient.products,
+      categories:
+        useStaticDemoOverride || !initialStorefront
+          ? activeStaticClient.categories
+          : initialStorefront.categories,
+      occasions:
+        useStaticDemoOverride || !initialStorefront
+          ? activeStaticClient.occasions
+          : initialStorefront.occasions,
+      products:
+        useStaticDemoOverride || !initialStorefront
+          ? activeStaticClient.products
+          : initialStorefront.products,
       instagramPosts:
-        initialStorefront?.instagramPosts ?? activeStaticClient.brand.homepage.instagramPosts,
+        useStaticDemoOverride || !initialStorefront
+          ? activeStaticClient.brand.homepage.instagramPosts
+          : initialStorefront.instagramPosts,
       brandHighlights: initialStorefront?.brandHighlights ?? DEFAULT_HIGHLIGHTS,
       policies: initialStorefront?.policies ?? policyPages,
       enabledFeatures,

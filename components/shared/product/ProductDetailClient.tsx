@@ -5,7 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { Check, Heart, MessageCircle, ShoppingBag, Globe, Sparkles } from "lucide-react";
 import { useStore } from "@/components/shared/providers/StoreProvider";
-import { useBrand, useFeatures } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, useFeatures, usePackage } from "@/components/shared/providers/PlatformProvider";
+import { JewelleryPdpV2 } from "@/components/jewellery/templates/maison/v2/JewelleryPdpV2";
 import { buildProductWhatsAppUrl, cn, formatINR } from "@/lib/utils";
 import { Button } from "@/components/shared/ui/Button";
 import { OverrideSlotRenderer } from "@/lib/templates/component-registry";
@@ -15,6 +16,7 @@ export function ProductDetailClient({ product }: { product: Product }) {
   const { addToCart, isInWishlist, toggleWishlist, isHydrated } = useStore();
   const { brand } = useBrand();
   const { hasFeature } = useFeatures();
+  const { resolvedTemplate } = usePackage();
 
   const canCart = hasFeature("shoppingCart");
   const canWishlist = hasFeature("wishlist");
@@ -22,6 +24,19 @@ export function ProductDetailClient({ product }: { product: Product }) {
   const [activeImage, setActiveImage] = useState(0);
   const [selectedColor, setSelectedColor] = useState(product.colors[0]);
   const [selectedSize, setSelectedSize] = useState(product.sizes[0]);
+
+  if (
+    resolvedTemplate?.templateId === "jewellery-maison" &&
+    resolvedTemplate?.templateVersion === "2.0.0"
+  ) {
+    return (
+      <OverrideSlotRenderer
+        slot="ProductDetailLayout"
+        slotProps={{ product }}
+        fallback={<JewelleryPdpV2 product={product} />}
+      />
+    );
+  }
 
   const wishlisted = isHydrated && canWishlist && isInWishlist(product.id);
   const origin = isHydrated ? window.location.origin : brand.seo.baseUrl;

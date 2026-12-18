@@ -54,7 +54,7 @@ export function PlatformThemeProvider({ children }: { children: React.ReactNode 
   const resolvedTheme: PlatformResolvedTheme =
     themePreference === "dark" ? "dark" : themePreference === "system" && systemDark ? "dark" : "light";
 
-  const lang: PlatformLang = storedLang === "mr" ? "mr" : "en";
+  const lang: PlatformLang = "en";
 
   useEffect(() => {
     if (typeof document !== "undefined") {

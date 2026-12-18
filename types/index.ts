@@ -14,21 +14,27 @@ export interface Product {
   slug: string;
   code: string;
   name: string;
+  nameMr?: string;
   category: string;
+  categoryMr?: string;
   categorySlug: CategorySlug;
   occasion: OccasionSlug[];
   price: number;
   originalPrice?: number;
+  hidePrice?: boolean;
   isDemoPrice: boolean;
+  isDemoAsset?: boolean;
   isNewArrival?: boolean;
   isBestSeller?: boolean;
   isTrending?: boolean;
   jewelleryLine?: "luxury" | "fashion";
   metalPurity?: string;
   shortDescription: string;
+  shortDescriptionMr?: string;
   craftDetails: string[];
   fabric: string;
   deliveryNote: string;
+  videoUrl?: string;
   images: [string, ...string[]];
   colors: ProductColorSwatch[];
   sizes: string[];
@@ -37,7 +43,9 @@ export interface Product {
 export interface CategoryItem {
   slug: CategorySlug;
   title: string;
+  titleMr?: string;
   subtitle: string;
+  subtitleMr?: string;
   image: string;
   gridSpan: "tall" | "wide" | "standard";
 }

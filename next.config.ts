@@ -9,6 +9,7 @@ if (!isStaticExport && process.env.NODE_ENV === "development") {
 }
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   ...(isStaticExport
     ? {
         output: "export",

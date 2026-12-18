@@ -6,7 +6,8 @@ import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { Eye, Heart, MessageCircle, ShoppingBag } from "lucide-react";
 import { useStore } from "@/components/shared/providers/StoreProvider";
-import { useBrand, useFeatures } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, useFeatures, usePackage } from "@/components/shared/providers/PlatformProvider";
+import { JewelleryProductCardV2 } from "@/components/jewellery/templates/maison/v2/JewelleryProductCardV2";
 import { OverrideSlotRenderer } from "@/lib/templates/component-registry";
 import { buildProductWhatsAppUrl, cn, formatINR } from "@/lib/utils";
 import type { Product } from "@/types";
@@ -21,8 +22,22 @@ export function ProductCard({ product, showNewBadge = false, index = 0 }: Produc
   const { addToCart, openQuickView, isInWishlist, toggleWishlist, isHydrated } = useStore();
   const { brand } = useBrand();
   const { hasFeature } = useFeatures();
+  const { resolvedTemplate } = usePackage();
   const [selectedColor, setSelectedColor] = useState(product.colors[0]);
   const prefersReduced = useReducedMotion();
+
+  if (
+    resolvedTemplate?.templateId === "jewellery-maison" &&
+    resolvedTemplate?.templateVersion === "2.0.0"
+  ) {
+    return (
+      <OverrideSlotRenderer
+        slot="ProductCard"
+        slotProps={{ product, showNewBadge, index }}
+        fallback={<JewelleryProductCardV2 product={product} />}
+      />
+    );
+  }
 
   const canCart = hasFeature("shoppingCart");
   const canWishlist = hasFeature("wishlist");

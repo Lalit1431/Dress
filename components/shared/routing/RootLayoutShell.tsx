@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, usePackage, usePlatform } from "@/components/shared/providers/PlatformProvider";
 import { FeatureGate } from "@/components/shared/FeatureGate";
 import { AnnouncementBar } from "@/components/shared/layout/AnnouncementBar";
 import { Header } from "@/components/shared/layout/Header";
@@ -15,7 +15,14 @@ import { ResellerModal } from "@/components/shared/layout/ResellerModal";
 import { AccountModal } from "@/components/shared/layout/AccountModal";
 import { WhatsAppButton } from "@/components/shared/layout/WhatsAppButton";
 import { MobileBottomNavigation } from "@/components/shared/layout/MobileBottomNavigation";
-import { DemoControlPanel } from "@/components/shared/demo/DemoControlPanel";
+import {
+  DemoControlPanel,
+  type DemoViewportDevice,
+} from "@/components/shared/demo/DemoControlPanel";
+import { JewelleryLocaleProvider } from "@/components/jewellery/shared/JewelleryLocaleContext";
+import { JewelleryHeaderV2 } from "@/components/jewellery/templates/maison/v2/JewelleryHeaderV2";
+import { JewelleryFooterV2 } from "@/components/jewellery/templates/maison/v2/JewelleryFooterV2";
+import { JewelleryMobileNavV2 } from "@/components/jewellery/templates/maison/v2/JewelleryMobileNavV2";
 import { isPlatformMarketingPath } from "@/lib/routing/platform-mode";
 
 /**
@@ -32,6 +39,34 @@ export function RootLayoutShell({
 }) {
   const pathname = usePathname();
   const { source, isProductionMode } = usePlatform();
+  const { isDemoMode, packageType, demoTemplate, resolvedTemplate } = usePackage();
+  const { brand, brandCustomization } = useBrand();
+  const [device, setDevice] = useState<DemoViewportDevice>("desktop");
+  const [isEmbedded, setIsEmbedded] = useState(false);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    setIsEmbedded(sp.get("embed") === "1");
+  }, [pathname]);
+
+  const activeThemeId =
+    brandCustomization?.presetId || brand.themeId || "burgundy-gold";
+
+  useEffect(() => {
+    const win = iframeRef.current?.contentWindow;
+    if (!win || device === "desktop") return;
+    win.postMessage(
+      {
+        type: "ddo-demo-sync",
+        packageType,
+        themeId: activeThemeId,
+        demoTemplate,
+      },
+      window.location.origin
+    );
+  }, [device, packageType, activeThemeId, demoTemplate]);
 
   const isPlatformMarketing = isPlatformMarketingPath(pathname, {
     isTenantRuntime: source === "d1_tenant",
@@ -46,7 +81,22 @@ export function RootLayoutShell({
     );
   }
 
-  return (
+  const isJewelleryV2 =
+    resolvedTemplate?.templateId === "jewellery-maison" &&
+    resolvedTemplate?.templateVersion === "2.0.0";
+
+  const showResponsiveIframe =
+    showDemoPanel &&
+    isDemoMode &&
+    !isEmbedded &&
+    source !== "d1_tenant" &&
+    device !== "desktop";
+
+  const embedPath = `${pathname || "/"}?embed=1&pkg=${encodeURIComponent(
+    packageType
+  )}&theme=${encodeURIComponent(activeThemeId)}`;
+
+  const shellContent = (
     <div className="flex min-h-screen flex-col bg-ivory text-charcoal">
       <a
         href="#main-content"
@@ -54,33 +104,70 @@ export function RootLayoutShell({
       >
         Skip to main content
       </a>
-      <AnnouncementBar />
-      <Header />
-      <main id="main-content" className="flex-1">
-        {children}
-      </main>
-      <Footer />
+      {showDemoPanel ? (
+        <DemoControlPanel device={device} onDeviceChange={setDevice} />
+      ) : null}
 
-      {/* Interactive Feature-Gated Drawers, Modals & Navigation */}
-      <FeatureGate feature="productSearch">
-        <SearchOverlay />
-      </FeatureGate>
-      <FeatureGate feature="shoppingCart">
-        <CartDrawer />
-      </FeatureGate>
-      <FeatureGate feature="wishlist">
-        <WishlistDrawer />
-      </FeatureGate>
-      <FeatureGate feature="productQuickView">
-        <QuickViewModal />
-      </FeatureGate>
-      <FeatureGate feature="resellerEnquiries">
-        <ResellerModal />
-      </FeatureGate>
-      <AccountModal />
-      <WhatsAppButton />
-      <MobileBottomNavigation />
-      {showDemoPanel ? <DemoControlPanel /> : null}
+      {showResponsiveIframe ? (
+        <div className="flex flex-1 items-start justify-center overflow-x-hidden bg-[#0B1120] p-4 sm:p-6">
+          <div
+            className={
+              device === "tablet"
+                ? "w-[768px] max-w-full overflow-hidden rounded-[14px] border border-slate-700 bg-white shadow-2xl"
+                : "w-[390px] max-w-full overflow-hidden rounded-[22px] border border-slate-700 bg-white shadow-2xl"
+            }
+          >
+            <iframe
+              ref={iframeRef}
+              key={`${device}-${demoTemplate}`}
+              src={embedPath}
+              title={`Responsive ${device} storefront preview`}
+              className="block h-[calc(100vh-110px)] min-h-[640px] w-full border-0 bg-ivory"
+            />
+          </div>
+        </div>
+      ) : (
+        <>
+          {isJewelleryV2 ? (
+            <JewelleryHeaderV2 />
+          ) : (
+            <>
+              <AnnouncementBar />
+              <Header />
+            </>
+          )}
+          <main id="main-content" className="flex-1">
+            {children}
+          </main>
+          {isJewelleryV2 ? <JewelleryFooterV2 /> : <Footer />}
+
+          {/* Interactive Feature-Gated Drawers, Modals & Navigation */}
+          <FeatureGate feature="productSearch">
+            <SearchOverlay />
+          </FeatureGate>
+          <FeatureGate feature="shoppingCart">
+            <CartDrawer />
+          </FeatureGate>
+          <FeatureGate feature="wishlist">
+            <WishlistDrawer />
+          </FeatureGate>
+          <FeatureGate feature="productQuickView">
+            <QuickViewModal />
+          </FeatureGate>
+          <FeatureGate feature="resellerEnquiries">
+            <ResellerModal />
+          </FeatureGate>
+          <AccountModal />
+          <WhatsAppButton />
+          {isJewelleryV2 ? <JewelleryMobileNavV2 /> : <MobileBottomNavigation />}
+        </>
+      )}
     </div>
   );
+
+  if (isJewelleryV2) {
+    return <JewelleryLocaleProvider>{shellContent}</JewelleryLocaleProvider>;
+  }
+
+  return shellContent;
 }
