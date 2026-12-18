@@ -131,10 +131,12 @@ export function DemoControlPanel({
   }
 
   const availableThemes = getThemesForTemplate(demoTemplate);
-  const activeThemeId = availableThemes.some(
-    (t) => t.id === (brandCustomization?.presetId || brand.themeId)
+  const activeThemeId: string = availableThemes.some(
+    (t) => t.id === (brandCustomization?.presetId || brand.homepage.themeId)
   )
-    ? brandCustomization?.presetId || brand.themeId
+    ? brandCustomization?.presetId ||
+      brand.homepage.themeId ||
+      getDefaultThemeForTemplate(demoTemplate)
     : getDefaultThemeForTemplate(demoTemplate);
 
   const syncUrlParams = (updates: { pkg?: PackageType; theme?: string }) => {

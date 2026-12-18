@@ -52,7 +52,7 @@ export function RootLayoutShell({
   }, [pathname]);
 
   const activeThemeId =
-    brandCustomization?.presetId || brand.themeId || "burgundy-gold";
+    brandCustomization?.presetId || brand.homepage.themeId || "burgundy-gold";
 
   useEffect(() => {
     const win = iframeRef.current?.contentWindow;

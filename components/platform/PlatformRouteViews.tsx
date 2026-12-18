@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { PACKAGES_CONFIG, PACKAGE_ORDER } from "@/config/packages.config";
 import type { PlatformTemplateShowcaseItem } from "@/config/platform-marketing.config";
+import type { PackageType } from "@/types/platform";
 import { cn } from "@/lib/utils";
 import { PlatformShell } from "./PlatformShell";
 import { usePlatformAppearance } from "./PlatformThemeProvider";

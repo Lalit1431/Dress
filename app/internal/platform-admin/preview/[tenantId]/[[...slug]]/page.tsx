@@ -5,7 +5,9 @@ import { evaluatePlatformAdminPageAccess } from "@/lib/auth/http";
 import { loadTenantStorefrontById } from "@/lib/storefront/tenant-data";
 import { SuperAdminPreviewShell } from "@/components/shared/super-admin/SuperAdminPreviewShell";
 
-export const dynamic = "force-dynamic";
+export function generateStaticParams() {
+  return [{ tenantId: "demo", slug: [] }];
+}
 
 export const metadata: Metadata = {
   title: "Website Preview | Super Admin",
