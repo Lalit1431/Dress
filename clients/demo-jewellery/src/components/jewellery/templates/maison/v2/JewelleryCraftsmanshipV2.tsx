@@ -5,11 +5,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { useBrand } from "@/components/shared/providers/PlatformProvider";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import { useJewelleryLocale } from "@/components/jewellery/shared/JewelleryLocaleContext";
 import { JewelleryFiligreeCrest } from "@/components/jewellery/shared/JewelleryFiligreeFrame";
 
 export function JewelleryCraftsmanshipV2() {
-  const { brand } = useBrand();
+  const { brand, isDemoMode } = useBrand();
   const { locale, copy } = useJewelleryLocale();
   const jCfg = brand.homepage.jewelleryTemplate;
 
@@ -77,7 +78,7 @@ export function JewelleryCraftsmanshipV2() {
           ) : null}
 
           <Link
-            href="/collections/all"
+            href={buildCollectionHref("all", { isDemoMode })}
             className="mt-2 inline-flex min-h-[44px] items-center gap-2 rounded-md bg-gold px-6 py-2.5 text-xs font-semibold tracking-[0.16em] text-charcoal uppercase transition-colors hover:bg-gold-light"
           >
             <span>{copy.craftsmanship.cta}</span>

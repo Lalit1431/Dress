@@ -29,12 +29,6 @@ import { buildTenantOriginUrl } from "@/lib/routing/tenant-url";
 import { formatINR } from "@/lib/utils";
 import { ClientOnboardingWizard } from "./ClientOnboardingWizard";
 import { SuperAdminAuthPortal } from "./SuperAdminAuthPortal";
-import {
-  ChangeRequestsPanel,
-  ClientWorkspaceView,
-  DeploymentsPanel,
-  TemplateLibraryPanel,
-} from "./SuperAdminLifecyclePanels";
 import { ADMIN_DASHBOARD_I18N, type AdminDashboardLang } from "./ui/adminDashboardI18n";
 import { AdminLayout } from "./ui/AdminLayout";
 import { ChartCard } from "./ui/ChartCard";
@@ -341,7 +335,6 @@ export function SuperAdminApp({
   const [wizardKey, setWizardKey] = useState(0);
   const [newIndustry, setNewIndustry] = useState("clothing");
   const [newPkgId, setNewPkgId] = useState("basic");
-  const [activeWorkspaceTenantId, setActiveWorkspaceTenantId] = useState<string | null>(null);
 
   // Domains state
   const [domainsList, setDomainsList] = useState<DomainItem[]>([]);
@@ -538,11 +531,6 @@ export function SuperAdminApp({
       ) {
         const res = await adminApiFetch<OperationsSnapshot>("/api/super-admin/operations");
         if (!isCancelled() && res.ok) setOps(res.data);
-      } else if (activeTab === "tickets") {
-        const res = await adminApiFetch<{ changeRequests?: TicketItem[] }>(
-          "/api/super-admin/change-requests"
-        );
-        if (!isCancelled() && res.ok) setTicketsList(res.data.changeRequests ?? []);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -679,9 +667,8 @@ export function SuperAdminApp({
     );
   }
 
-  const openWorkspace = (tenantId: string) => {
+  const openWorkspace = (_tenantId: string) => {
     setTab("tenants");
-    setActiveWorkspaceTenantId(tenantId);
   };
 
   // Compute SVG revenue area chart coordinates strictly from real monthlyRevenueSeries
@@ -817,14 +804,12 @@ export function SuperAdminApp({
           openWorkspace(m.tenantId);
         } else {
           setTab(m.targetTab);
-          setActiveWorkspaceTenantId(null);
         }
       }}
       onToggleLang={handleToggleLang}
       onToggleTheme={handleToggleTheme}
       onSelectTab={(nextTab) => {
         setTab(nextTab);
-        setActiveWorkspaceTenantId(null);
       }}
       onLogout={handleLogout}
     >
@@ -1227,16 +1212,7 @@ export function SuperAdminApp({
       ) : null}
 
       {/* CLIENTS / TENANTS */}
-      {tab === "tenants" && activeWorkspaceTenantId ? (
-        <ClientWorkspaceView
-          tenantId={activeWorkspaceTenantId}
-          onClose={() => {
-            setActiveWorkspaceTenantId(null);
-            void loadTabData("tenants");
-          }}
-          onMessage={(msg) => setBannerMsg(msg)}
-        />
-      ) : tab === "tenants" && showOnboardingWizard ? (
+      {tab === "tenants" && showOnboardingWizard ? (
         <ClientOnboardingWizard
           key={wizardKey}
           onCancel={() => {
@@ -1366,13 +1342,6 @@ export function SuperAdminApp({
                 align: "right",
                 render: (t) => (
                   <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setActiveWorkspaceTenantId(t.id)}
-                      className={primaryBtnClass}
-                    >
-                      Open Workspace
-                    </button>
                     <button
                       type="button"
                       onClick={async () => {
@@ -1666,15 +1635,6 @@ export function SuperAdminApp({
         </div>
       ) : null}
 
-      {/* EXISTING H4 PANELS (Restyled cleanly to Stitch Tokens) */}
-      {tab === "templates" ? <TemplateLibraryPanel /> : null}
-
-      {tab === "change_requests" ? (
-        <ChangeRequestsPanel tenantsList={tenantsList} onMessage={(msg) => setBannerMsg(msg)} />
-      ) : null}
-
-      {tab === "deployments" ? <DeploymentsPanel onMessage={(msg) => setBannerMsg(msg)} /> : null}
-
       {/* PACKAGES */}
       {tab === "packages" ? (
         <div className="grid gap-4 lg:grid-cols-3">
@@ -1795,37 +1755,6 @@ export function SuperAdminApp({
             rows={ops.mediaLibrary?.productMedia ?? []}
             rowKey={(m) => m.id}
             emptyTitle="No product images indexed in D1 yet"
-          />
-
-          <DataTable
-            title="Private Agency Documents Vault (Super Admin Only)"
-            subtitle="Requirement briefs, design references and screenshots isolated under tenants/{tenantId}/agency-docs"
-            columns={[
-              { key: "tenant", header: "Client", render: (d) => d.tenantName },
-              { key: "file", header: "File Name", render: (d) => d.fileName },
-              { key: "kind", header: "Kind", render: (d) => <StatusBadge label={d.docKind} /> },
-              {
-                key: "size",
-                header: "Size",
-                render: (d) => `${Math.max(1, Math.round(d.sizeBytes / 1024))} KB`,
-              },
-              {
-                key: "action",
-                header: "Access",
-                align: "right",
-                render: (d) => (
-                  <a
-                    href={`/api/super-admin/tenants/${d.tenantId}/documents/${d.id}`}
-                    className={secondaryBtnClass}
-                  >
-                    Download Private
-                  </a>
-                ),
-              },
-            ]}
-            rows={ops.mediaLibrary?.privateDocuments ?? []}
-            rowKey={(d) => d.id}
-            emptyTitle="No private agency documents uploaded yet"
           />
         </div>
       ) : null}
@@ -2122,63 +2051,6 @@ export function SuperAdminApp({
             rowKey={(p) => p.id}
           />
         </div>
-      ) : null}
-
-      {/* SUPPORT TICKETS (Backed by real D1 Change Requests) */}
-      {tab === "tickets" ? (
-        <DataTable
-          title="Support Tickets & Incoming Client Requests"
-          subtitle="Live intake records logged from WhatsApp, phone, email, and admin channels"
-          headerActions={
-            <button
-              type="button"
-              onClick={() => setTab("change_requests")}
-              className={accentBtnClass}
-            >
-              Open Full Change Request Workflow
-            </button>
-          }
-          columns={[
-            {
-              key: "code",
-              header: "Code",
-              render: (tk) => <span className="font-mono font-semibold text-[#E06A00]">{tk.crCode}</span>,
-            },
-            {
-              key: "title",
-              header: "Request",
-              render: (tk) => (
-                <div>
-                  <p className="font-medium">{tk.title}</p>
-                  <p className="max-w-md truncate text-[12px] text-[#64748B] dark:text-[#94A3B8]">
-                    {tk.description}
-                  </p>
-                </div>
-              ),
-            },
-            { key: "tenant", header: "Client", render: (tk) => tk.tenantName || tk.tenantId },
-            { key: "source", header: "Channel", render: (tk) => tk.source },
-            { key: "priority", header: "Priority", render: (tk) => <StatusBadge label={tk.priority} /> },
-            { key: "status", header: "Status", render: (tk) => <StatusBadge label={tk.status} /> },
-            {
-              key: "open",
-              header: "Action",
-              align: "right",
-              render: () => (
-                <button
-                  type="button"
-                  onClick={() => setTab("change_requests")}
-                  className={secondaryBtnClass}
-                >
-                  Inspect Queue
-                </button>
-              ),
-            },
-          ]}
-          rows={ticketsList}
-          rowKey={(tk) => tk.id}
-          emptyTitle="No open client requests or support tickets"
-        />
       ) : null}
 
       {/* ANALYTICS */}

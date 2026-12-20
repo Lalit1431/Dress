@@ -6,10 +6,12 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/shared/ui/Button";
 import { EditorialReveal } from "@/components/shared/ui/MotionPrimitives";
-import { useBrand } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, usePackage } from "@/components/shared/providers/PlatformProvider";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 
 export function BrandStory() {
   const { brand } = useBrand();
+  const { isDemoMode } = usePackage();
   const about = brand.homepage.about;
 
   return (
@@ -61,7 +63,7 @@ export function BrandStory() {
 
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <Button asChild size="lg">
-                <Link href="/collections/all">
+                <Link href={buildCollectionHref("all", { isDemoMode })}>
                   <span>Discover Our Story</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>

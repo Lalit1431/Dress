@@ -32,21 +32,4 @@ export async function getCloudflareDb(tenantShardHint?: string): Promise<AppData
   return createDb(bindings.DB);
 }
 
-/**
- * Resolves the dedicated private R2 bucket for Super Admin agency documents,
- * throwing explicitly if neither `PRIVATE_DOCS_BUCKET` nor fallback `MEDIA_BUCKET` exists.
- */
-export async function getCloudflarePrivateDocsBucket(): Promise<R2Bucket> {
-  const ctx = getWorkerContext();
-  const bindings = (ctx?.env ?? {}) as {
-    PRIVATE_DOCS_BUCKET?: R2Bucket;
-    MEDIA_BUCKET?: R2Bucket;
-  };
-  const bucket = bindings.PRIVATE_DOCS_BUCKET ?? bindings.MEDIA_BUCKET;
-  if (!bucket) {
-    throw new Error("Private documents R2 binding ('PRIVATE_DOCS_BUCKET') is not configured.");
-  }
-  return bucket;
-}
-
 export { schema };

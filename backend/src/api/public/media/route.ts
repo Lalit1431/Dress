@@ -4,6 +4,7 @@ import { readPublicStorefrontMediaObject } from "@/lib/media/r2";
 
 export async function GET(request: NextRequest) {
   const key = request.nextUrl.searchParams.get("key")?.trim() ?? "";
+  const tenantSlug = request.nextUrl.searchParams.get("tenant")?.trim() || undefined;
   if (!key) {
     return NextResponse.json({ error: "Missing media key." }, { status: 400 });
   }
@@ -17,6 +18,7 @@ export async function GET(request: NextRequest) {
     db: guardInput.db,
     requestUrl: guardInput.requestUrl,
     hostHeader: guardInput.hostHeader,
+    tenantSlug,
     r2Key: key,
     bucket: bindings.mediaBucket,
     hostConfig: guardInput.hostConfig,
@@ -35,7 +37,7 @@ export async function GET(request: NextRequest) {
     status: 200,
     headers: {
       "content-type": res.contentType,
-      "cache-control": "public, max-age=31536000, immutable",
+      "cache-control": "no-store",
       "x-content-type-options": "nosniff",
     },
   });

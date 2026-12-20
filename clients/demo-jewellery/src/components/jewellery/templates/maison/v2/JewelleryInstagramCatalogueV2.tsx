@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { useBrand, usePlatform } from "@/components/shared/providers/PlatformProvider";
 import { InstagramIcon } from "@/components/shared/ui/Icons";
@@ -11,15 +11,30 @@ import { JewelleryProductCardV2 } from "./JewelleryProductCardV2";
 
 export function JewelleryInstagramCatalogueV2() {
   const { brand } = useBrand();
-  const { products, categories } = usePlatform();
+  const {
+    products,
+    categories,
+    isDemoMode,
+    homepageProducts,
+    homepageProductsStatus,
+    homepageProductsError,
+    ensureHomepageProducts,
+  } = usePlatform();
   const { locale, copy } = useJewelleryLocale();
 
   const [selectedSlug, setSelectedSlug] = useState<string>("all");
   const [query, setQuery] = useState("");
 
+  useEffect(() => {
+    if (isDemoMode) return;
+    void ensureHomepageProducts();
+  }, [isDemoMode, ensureHomepageProducts]);
+
+  const sourceProducts = isDemoMode ? products : homepageProducts;
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return products.filter((p) => {
+    return sourceProducts.filter((p) => {
       if (selectedSlug !== "all" && p.categorySlug !== selectedSlug) return false;
       if (!q) return true;
       return (
@@ -29,7 +44,7 @@ export function JewelleryInstagramCatalogueV2() {
         p.category.toLowerCase().includes(q)
       );
     });
-  }, [products, selectedSlug, query]);
+  }, [sourceProducts, selectedSlug, query]);
 
   return (
     <section
@@ -110,7 +125,27 @@ export function JewelleryInstagramCatalogueV2() {
         </div>
 
         {/* Product Grid */}
-        {filtered.length === 0 ? (
+        {!isDemoMode && homepageProductsStatus === "loading" && filtered.length === 0 ? (
+          <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 lg:gap-6">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="aspect-[3/4] animate-pulse rounded-xl bg-ivory-muted"
+              />
+            ))}
+          </div>
+        ) : !isDemoMode && homepageProductsStatus === "error" && filtered.length === 0 ? (
+          <div className="mt-10 rounded-xl border border-dashed border-burgundy/40 bg-white/70 py-14 text-center text-sm text-[#5C4B4E]">
+            <p>{homepageProductsError || "Unable to load products right now."}</p>
+            <button
+              type="button"
+              onClick={() => void ensureHomepageProducts(true)}
+              className="mt-4 cursor-pointer rounded-full bg-burgundy px-5 py-2 text-xs font-semibold text-ivory hover:bg-deep-burgundy"
+            >
+              Retry
+            </button>
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="mt-10 rounded-xl border border-dashed border-gold/50 bg-white/60 py-14 text-center text-sm text-[#5C4B4E]">
             {copy.catalogue.noResults}
           </div>

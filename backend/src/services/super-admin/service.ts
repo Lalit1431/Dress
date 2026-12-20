@@ -8,9 +8,7 @@ import { FEATURE_LABELS } from "@/config/features.config";
 import {
   auditLogs,
   categories,
-  changeRequests,
   customers,
-  deploymentBatches,
   domains,
   inventory,
   memberships,
@@ -26,7 +24,6 @@ import {
   roles,
   sessions,
   subscriptions,
-  tenantPrivateDocuments,
   tenants,
   users,
 } from "@/db/schema";
@@ -155,8 +152,6 @@ export async function getSuperAdminOverview(guardInput: AuthGuardInput): Promise
     allSubs,
     allPackages,
     allPayments,
-    allCrs,
-    allDeployments,
     recentLogs,
   ] = await Promise.all([
     guardInput.db.select().from(tenants).orderBy(desc(tenants.updatedAt)),
@@ -165,8 +160,6 @@ export async function getSuperAdminOverview(guardInput: AuthGuardInput): Promise
     guardInput.db.select().from(subscriptions),
     guardInput.db.select().from(packages),
     guardInput.db.select().from(payments).orderBy(desc(payments.createdAt)),
-    guardInput.db.select().from(changeRequests).orderBy(desc(changeRequests.updatedAt)),
-    guardInput.db.select().from(deploymentBatches).orderBy(desc(deploymentBatches.deployedAt)),
     guardInput.db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(15),
   ]);
 
@@ -182,10 +175,6 @@ export async function getSuperAdminOverview(guardInput: AuthGuardInput): Promise
   const newTenantsThisMonth = allTenants.filter((t) =>
     (t.createdAt ?? "").startsWith(currentMonthPrefix)
   ).length;
-
-  const closedCrStatuses = new Set(["completed", "cancelled", "rejected"]);
-  const openCrs = allCrs.filter((cr) => !closedCrStatuses.has(cr.status));
-  const urgentCrsCount = openCrs.filter((cr) => cr.priority === "urgent" || cr.priority === "high").length;
 
   const publishedWebsites = allTenants.filter(
     (t) => t.status === "active" && (t.devStatus === "live" || !t.devStatus)
@@ -282,7 +271,6 @@ export async function getSuperAdminOverview(guardInput: AuthGuardInput): Promise
       packageName: pkgNameById.get(t.packageId) ?? t.packageId,
       status: t.status,
       devStatus: t.devStatus,
-      templateId: t.templateId ?? "default",
       primaryDomain: primaryDom,
       updatedAt: t.updatedAt,
     };
@@ -310,14 +298,9 @@ export async function getSuperAdminOverview(guardInput: AuthGuardInput): Promise
         pendingPaymentsInr,
         pendingPaymentsCount: pendingPaymentRows.length,
         newTenantsThisMonth,
-        openChangeRequestsCount: openCrs.length,
-        urgentChangeRequestsCount: urgentCrsCount,
         publishedWebsites,
         stagingWebsites,
         maintenanceWebsites,
-        deploymentBatchesCount: allDeployments.length,
-        verifiedDeploymentsCount: allDeployments.filter((d) => d.status === "verified").length,
-        failedDeploymentsCount: allDeployments.filter((d) => d.status === "failed").length,
       },
       categoryDistribution,
       subscriptionDistribution,
@@ -348,8 +331,6 @@ export async function getSuperAdminOperationsSnapshot(
     permissionRows,
     rolePermRows,
     productMediaRows,
-    privateDocRows,
-    batchRows,
     domainRows,
     activeSessionCountRows,
     settingsRows,
@@ -364,7 +345,6 @@ export async function getSuperAdminOperationsSnapshot(
     customerCountRows,
     orderCountRows,
     auditCountRows,
-    crCountRows,
   ] = await Promise.all([
     guardInput.db.select({ id: tenants.id, businessName: tenants.businessName }).from(tenants),
     guardInput.db.select().from(payments).orderBy(desc(payments.createdAt)).limit(50),
@@ -381,20 +361,6 @@ export async function getSuperAdminOperationsSnapshot(
       })
       .from(productImages)
       .limit(50),
-    guardInput.db
-      .select({
-        id: tenantPrivateDocuments.id,
-        tenantId: tenantPrivateDocuments.tenantId,
-        docKind: tenantPrivateDocuments.docKind,
-        fileName: tenantPrivateDocuments.fileName,
-        mimeType: tenantPrivateDocuments.mimeType,
-        sizeBytes: tenantPrivateDocuments.sizeBytes,
-        createdAt: tenantPrivateDocuments.createdAt,
-      })
-      .from(tenantPrivateDocuments)
-      .orderBy(desc(tenantPrivateDocuments.createdAt))
-      .limit(50),
-    guardInput.db.select().from(deploymentBatches).orderBy(desc(deploymentBatches.deployedAt)).limit(10),
     guardInput.db.select().from(domains),
     guardInput.db.select({ n: count() }).from(sessions),
     guardInput.db.select().from(platformSettings).where(eq(platformSettings.id, "default")).limit(1),
@@ -409,7 +375,6 @@ export async function getSuperAdminOperationsSnapshot(
     guardInput.db.select({ n: count() }).from(customers),
     guardInput.db.select({ n: count() }).from(orders),
     guardInput.db.select({ n: count() }).from(auditLogs),
-    guardInput.db.select({ n: count() }).from(changeRequests),
   ]);
 
   const tenantNameMap = new Map(allTenants.map((t) => [t.id, t.businessName]));
@@ -439,10 +404,7 @@ export async function getSuperAdminOperationsSnapshot(
           ...m,
           tenantName: tenantNameMap.get(m.tenantId) ?? m.tenantId,
         })),
-        privateDocuments: privateDocRows.map((d) => ({
-          ...d,
-          tenantName: tenantNameMap.get(d.tenantId) ?? d.tenantId,
-        })),
+        privateDocuments: [],
       },
       dbCatalog: [
         { table: "tenants", scope: "platform", rowCount: allTenants.length, purpose: "Multi-tenant client stores & design assignments" },
@@ -461,9 +423,6 @@ export async function getSuperAdminOperationsSnapshot(
         { table: "customers", scope: "tenant", rowCount: Number(customerCountRows[0]?.n ?? 0), purpose: "Tenant customer directory" },
         { table: "orders", scope: "tenant", rowCount: Number(orderCountRows[0]?.n ?? 0), purpose: "Tenant storefront orders" },
         { table: "audit_logs", scope: "platform", rowCount: Number(auditCountRows[0]?.n ?? 0), purpose: "Immutable platform & tenant audit events" },
-        { table: "change_requests", scope: "lifecycle", rowCount: Number(crCountRows[0]?.n ?? 0), purpose: "Client website modification requests" },
-        { table: "deployment_batches", scope: "lifecycle", rowCount: batchRows.length, purpose: "Verified Workers/Pages release batches" },
-        { table: "tenant_private_documents", scope: "lifecycle", rowCount: privateDocRows.length, purpose: "Private agency briefs/screenshots in R2" },
       ],
       systemHealth: {
         d1Connected: true,
@@ -472,7 +431,7 @@ export async function getSuperAdminOperationsSnapshot(
         totalSessionsRecorded: Number(activeSessionCountRows[0]?.n ?? 0),
         verifiedDomains: domainRows.filter((d) => d.verificationStatus === "verified").length,
         pendingDomains: domainRows.filter((d) => d.verificationStatus !== "verified").length,
-        recentDeployments: batchRows,
+        recentDeployments: [],
         dbTelemetry: (await import("@/lib/db/telemetry")).getDbTelemetrySummary(),
         cacheStats: (await import("@/lib/cache/tenant-cache")).getTenantCacheStats(),
         scalabilityReadiness: {

@@ -4,8 +4,9 @@ import React, { useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { useBrand, usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, usePackage, usePlatform } from "@/components/shared/providers/PlatformProvider";
 import { EditorialReveal, SectionHeader } from "@/components/shared/ui/MotionPrimitives";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import {
   resolveCategoryJewelleryLine,
   resolveJewelleryConfig,
@@ -21,6 +22,7 @@ function JewelleryCategoryRow({
   title: string;
   items: CategoryItem[];
 }) {
+  const { isDemoMode } = usePackage();
   if (items.length === 0) return null;
 
   return (
@@ -35,7 +37,7 @@ function JewelleryCategoryRow({
           </h3>
         </div>
         <Link
-          href="/collections/all"
+          href={buildCollectionHref("all", { isDemoMode })}
           className="editorial-link text-[11px] font-medium uppercase tracking-[0.18em] text-burgundy"
         >
           <span>View All</span>
@@ -51,7 +53,7 @@ function JewelleryCategoryRow({
             className="group relative overflow-hidden border border-gold/30 bg-white shadow-xs transition-shadow duration-300 hover:shadow-md"
           >
             <Link
-              href={`/collections/${cat.slug}`}
+              href={buildCollectionHref(cat.slug, { isDemoMode })}
               className="focus-visible:ring-gold relative block focus-visible:ring-2 focus-visible:outline-none"
             >
               <div className="relative aspect-[4/3] w-full overflow-hidden bg-ivory-muted">

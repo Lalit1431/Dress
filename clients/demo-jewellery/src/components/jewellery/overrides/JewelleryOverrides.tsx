@@ -4,12 +4,14 @@ import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
-import { useBrand } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, usePackage } from "@/components/shared/providers/PlatformProvider";
+import { buildCollectionHref, buildProductHref } from "@/lib/routing/storefront-routes";
 import { formatINR } from "@/lib/utils";
 import type { Product } from "@/types";
 
 export function JewelleryVaultHeroOverride() {
   const { brand } = useBrand();
+  const { isDemoMode } = usePackage();
   return (
     <section
       data-override-slot="Hero"
@@ -25,7 +27,7 @@ export function JewelleryVaultHeroOverride() {
         </h1>
         <p className="text-muted-text mt-4 max-w-xl text-sm">{brand.description}</p>
         <Link
-          href="/collections/bridal-jewellery"
+          href={buildCollectionHref("bridal-jewellery", { isDemoMode })}
           className="bg-burgundy text-ivory mt-6 inline-block px-6 py-3 text-xs font-medium tracking-[0.18em] uppercase"
         >
           View Bridal Vault
@@ -58,6 +60,7 @@ export function JewelleryMinimalFooterOverride() {
 export function JewelleryHallmarkCardOverride(props: Record<string, unknown>) {
   const product = props.product as Product | undefined;
   const { brand } = useBrand();
+  const { isDemoMode } = usePackage();
   if (!product) return null;
 
   return (
@@ -66,7 +69,7 @@ export function JewelleryHallmarkCardOverride(props: Record<string, unknown>) {
       data-override-key="jewellery-hallmark-card"
       className="border-gold/45 flex flex-col border bg-white p-3 shadow-xs"
     >
-      <Link href={`/products/${product.slug}`} className="relative aspect-square w-full overflow-hidden bg-ivory-muted">
+      <Link href={buildProductHref(product.slug, { isDemoMode })} className="relative aspect-square w-full overflow-hidden bg-ivory-muted">
         <Image
           src={product.images[0]}
           alt={product.name}

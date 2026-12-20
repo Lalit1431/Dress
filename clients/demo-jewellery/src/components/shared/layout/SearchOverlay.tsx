@@ -7,6 +7,12 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Search, X, ArrowRight } from "lucide-react";
 import { useStore } from "@/components/shared/providers/StoreProvider";
 import { useBrand, useFeatures, usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { buildCollectionHref, buildProductHref } from "@/lib/routing/storefront-routes";
+import {
+  fetchPublicProducts,
+  mapPublicProductToProduct,
+  type RuntimeProduct,
+} from "@/lib/storefront/public-api";
 import { formatINR } from "@/lib/utils";
 
 const FASHION_QUICK_TERMS = [
@@ -31,10 +37,12 @@ const JEWELLERY_QUICK_TERMS = [
 
 export function SearchOverlay() {
   const { isSearchOpen, closeSearch, openQuickView } = useStore();
+  const { isDemoMode, tenantId, registerRuntimeProducts } = usePlatform();
   const { brand } = useBrand();
   const { hasFeature } = useFeatures();
   const { products } = usePlatform();
   const [query, setQuery] = useState("");
+  const [apiResults, setApiResults] = useState<RuntimeProduct[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const prefersReduced = useReducedMotion();
   const isJewellery = brand.industry === "jewellery";
@@ -56,7 +64,37 @@ export function SearchOverlay() {
     }
   }, [isSearchOpen, closeSearch]);
 
+  useEffect(() => {
+    if (isDemoMode || !tenantId || !isSearchOpen) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      const trimmed = query.trim();
+      fetchPublicProducts(
+        tenantId,
+        { q: trimmed || undefined, page: 1, pageSize: 8 },
+        controller.signal
+      )
+        .then((res) => {
+          if (controller.signal.aborted) return;
+          const mapped = res.items.map((p) => mapPublicProductToProduct(p, tenantId));
+          setApiResults(mapped);
+          registerRuntimeProducts(mapped);
+        })
+        .catch(() => {
+          // Keep current search results on transient failure
+        });
+    }, 300);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isDemoMode, tenantId, isSearchOpen, query, registerRuntimeProducts]);
+
   const filteredProducts = useMemo(() => {
+    if (!isDemoMode) {
+      return apiResults;
+    }
     const q = query.trim().toLowerCase();
     if (!q) return products.slice(0, 4);
     return products.filter(
@@ -68,7 +106,7 @@ export function SearchOverlay() {
         p.colors.some((c) => c.name.toLowerCase().includes(q)) ||
         p.occasion.some((o) => o.toLowerCase().includes(q))
     );
-  }, [query, products]);
+  }, [isDemoMode, apiResults, query, products]);
 
   return (
     <AnimatePresence>
@@ -146,7 +184,7 @@ export function SearchOverlay() {
                       : "Featured Pieces"}
                   </p>
                   <Link
-                    href="/collections/all"
+                    href={buildCollectionHref("all", { isDemoMode })}
                     onClick={closeSearch}
                     className="editorial-link text-burgundy text-[11px] font-medium tracking-[0.2em] uppercase"
                   >
@@ -171,7 +209,7 @@ export function SearchOverlay() {
                     {filteredProducts.slice(0, 4).map((product) => (
                       <div key={product.id} className="group flex flex-col">
                         <Link
-                          href={`/products/${product.slug}`}
+                          href={buildProductHref(product.slug, { isDemoMode })}
                           onClick={closeSearch}
                           className="bg-ivory-muted relative aspect-[3/4] w-full overflow-hidden"
                         >
@@ -189,7 +227,7 @@ export function SearchOverlay() {
                               {product.category}
                             </p>
                             <Link
-                              href={`/products/${product.slug}`}
+                              href={buildProductHref(product.slug, { isDemoMode })}
                               onClick={closeSearch}
                               className="font-display text-charcoal hover:text-burgundy mt-0.5 block text-sm transition-colors"
                             >
@@ -215,7 +253,7 @@ export function SearchOverlay() {
                               </button>
                             ) : (
                               <Link
-                                href={`/products/${product.slug}`}
+                                href={buildProductHref(product.slug, { isDemoMode })}
                                 onClick={closeSearch}
                                 className="text-charcoal/70 hover:text-burgundy text-[10px] font-medium tracking-[0.18em] uppercase underline-offset-4 hover:underline"
                               >

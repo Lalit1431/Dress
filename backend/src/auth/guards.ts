@@ -28,6 +28,7 @@ export interface AuthGuardInput {
   headers: Headers;
   method: string;
   hostConfig?: TrustedHostConfig;
+  allowedMutationOrigins?: readonly string[];
   resolveTenantByHost: TenantHostResolver;
   requireCsrfOnMutation?: boolean;
   nowIso?: string;
@@ -47,6 +48,7 @@ async function checkMutationSecurity(params: {
   headers: Headers;
   storedCsrfTokenHash: string;
   requireCsrfOnMutation?: boolean;
+  allowedOrigins?: readonly string[];
 }): Promise<{ ok: true } | GuardFailure> {
   if (!isStateChangingMethod(params.method) || params.requireCsrfOnMutation === false) {
     return { ok: true };
@@ -57,6 +59,7 @@ async function checkMutationSecurity(params: {
     trustedHostname: params.trustedHostname,
     originHeader: params.headers.get("origin"),
     refererHeader: params.headers.get("referer"),
+    allowedOrigins: params.allowedOrigins ? [...params.allowedOrigins] : undefined,
   });
   if (!originCheck.ok) {
     return {
@@ -153,6 +156,7 @@ export async function requirePlatformSuperAdmin(
     headers: input.headers,
     storedCsrfTokenHash: validated.session.csrfTokenHash,
     requireCsrfOnMutation: input.requireCsrfOnMutation,
+    allowedOrigins: input.allowedMutationOrigins,
   });
   if (!csrfCheck.ok) return csrfCheck;
 
@@ -241,6 +245,7 @@ export async function requireTenantMembership(input: AuthGuardInput) {
       headers: input.headers,
       storedCsrfTokenHash: validated.session.csrfTokenHash,
       requireCsrfOnMutation: input.requireCsrfOnMutation,
+      allowedOrigins: input.allowedMutationOrigins,
     });
     if (!csrfCheck.ok) return csrfCheck;
 
@@ -281,6 +286,7 @@ export async function requireTenantMembership(input: AuthGuardInput) {
       headers: input.headers,
       storedCsrfTokenHash: validated.session.csrfTokenHash,
       requireCsrfOnMutation: input.requireCsrfOnMutation,
+      allowedOrigins: input.allowedMutationOrigins,
     });
     if (!csrfCheck.ok) return csrfCheck;
 

@@ -4,15 +4,18 @@ import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Heart, MessageCircle, Play, ShoppingBag } from "lucide-react";
-import { useBrand, useFeatures } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, useFeatures, usePackage } from "@/components/shared/providers/PlatformProvider";
+import { buildProductHref } from "@/lib/routing/storefront-routes";
 import { useStore } from "@/components/shared/providers/StoreProvider";
 import { useJewelleryLocale } from "@/components/jewellery/shared/JewelleryLocaleContext";
 import { buildProductWhatsAppUrl, cn, formatINR } from "@/lib/utils";
+import type { RuntimeProduct } from "@/lib/storefront/public-api";
 import type { Product } from "@/types";
 
 export function JewelleryProductCardV2({ product }: { product: Product }) {
   const { brand } = useBrand();
   const { hasFeature } = useFeatures();
+  const { isDemoMode } = usePackage();
   const { addToCart, isInWishlist, toggleWishlist, isHydrated } = useStore();
   const { locale, copy } = useJewelleryLocale();
   const [selectedColor] = useState(product.colors[0]);
@@ -45,7 +48,7 @@ export function JewelleryProductCardV2({ product }: { product: Product }) {
       className="group flex flex-col overflow-hidden rounded-xl border border-gold/35 bg-white transition-all duration-300 hover:-translate-y-1 hover:border-burgundy hover:shadow-lg"
     >
       <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#F5EBDD]">
-        <Link href={`/products/${product.slug}`} className="block h-full w-full">
+        <Link href={buildProductHref(product.slug, { isDemoMode })} className="block h-full w-full">
           <Image
             src={product.images[0]}
             alt={displayName}
@@ -95,16 +98,21 @@ export function JewelleryProductCardV2({ product }: { product: Product }) {
           <p className="text-[10px] font-semibold tracking-[0.2em] text-burgundy uppercase">
             {displayCategory}
           </p>
-          <Link href={`/products/${product.slug}`} className="mt-1 block">
+          <Link href={buildProductHref(product.slug, { isDemoMode })} className="mt-1 block">
             <h3 className="font-display line-clamp-2 text-base leading-snug font-medium text-charcoal group-hover:text-burgundy">
               {displayName}
             </h3>
           </Link>
-          <p className="mt-1.5 text-xs font-medium text-burgundy">
-            {shouldShowPrice
-              ? formatINR(product.price, brand.currency)
-              : copy.catalogue.priceOnEnquiry}
-          </p>
+          <div className="mt-1.5 flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-burgundy">
+              {shouldShowPrice
+                ? formatINR(product.price, brand.currency)
+                : copy.catalogue.priceOnEnquiry}
+            </p>
+            {(product as RuntimeProduct).inStock === false ? (
+              <span className="text-[10px] font-semibold text-rose-700">Out of stock</span>
+            ) : null}
+          </div>
         </div>
 
         <div className="flex flex-col gap-2 pt-1">

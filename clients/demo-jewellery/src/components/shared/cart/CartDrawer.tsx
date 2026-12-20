@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Minus, Plus, ShoppingBag, Trash2, X, MessageCircle } from "lucide-react";
+import { AlertCircle, Minus, Plus, ShoppingBag, Trash2, X, MessageCircle } from "lucide-react";
 import { useStore } from "@/components/shared/providers/StoreProvider";
-import { useBrand } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { buildCollectionHref, buildProductHref } from "@/lib/routing/storefront-routes";
 import { buildBagWhatsAppUrl, formatINR } from "@/lib/utils";
 import { Button } from "@/components/shared/ui/Button";
 
@@ -15,39 +16,62 @@ export function CartDrawer() {
     cartItems,
     cartCount,
     cartSubtotal,
+    hasHiddenPriceItems,
+    hasAllHiddenPriceItems,
+    cartValidationByKey,
+    hasBlockedCartItems,
+    revalidationStatus,
+    revalidationError,
+    revalidateSavedItems,
+    revalidateBeforeOrder,
     isCartOpen,
     closeCart,
     updateCartQuantity,
     removeFromCart,
     clearCart,
   } = useStore();
-  const { brand } = useBrand();
+  const { brand, isDemoMode } = useBrand();
+  const { tenantId } = usePlatform();
   const prefersReduced = useReducedMotion();
+  const [orderNotice, setOrderNotice] = useState<string | null>(null);
+  const [confirmedPriceSignature, setConfirmedPriceSignature] = useState<string | null>(null);
+  const [pendingFallback, setPendingFallback] = useState<{
+    url: string;
+    signature: string;
+  } | null>(null);
+  const [isCheckingOrder, setIsCheckingOrder] = useState(false);
+
+  const cartFingerprint = `${tenantId}|${cartSubtotal}|${cartItems
+    .map((item) => `${item.key}:${item.quantity}:${item.price}`)
+    .join(";")}`;
 
   useEffect(() => {
-    if (!isCartOpen) return;
+    setPendingFallback(null);
+    setConfirmedPriceSignature(null);
+  }, [cartFingerprint]);
+
+  useEffect(() => {
+    if (revalidationStatus === "error" || hasBlockedCartItems) {
+      setPendingFallback(null);
+      if (hasBlockedCartItems) {
+        setConfirmedPriceSignature(null);
+      }
+    }
+  }, [revalidationStatus, hasBlockedCartItems]);
+
+  useEffect(() => {
+    if (!isCartOpen) {
+      setOrderNotice(null);
+      setConfirmedPriceSignature(null);
+      setPendingFallback(null);
+      return;
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeCart();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isCartOpen, closeCart]);
-
-  const bagWhatsAppUrl = buildBagWhatsAppUrl(
-    cartItems.map((item) => ({
-      name: item.name,
-      code: item.code,
-      size: item.size,
-      colorName: item.color.name,
-      quantity: item.quantity,
-      price: item.price,
-    })),
-    cartSubtotal,
-    {
-      brandName: brand.businessName,
-      whatsappDigits: brand.contact.whatsappDigits,
-    }
-  );
 
   return (
     <AnimatePresence>
@@ -101,15 +125,21 @@ export function CartDrawer() {
                     curate your celebration wardrobe.
                   </p>
                   <Button asChild className="mt-6" onClick={closeCart}>
-                    <Link href="/collections/all">Explore Collection</Link>
+                    <Link href={buildCollectionHref("all", { isDemoMode })}>Explore Collection</Link>
                   </Button>
                 </div>
               ) : (
                 <ul className="divide-gold/20 divide-y">
-                  {cartItems.map((item) => (
+                  {cartItems.map((item) => {
+                    const validation = cartValidationByKey[item.key];
+                    const isItemBlocked =
+                      validation?.status === "unavailable" ||
+                      validation?.status === "invalid_variant" ||
+                      validation?.status === "insufficient_stock";
+                    return (
                     <li key={item.key} className="flex gap-4 py-5">
                       <Link
-                        href={`/products/${item.slug}`}
+                        href={buildProductHref(item.slug, { isDemoMode })}
                         onClick={closeCart}
                         className="bg-ivory-muted relative h-28 w-22 shrink-0 overflow-hidden"
                       >
@@ -125,7 +155,7 @@ export function CartDrawer() {
                         <div>
                           <div className="flex items-start justify-between gap-2">
                             <Link
-                              href={`/products/${item.slug}`}
+                              href={buildProductHref(item.slug, { isDemoMode })}
                               onClick={closeCart}
                               className="font-display text-charcoal hover:text-burgundy text-sm leading-snug"
                             >
@@ -176,12 +206,28 @@ export function CartDrawer() {
                             </button>
                           </div>
                           <p className="text-charcoal text-sm font-medium">
-                            {formatINR(item.price * item.quantity)}
+                            {validation?.hidePrice
+                              ? "Price on request"
+                              : formatINR(item.price * item.quantity)}
                           </p>
                         </div>
+                        {validation?.priceChanged &&
+                        typeof validation.previousPrice === "number" &&
+                        typeof validation.currentPrice === "number" ? (
+                          <p className="text-burgundy mt-1.5 text-[11px]">
+                            Price updated from {formatINR(validation.previousPrice)} to{" "}
+                            {formatINR(validation.currentPrice)}
+                          </p>
+                        ) : null}
+                        {isItemBlocked && validation?.message ? (
+                          <p className="text-burgundy mt-1.5 text-[11px] font-medium">
+                            {validation.message}
+                          </p>
+                        ) : null}
                       </div>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
             </div>
@@ -191,27 +237,181 @@ export function CartDrawer() {
               <div className="border-gold/25 border-t bg-white px-6 py-5">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-text text-xs tracking-[0.2em] uppercase">
-                    Estimated Subtotal
+                    {hasAllHiddenPriceItems
+                      ? "Estimated Total"
+                      : hasHiddenPriceItems
+                        ? "Known-Price Subtotal"
+                        : "Estimated Subtotal"}
                   </span>
                   <span className="font-display text-charcoal text-xl">
-                    {formatINR(cartSubtotal)}
+                    {hasAllHiddenPriceItems
+                      ? "Price on request"
+                      : formatINR(cartSubtotal)}
                   </span>
                 </div>
+                {hasHiddenPriceItems && !hasAllHiddenPriceItems ? (
+                  <p className="text-muted-text mt-1 text-[11px]">
+                    Excludes items marked &ldquo;Price on request&rdquo;.
+                  </p>
+                ) : null}
                 <p className="text-muted-text mt-1.5 text-[11px]">
                   Sample demonstration pricing in INR. Confirm live availability, custom sizing &
                   worldwide shipping via WhatsApp.
                 </p>
 
                 <div className="mt-4 space-y-2.5">
-                  <a
-                    href={bagWhatsAppUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="bg-burgundy text-ivory hover:bg-deep-burgundy flex w-full items-center justify-center gap-2 px-5 py-3.5 text-xs font-medium tracking-[0.18em] uppercase transition-colors"
+                  {orderNotice ? (
+                    <p className="border-burgundy/30 bg-burgundy/5 text-burgundy flex items-center gap-2 border px-3 py-2 text-xs">
+                      <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{orderNotice}</span>
+                    </p>
+                  ) : null}
+                  {revalidationStatus === "error" && revalidationError ? (
+                    <div className="border-gold/40 bg-ivory flex items-center justify-between gap-2 border px-3 py-2 text-xs text-charcoal">
+                      <span>{revalidationError}</span>
+                      <button
+                        type="button"
+                        onClick={() => void revalidateSavedItems()}
+                        className="text-burgundy cursor-pointer font-semibold underline"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  ) : null}
+                  {pendingFallback ? (
+                    <button
+                      type="button"
+                      disabled={cartItems.length === 0 || hasBlockedCartItems || isCheckingOrder}
+                      onClick={async () => {
+                        if (isCheckingOrder || cartItems.length === 0) return;
+                        setOrderNotice(null);
+                        setIsCheckingOrder(true);
+                        try {
+                          const res = await revalidateBeforeOrder({
+                            confirmedPriceSignature: pendingFallback.signature,
+                          });
+                          if (!res.ok || !res.result) {
+                            setPendingFallback(null);
+                            setConfirmedPriceSignature(
+                              res.requiresPriceConfirmation && res.result
+                                ? res.result.signature
+                                : null
+                            );
+                            setOrderNotice(
+                              res.blockedReason || "Bag details changed. Please review and try again."
+                            );
+                            return;
+                          }
+                          if (res.result.signature !== pendingFallback.signature) {
+                            setPendingFallback(null);
+                            setOrderNotice(
+                              "Your bag or live prices changed. Please click Enquire again."
+                            );
+                            return;
+                          }
+                          const freshUrl = buildBagWhatsAppUrl(
+                            res.result.validatedItems.map((item) => ({
+                              name: item.name,
+                              code: item.code,
+                              size: item.size,
+                              colorName: item.color.name,
+                              quantity: item.quantity,
+                              price: item.price,
+                              hidePrice: res.result?.validationByKey[item.key]?.hidePrice,
+                            })),
+                            res.result.subtotal,
+                            {
+                              brandName: brand.businessName,
+                              whatsappDigits: brand.contact.whatsappDigits,
+                            },
+                            {
+                              hasHiddenPriceItems: res.result.hasHiddenPriceItems,
+                              hasAllHiddenPriceItems: res.result.hasAllHiddenPriceItems,
+                            }
+                          );
+                          setPendingFallback(null);
+                          window.open(freshUrl, "_blank", "noopener,noreferrer");
+                        } finally {
+                          setIsCheckingOrder(false);
+                        }
+                      }}
+                      className="border-burgundy text-burgundy hover:bg-burgundy hover:text-ivory disabled:cursor-not-allowed disabled:opacity-50 flex w-full cursor-pointer items-center justify-center gap-2 border px-5 py-3 text-xs font-medium tracking-[0.18em] uppercase transition-colors"
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                      <span>Open Verified WhatsApp Enquiry</span>
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    disabled={cartItems.length === 0 || hasBlockedCartItems || isCheckingOrder}
+                    onClick={async () => {
+                      if (isCheckingOrder || cartItems.length === 0) return;
+                      setOrderNotice(null);
+                      setPendingFallback(null);
+                      setIsCheckingOrder(true);
+                      try {
+                        const res = await revalidateBeforeOrder({
+                          confirmedPriceSignature: confirmedPriceSignature ?? undefined,
+                        });
+                        if (!res.ok || !res.result) {
+                          setConfirmedPriceSignature(
+                            res.requiresPriceConfirmation && res.result
+                              ? res.result.signature
+                              : null
+                          );
+                          setOrderNotice(
+                            res.blockedReason || "Please review unavailable items in your bag."
+                          );
+                          return;
+                        }
+                        setConfirmedPriceSignature(null);
+                        const freshUrl = buildBagWhatsAppUrl(
+                          res.result.validatedItems.map((item) => ({
+                            name: item.name,
+                            code: item.code,
+                            size: item.size,
+                            colorName: item.color.name,
+                            quantity: item.quantity,
+                            price: item.price,
+                            hidePrice: res.result?.validationByKey[item.key]?.hidePrice,
+                          })),
+                          res.result.subtotal,
+                          {
+                            brandName: brand.businessName,
+                            whatsappDigits: brand.contact.whatsappDigits,
+                          },
+                          {
+                            hasHiddenPriceItems: res.result.hasHiddenPriceItems,
+                            hasAllHiddenPriceItems: res.result.hasAllHiddenPriceItems,
+                          }
+                        );
+                        const popup = window.open(freshUrl, "_blank", "noopener,noreferrer");
+                        if (!popup || popup.closed) {
+                          setPendingFallback({
+                            url: freshUrl,
+                            signature: res.result.signature,
+                          });
+                          setOrderNotice(
+                            "Popup was blocked by your browser. Click \"Open Verified WhatsApp Enquiry\" above to verify and continue."
+                          );
+                        }
+                      } finally {
+                        setIsCheckingOrder(false);
+                      }
+                    }}
+                    className="bg-burgundy text-ivory hover:bg-deep-burgundy disabled:cursor-not-allowed disabled:opacity-50 flex w-full cursor-pointer items-center justify-center gap-2 px-5 py-3.5 text-xs font-medium tracking-[0.18em] uppercase transition-colors"
                   >
                     <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                    <span>Enquire Bag on WhatsApp</span>
-                  </a>
+                    <span>
+                      {isCheckingOrder
+                        ? "Verifying Availability..."
+                        : hasBlockedCartItems
+                          ? "Resolve Unavailable Items"
+                          : confirmedPriceSignature
+                            ? "Confirm Updated Prices & Enquire"
+                            : "Enquire Bag on WhatsApp"}
+                    </span>
+                  </button>
                   <div className="flex items-center justify-between pt-1">
                     <button
                       type="button"

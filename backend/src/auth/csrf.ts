@@ -19,16 +19,35 @@ export function verifySameOriginRequest(params: {
   originHeader?: string | null;
   refererHeader?: string | null;
   requireOriginOnMutation?: boolean;
+  allowedOrigins?: string[];
 }): { ok: true } | { ok: false; reason: string } {
   if (!isStateChangingMethod(params.method)) {
     return { ok: true };
   }
 
+  const isAllowedOriginHost = (candidateHost: string): boolean => {
+    if (candidateHost === params.trustedHostname) {
+      return true;
+    }
+    if (!params.allowedOrigins || params.allowedOrigins.length === 0) {
+      return false;
+    }
+    return params.allowedOrigins.some((allowed) => {
+      const clean = allowed.trim().toLowerCase();
+      if (!clean) return false;
+      if (clean.startsWith("*.")) {
+        const suffix = clean.slice(1);
+        return candidateHost.endsWith(suffix);
+      }
+      return candidateHost === clean;
+    });
+  };
+
   if (params.originHeader) {
     try {
       const originUrl = new URL(params.originHeader);
       const originHost = normalizeStrictHostname(originUrl.hostname);
-      if (!originHost || originHost !== params.trustedHostname) {
+      if (!originHost || !isAllowedOriginHost(originHost)) {
         return { ok: false, reason: "origin_mismatch" };
       }
       return { ok: true };
@@ -41,7 +60,7 @@ export function verifySameOriginRequest(params: {
     try {
       const refererUrl = new URL(params.refererHeader);
       const refererHost = normalizeStrictHostname(refererUrl.hostname);
-      if (!refererHost || refererHost !== params.trustedHostname) {
+      if (!refererHost || !isAllowedOriginHost(refererHost)) {
         return { ok: false, reason: "referer_mismatch" };
       }
       return { ok: true };

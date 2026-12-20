@@ -9,6 +9,7 @@ import { useStore } from "@/components/shared/providers/StoreProvider";
 import { useBrand, useFeatures, usePackage } from "@/components/shared/providers/PlatformProvider";
 import { JewelleryProductCardV2 } from "@/components/jewellery/templates/maison/v2/JewelleryProductCardV2";
 import { OverrideSlotRenderer } from "@/lib/templates/component-registry";
+import { buildProductHref } from "@/lib/routing/storefront-routes";
 import { buildProductWhatsAppUrl, cn, formatINR } from "@/lib/utils";
 import type { Product } from "@/types";
 
@@ -22,7 +23,7 @@ export function ProductCard({ product, showNewBadge = false, index = 0 }: Produc
   const { addToCart, openQuickView, isInWishlist, toggleWishlist, isHydrated } = useStore();
   const { brand } = useBrand();
   const { hasFeature } = useFeatures();
-  const { resolvedTemplate } = usePackage();
+  const { resolvedTemplate, isDemoMode } = usePackage();
   const [selectedColor, setSelectedColor] = useState(product.colors[0]);
   const prefersReduced = useReducedMotion();
 
@@ -70,7 +71,7 @@ export function ProductCard({ product, showNewBadge = false, index = 0 }: Produc
         className="group flex flex-col border border-gold/25 bg-white transition-shadow duration-200 hover:shadow-sm"
       >
         <Link
-          href={`/products/${product.slug}`}
+          href={buildProductHref(product.slug, { isDemoMode })}
           className="relative aspect-[3/4] w-full overflow-hidden bg-ivory-muted"
           aria-label={`View ${product.name}`}
         >
@@ -89,7 +90,7 @@ export function ProductCard({ product, showNewBadge = false, index = 0 }: Produc
               {product.category}
             </p>
             <h3 className="mt-1 font-display text-sm leading-snug text-charcoal group-hover:text-burgundy sm:text-base">
-              <Link href={`/products/${product.slug}`}>{product.name}</Link>
+              <Link href={buildProductHref(product.slug, { isDemoMode })}>{product.name}</Link>
             </h3>
             <p className="mt-1.5 text-sm font-medium text-charcoal">
               {formatINR(product.price, brand.currency)}
@@ -98,7 +99,7 @@ export function ProductCard({ product, showNewBadge = false, index = 0 }: Produc
 
           <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Link
-              href={`/products/${product.slug}`}
+              href={buildProductHref(product.slug, { isDemoMode })}
               className="inline-flex items-center justify-center border border-charcoal/25 px-2.5 py-2 text-[10px] font-medium uppercase tracking-[0.14em] text-charcoal transition-colors hover:border-burgundy hover:text-burgundy"
             >
               View Details
@@ -148,7 +149,7 @@ export function ProductCard({ product, showNewBadge = false, index = 0 }: Produc
       {/* Image Frame */}
       <div className="border-gold/20 bg-ivory-muted relative aspect-[3/4] w-full overflow-hidden border">
         <Link
-          href={`/products/${product.slug}`}
+          href={buildProductHref(product.slug, { isDemoMode })}
           className="relative block h-full w-full"
           aria-label={`View ${product.name}`}
         >
@@ -256,7 +257,7 @@ export function ProductCard({ product, showNewBadge = false, index = 0 }: Produc
           </div>
 
           <h3 className="font-display text-charcoal group-hover:text-burgundy mt-1 text-sm leading-snug transition-colors sm:text-base">
-            <Link href={`/products/${product.slug}`}>{product.name}</Link>
+            <Link href={buildProductHref(product.slug, { isDemoMode })}>{product.name}</Link>
           </h3>
           {product.metalPurity ? (
             <p className="text-muted-text mt-0.5 line-clamp-1 text-[11px]">{product.metalPurity}</p>

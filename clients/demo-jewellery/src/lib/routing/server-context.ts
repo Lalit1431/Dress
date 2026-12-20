@@ -20,7 +20,7 @@ const DEFAULT_FALLBACK_CONTEXT: ServerRoutingContext = {
   routeNamespace: "demo",
   trustedHostname: null,
   tenantId: null,
-  tenantSlug: null,
+  tenantSlug: process.env.NEXT_PUBLIC_TENANT_SLUG?.trim() || null,
   packageId: null,
 };
 

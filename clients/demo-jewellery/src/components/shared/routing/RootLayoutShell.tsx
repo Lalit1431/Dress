@@ -38,7 +38,8 @@ export function RootLayoutShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const { source, isProductionMode } = usePlatform();
+  const { source, isProductionMode, runtimeStatus, runtimeError, refreshStorefront } =
+    usePlatform();
   const { isDemoMode, packageType, demoTemplate, resolvedTemplate } = usePackage();
   const { brand, brandCustomization } = useBrand();
   const [device, setDevice] = useState<DemoViewportDevice>("desktop");
@@ -137,7 +138,30 @@ export function RootLayoutShell({
             </>
           )}
           <main id="main-content" className="flex-1">
-            {children}
+            {isProductionMode && runtimeStatus === "loading" ? (
+              <div className="mx-auto flex min-h-[60vh] max-w-4xl flex-col items-center justify-center px-6 py-20 text-center">
+                <div className="h-9 w-9 animate-spin rounded-full border-2 border-burgundy border-t-transparent" />
+                <p className="mt-4 text-sm text-muted-text">Loading storefront...</p>
+              </div>
+            ) : isProductionMode && runtimeStatus === "error" ? (
+              <div className="mx-auto flex min-h-[60vh] max-w-lg flex-col items-center justify-center px-6 py-20 text-center">
+                <h2 className="font-display text-2xl text-charcoal">
+                  Unable to load storefront
+                </h2>
+                <p className="mt-2 text-sm text-muted-text">
+                  {runtimeError || "Could not connect to the storefront service."}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void refreshStorefront()}
+                  className="mt-6 cursor-pointer rounded-md bg-burgundy px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-ivory hover:bg-deep-burgundy"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : (
+              children
+            )}
           </main>
           {isJewelleryV2 ? <JewelleryFooterV2 /> : <Footer />}
 

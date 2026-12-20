@@ -1,9 +1,10 @@
-﻿"use client";
+"use client";
 
 import React from "react";
 import Link from "next/link";
 import { MessageCircle } from "lucide-react";
-import { useBrand, usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, usePackage, usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import { InstagramIcon } from "@/components/shared/ui/Icons";
 import { JewelleryFiligreeCrest } from "@/components/jewellery/shared/JewelleryFiligreeFrame";
 import { useJewelleryLocale } from "@/components/jewellery/shared/JewelleryLocaleContext";
@@ -13,6 +14,7 @@ import { buildGeneralWhatsAppUrl } from "@/lib/utils";
 export function JewelleryFooterV2() {
   const { brand } = useBrand();
   const { categories } = usePlatform();
+  const { isDemoMode } = usePackage();
   const { locale, copy } = useJewelleryLocale();
 
   const displayBrandName =
@@ -78,7 +80,7 @@ export function JewelleryFooterV2() {
             <ul className="mt-4 grid grid-cols-2 gap-2 text-xs text-ivory/80">
               {categories.map((cat) => (
                 <li key={cat.slug}>
-                  <Link href={`/collections/${cat.slug}`} className="hover:text-gold-light">
+                  <Link href={buildCollectionHref(cat.slug, { isDemoMode })} className="hover:text-gold-light">
                     {locale === "mr" && cat.titleMr ? cat.titleMr : cat.title}
                   </Link>
                 </li>

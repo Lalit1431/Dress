@@ -21,6 +21,7 @@ import { useBrand, useFeatures, usePackage, usePlatform } from "@/components/sha
 import { MegaMenu } from "@/components/shared/layout/MegaMenu";
 import { OverrideSlotRenderer } from "@/lib/templates/component-registry";
 import { buildGeneralWhatsAppUrl, cn } from "@/lib/utils";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 
 export function Header() {
   const {
@@ -52,23 +53,30 @@ export function Header() {
   const effectiveMegaCategories = useMemo(
     () =>
       isDynamicCategoryNav
-        ? categories.map((c) => ({ label: c.title, href: `/collections/${c.slug}` }))
+        ? categories.map((c) => ({
+            label: c.title,
+            href: buildCollectionHref(c.slug, { isDemoMode }),
+          }))
         : megaMenuCategories,
-    [isDynamicCategoryNav, categories]
+    [isDynamicCategoryNav, categories, isDemoMode]
   );
 
   const navItems = useMemo(() => {
     if (isDynamicCategoryNav) {
       const catNav = categories.slice(0, canMegaMenu ? 3 : 2).map((c) => ({
         label: c.title,
-        href: `/collections/${c.slug}`,
+        href: buildCollectionHref(c.slug, { isDemoMode }),
       }));
       return [
         { label: "Home", href: "/" },
         ...(canMegaMenu
-          ? [{ label: "New Arrivals", href: "/collections/new-arrivals" }]
+          ? [{ label: "New Arrivals", href: buildCollectionHref("new-arrivals", { isDemoMode }) }]
           : []),
-        { label: "Collections", href: "/collections/all", hasMegaMenu: canMegaMenu },
+        {
+          label: "Collections",
+          href: buildCollectionHref("all", { isDemoMode }),
+          hasMegaMenu: canMegaMenu,
+        },
         ...catNav,
         ...(canReseller ? [{ label: "Wholesale & Resellers", href: "/#wholesale" }] : []),
         { label: "About", href: "/about" },
@@ -79,9 +87,7 @@ export function Header() {
     if (!canMegaMenu && !canReseller) {
       return [
         { label: "Home", href: "/" },
-        { label: "Collections", href: "/collections/all" },
-        { label: "Lehengas", href: "/collections/lehengas" },
-        { label: "Sarees", href: "/collections/sarees" },
+        { label: "Collections", href: buildCollectionHref("all", { isDemoMode }) },
         { label: "About Us", href: "/about" },
         { label: "Contact", href: "/contact" },
       ];
@@ -166,7 +172,7 @@ export function Header() {
               </button>
             ) : (
               <Link
-                href="/collections/all"
+                href={buildCollectionHref("all", { isDemoMode })}
                 className="hidden text-[11px] font-medium tracking-[0.2em] uppercase text-charcoal hover:text-burgundy lg:inline-block"
               >
                 Catalogue

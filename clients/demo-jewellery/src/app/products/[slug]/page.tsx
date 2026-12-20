@@ -4,6 +4,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { activeClientConfig } from "@/config/active-client";
+import { APP_CONFIG } from "@/config/app.config";
+import { demoJewelleryProducts } from "@/client/products";
+import type { Product } from "@/types";
+import { LegacyRouteRedirect } from "@/components/shared/LegacyRouteRedirect";
 import {
   assertStorefrontFeature,
   getStorefrontForCurrentRequest,
@@ -24,7 +28,7 @@ function resolveProductData(
     return { product: direct, isDemoJewellery: false };
   }
   if (storefront.mode === "demo") {
-    const fallback = demoJewelleryProducts.find((p) => p.slug === slug);
+    const fallback = demoJewelleryProducts.find((p: Product) => p.slug === slug);
     if (fallback) {
       return { product: fallback, isDemoJewellery: true };
     }
@@ -37,6 +41,9 @@ export async function generateMetadata({
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
+  if (APP_CONFIG.mode === "production") {
+    return { title: "Product" };
+  }
   const { slug } = await params;
   const storefront = await getStorefrontForCurrentRequest();
   if (!storefront) {
@@ -58,6 +65,9 @@ export async function generateMetadata({
 
 async function ProductContent({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  if (APP_CONFIG.mode === "production") {
+    return <LegacyRouteRedirect targetBase="/products" slug={slug} />;
+  }
   const storefront = await getStorefrontForCurrentRequest();
   if (!storefront) {
     notFound();
@@ -74,7 +84,7 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
   }
   const { product, isDemoJewellery } = resolved;
   const relatedPool = isDemoJewellery ? demoJewelleryProducts : storefront.products;
-  const related = relatedPool.filter((p) => p.id !== product.id).slice(0, 4);
+  const related = relatedPool.filter((p: Product) => p.id !== product.id).slice(0, 4);
 
   return (
     <>
@@ -114,7 +124,7 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
         </div>
 
         <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
-          {related.map((item, idx) => (
+          {related.map((item: Product, idx: number) => (
             <ProductCard key={item.id} product={item} index={idx} />
           ))}
         </div>

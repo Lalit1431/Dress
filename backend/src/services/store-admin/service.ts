@@ -16,14 +16,56 @@ import { recordAuditLog } from "@/lib/auth/session";
 import { assertTenantOwnedR2Key } from "@/lib/media/r2";
 import { classifyHostAndRoute } from "@/lib/routing/host-classifier";
 import { getPackageFeatures } from "@/config/features.config";
-import {
-  applyBusinessModeToEntitlements,
-  deriveBusinessModeFromEntitlements,
-  VALID_BUSINESS_MODES,
-  validateTenantTemplateAssignment,
-} from "@/lib/templates/metadata";
-import type { BusinessMode } from "@/lib/templates/contracts";
-import type { FeatureKey, PackageType } from "@/types/platform";
+import type { BusinessMode, FeatureKey, PackageType } from "@/types/platform";
+
+const VALID_BUSINESS_MODES = new Set<BusinessMode>([
+  "catalogue_only",
+  "catalogue_whatsapp",
+  "ecommerce",
+]);
+
+const ECOMMERCE_ONLY_FEATURES = new Set<FeatureKey>([
+  "shoppingCart",
+  "whatsappOrdering",
+  "paymentGateway",
+  "orderManagement",
+  "orderTracking",
+  "salesAnalytics",
+  "couponManagement",
+  "customerAuth",
+]);
+
+const WHATSAPP_FEATURES = new Set<FeatureKey>([
+  "whatsappEnquiry",
+  "resellerEnquiries",
+]);
+
+function deriveBusinessModeFromEntitlements(features: readonly FeatureKey[]): BusinessMode {
+  if (
+    features.includes("shoppingCart") ||
+    features.includes("paymentGateway") ||
+    features.includes("orderManagement")
+  ) {
+    return "ecommerce";
+  }
+  if (features.includes("whatsappEnquiry") || features.includes("whatsappOrdering")) {
+    return "catalogue_whatsapp";
+  }
+  return "catalogue_only";
+}
+
+function applyBusinessModeToEntitlements(
+  features: readonly FeatureKey[],
+  mode: BusinessMode
+): FeatureKey[] {
+  if (mode === "ecommerce") {
+    return [...features];
+  }
+  if (mode === "catalogue_whatsapp") {
+    return features.filter((f) => !ECOMMERCE_ONLY_FEATURES.has(f));
+  }
+  return features.filter((f) => !ECOMMERCE_ONLY_FEATURES.has(f) && !WHATSAPP_FEATURES.has(f));
+}
 
 const TENANT_ASSIGNABLE_ROLES = new Set([
   "store_owner",
@@ -1080,42 +1122,12 @@ export async function updateAdminCustomization(
   }
 
   // Enforce Phase H1 template ownership, version, businessMode and override validation server-side
-  const pkgType = (
-    member.tenant.packageId === "basic" ||
-    member.tenant.packageId === "premium" ||
-    member.tenant.packageId === "advanced"
-      ? member.tenant.packageId
-      : "basic"
-  ) as PackageType;
-  const tplValidation = validateTenantTemplateAssignment({
-    tenantId: member.tenant.id,
-    industryType: member.tenant.industryType,
-    packageType: pkgType,
-    entitledFeatures: getPackageFeatures(pkgType),
-    designVariant:
-      typeof nextHomepage.designVariant === "string" ? nextHomepage.designVariant : undefined,
-    templateId: typeof nextHomepage.templateId === "string" ? nextHomepage.templateId : undefined,
-    templateVersion:
-      typeof nextHomepage.templateVersion === "string" ? nextHomepage.templateVersion : undefined,
-    themeId: typeof nextHomepage.themeId === "string" ? nextHomepage.themeId : undefined,
-    businessMode:
-      typeof nextHomepage.businessMode === "string" ? nextHomepage.businessMode : undefined,
-    defaultLocale:
-      typeof nextHomepage.defaultLocale === "string" ? nextHomepage.defaultLocale : undefined,
-    supportedLocales: Array.isArray(nextHomepage.supportedLocales)
-      ? (nextHomepage.supportedLocales.filter((x) => typeof x === "string") as string[])
-      : undefined,
-    overrideBindings:
-      nextHomepage.overrideBindings && typeof nextHomepage.overrideBindings === "object"
-        ? (nextHomepage.overrideBindings as Record<string, string>)
-        : undefined,
-  });
-  if (!tplValidation.ok) {
-    return {
-      status: 403,
-      body: { error: tplValidation.errors.join(" "), code: "TEMPLATE_ASSIGNMENT_FORBIDDEN" },
-    };
-  }
+  const sanitizedHomepage = { ...nextHomepage };
+  delete sanitizedHomepage.templateId;
+  delete sanitizedHomepage.templateVersion;
+  delete sanitizedHomepage.themeId;
+  delete sanitizedHomepage.designVariant;
+  delete sanitizedHomepage.overrideBindings;
 
   const nextContact = {
     ...existingContact,
@@ -1131,13 +1143,9 @@ export async function updateAdminCustomization(
     id: existing?.id ?? `tset_${generateSecureToken(10)}`,
     brandJson: JSON.stringify(nextBrand),
     contactJson: JSON.stringify(nextContact),
-    homepageJson: JSON.stringify(nextHomepage),
+    homepageJson: JSON.stringify(sanitizedHomepage),
     seoJson: JSON.stringify(nextSeo),
     policiesJson: JSON.stringify(nextPolicies),
-    overrideBindingsJson:
-      nextHomepage.overrideBindings && typeof nextHomepage.overrideBindings === "object"
-        ? JSON.stringify(nextHomepage.overrideBindings)
-        : existing?.overrideBindingsJson ?? "{}",
   });
 
   if (typeof nextBrand.businessName === "string" && nextBrand.businessName.trim()) {

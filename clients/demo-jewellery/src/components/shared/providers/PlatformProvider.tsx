@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { usePathname } from "next/navigation";
@@ -32,6 +33,16 @@ import type {
   SerializedStorefrontPayload,
   StorefrontDesignVariant,
 } from "@/lib/storefront/tenant-data";
+import {
+  fetchPublicBusiness,
+  fetchPublicCategories,
+  fetchPublicProducts,
+  mapPublicBusinessToRuntime,
+  mapPublicCategoryToItem,
+  mapPublicProductToProduct,
+  type RuntimeCategoryItem,
+  type RuntimeProduct,
+} from "@/lib/storefront/public-api";
 import type {
   AppMode,
   BrandConfig,
@@ -102,15 +113,25 @@ interface PlatformContextValue {
   brandCustomization: BrandCustomizationOverride | null;
   applyDemoBrandCustomization: (override: BrandCustomizationOverride) => void;
   resetDemoBrandCustomization: () => void;
-  categories: CategoryItem[];
+  categories: RuntimeCategoryItem[];
   occasions: OccasionItem[];
   products: Product[];
+  homepageProducts: RuntimeProduct[];
+  homepageProductsStatus: "idle" | "loading" | "ready" | "error";
+  homepageProductsError: string | null;
   instagramPosts: InstagramPost[];
   brandHighlights: BrandHighlightItem[];
   policies: Record<string, PolicyPageContent>;
   enabledFeatures: ReadonlySet<FeatureKey>;
   hasFeature: (feature: FeatureKey) => boolean;
   isHydrated: boolean;
+  runtimeStatus: "loading" | "ready" | "error";
+  runtimeError: string | null;
+  logoUrl?: string;
+  registerRuntimeProducts: (items: RuntimeProduct[]) => void;
+  evictRuntimeProduct: (slugOrId: string) => void;
+  ensureHomepageProducts: (force?: boolean) => Promise<void>;
+  refreshStorefront: () => Promise<void>;
 }
 
 const PlatformContext = createContext<PlatformContextValue | null>(null);
@@ -142,6 +163,242 @@ export function PlatformProvider({
     ? "production"
     : initialStorefront?.mode ?? APP_CONFIG.mode;
   const isDemo = effectiveMode === "demo";
+  const liveTenantSlug = !isDemo && !isTenantRuntime ? APP_CONFIG.tenantSlug : "";
+  const isLiveApiMode = Boolean(liveTenantSlug);
+
+  const [runtimeState, setRuntimeState] = useState<{
+    status: "loading" | "ready" | "error";
+    error: string | null;
+    tenantSlug: string | null;
+    packageType: PackageType | null;
+    brand: BrandConfig | null;
+    logoUrl: string | null;
+    seoTitle: string | null;
+    resolvedTemplate: ResolvedTemplateMetadata | null;
+    enabledFeatures: ReadonlySet<FeatureKey> | null;
+    categories: RuntimeCategoryItem[];
+    products: RuntimeProduct[];
+    policies: Record<string, PolicyPageContent> | null;
+  }>(() => ({
+    status: isLiveApiMode ? "loading" : "ready",
+    error: null,
+    tenantSlug: liveTenantSlug || null,
+    packageType: null,
+    brand: null,
+    logoUrl: null,
+    seoTitle: null,
+    resolvedTemplate: null,
+    enabledFeatures: null,
+    categories: [],
+    products: [],
+    policies: null,
+  }));
+
+  const [homepageQuery, setHomepageQuery] = useState<{
+    status: "idle" | "loading" | "ready" | "error";
+    error: string | null;
+    items: RuntimeProduct[];
+    tenantSlug: string | null;
+  }>({
+    status: "idle",
+    error: null,
+    items: [],
+    tenantSlug: null,
+  });
+
+  const bizReqSeqRef = useRef(0);
+  const homepageReqSeqRef = useRef(0);
+  const homepageInFlightRef = useRef<Promise<void> | null>(null);
+  const homepageInFlightTenantRef = useRef<string | null>(null);
+  const homepageStatusRef = useRef(homepageQuery.status);
+  homepageStatusRef.current = homepageQuery.status;
+  const homepageTenantRef = useRef(homepageQuery.tenantSlug);
+  homepageTenantRef.current = homepageQuery.tenantSlug;
+
+  const mergeRuntimeProduct = (
+    existing: RuntimeProduct | undefined,
+    incoming: RuntimeProduct
+  ): RuntimeProduct => {
+    if (!existing) return incoming;
+    return {
+      ...existing,
+      ...incoming,
+      // Preserve richer PDP variants when merging a partial list response
+      variants: incoming.variants !== undefined ? incoming.variants : existing.variants,
+    };
+  };
+
+  const registerRuntimeProducts = useCallback((items: RuntimeProduct[]) => {
+    if (!items || items.length === 0) return;
+    setRuntimeState((prev) => {
+      const byId = new Map(prev.products.map((p) => [p.id, p]));
+      let changed = false;
+      for (const item of items) {
+        const existing = byId.get(item.id);
+        const merged = mergeRuntimeProduct(existing, item);
+        if (!existing || JSON.stringify(existing) !== JSON.stringify(merged)) {
+          byId.set(item.id, merged);
+          changed = true;
+        }
+      }
+      if (!changed) return prev;
+      return { ...prev, products: Array.from(byId.values()) };
+    });
+  }, []);
+
+  const evictRuntimeProduct = useCallback((slugOrId: string) => {
+    if (!slugOrId) return;
+    setRuntimeState((prev) => {
+      const next = prev.products.filter((p) => p.id !== slugOrId && p.slug !== slugOrId);
+      if (next.length === prev.products.length) return prev;
+      return { ...prev, products: next };
+    });
+    setHomepageQuery((prev) => {
+      const next = prev.items.filter((p) => p.id !== slugOrId && p.slug !== slugOrId);
+      if (next.length === prev.items.length) return prev;
+      return { ...prev, items: next };
+    });
+  }, []);
+
+  const ensureHomepageProducts = useCallback(
+    async (force = false) => {
+      if (!isLiveApiMode || !liveTenantSlug) return;
+      if (
+        !force &&
+        homepageTenantRef.current === liveTenantSlug &&
+        homepageStatusRef.current === "ready"
+      ) {
+        return;
+      }
+      if (
+        !force &&
+        homepageInFlightRef.current &&
+        homepageInFlightTenantRef.current === liveTenantSlug
+      ) {
+        return homepageInFlightRef.current;
+      }
+
+      const seq = ++homepageReqSeqRef.current;
+      setHomepageQuery((prev) => ({
+        status: prev.items.length > 0 && prev.tenantSlug === liveTenantSlug ? prev.status : "loading",
+        error: null,
+        items: prev.tenantSlug === liveTenantSlug ? prev.items : [],
+        tenantSlug: liveTenantSlug,
+      }));
+
+      const promise = fetchPublicProducts(liveTenantSlug, { page: 1, pageSize: 12 })
+        .then((res) => {
+          if (seq !== homepageReqSeqRef.current) return;
+          const mapped = res.items.map((p) => mapPublicProductToProduct(p, liveTenantSlug));
+          setHomepageQuery({
+            status: "ready",
+            error: null,
+            items: mapped,
+            tenantSlug: liveTenantSlug,
+          });
+          registerRuntimeProducts(mapped);
+        })
+        .catch((err) => {
+          if (seq !== homepageReqSeqRef.current) return;
+          const message =
+            err instanceof Error ? err.message : "Unable to load featured products.";
+          setHomepageQuery((prev) => ({
+            status: "error",
+            error: message,
+            items: prev.tenantSlug === liveTenantSlug ? prev.items : [],
+            tenantSlug: liveTenantSlug,
+          }));
+        })
+        .finally(() => {
+          if (homepageInFlightRef.current === promise) {
+            homepageInFlightRef.current = null;
+            homepageInFlightTenantRef.current = null;
+          }
+        });
+
+      homepageInFlightRef.current = promise;
+      homepageInFlightTenantRef.current = liveTenantSlug;
+      return promise;
+    },
+    [isLiveApiMode, liveTenantSlug, registerRuntimeProducts]
+  );
+
+  const loadLiveStorefront = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!liveTenantSlug) return;
+      const seq = ++bizReqSeqRef.current;
+      setRuntimeState((prev) => ({
+        ...prev,
+        status: prev.brand ? prev.status : "loading",
+        error: null,
+      }));
+      try {
+        const [biz, cats] = await Promise.all([
+          fetchPublicBusiness(liveTenantSlug, signal),
+          fetchPublicCategories(liveTenantSlug, signal),
+        ]);
+        if (signal?.aborted || seq !== bizReqSeqRef.current) return;
+
+        const mappedBiz = mapPublicBusinessToRuntime(biz, activeClientConfig.brand);
+        const mappedCats = cats.items.map((c) => mapPublicCategoryToItem(c, liveTenantSlug));
+
+        setRuntimeState((prev) => ({
+          status: "ready",
+          error: null,
+          tenantSlug: mappedBiz.tenantSlug,
+          packageType: mappedBiz.packageType,
+          brand: mappedBiz.brand,
+          logoUrl: mappedBiz.logoUrl ?? null,
+          seoTitle: mappedBiz.seoTitle,
+          resolvedTemplate: mappedBiz.resolvedTemplate,
+          enabledFeatures: mappedBiz.enabledFeatures,
+          categories: mappedCats,
+          products: prev.products,
+          policies: mappedBiz.policies,
+        }));
+
+        if (
+          homepageTenantRef.current === liveTenantSlug &&
+          homepageStatusRef.current === "ready"
+        ) {
+          void ensureHomepageProducts(true);
+        }
+      } catch (err) {
+        if (signal?.aborted || seq !== bizReqSeqRef.current) return;
+        const message =
+          err instanceof Error ? err.message : "Unable to load storefront data from API.";
+        setRuntimeState((prev) => ({
+          ...prev,
+          status: "error",
+          error: message,
+          categories: [],
+        }));
+      }
+    },
+    [liveTenantSlug, ensureHomepageProducts]
+  );
+
+  useEffect(() => {
+    if (!isLiveApiMode) return;
+    const controller = new AbortController();
+    void loadLiveStorefront(controller.signal);
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void loadLiveStorefront();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      controller.abort();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [isLiveApiMode, loadLiveStorefront]);
+
+  const refreshStorefront = useCallback(async () => {
+    await loadLiveStorefront();
+  }, [loadLiveStorefront]);
 
   const initialPkg: PackageType = isTenantRuntime
     ? initialStorefront.packageType
@@ -245,11 +502,13 @@ export function PlatformProvider({
     : undefined;
 
   const effectivePackage: PackageType =
-    !isTenantRuntime && isDemo
-      ? demoQuerySync?.packageType ??
-        routeForcedPackage ??
-        (isValidPackage(storedPackage) ? storedPackage : initialPkg)
-      : initialPkg;
+    isLiveApiMode && runtimeState.packageType
+      ? runtimeState.packageType
+      : !isTenantRuntime && isDemo
+        ? demoQuerySync?.packageType ??
+          routeForcedPackage ??
+          (isValidPackage(storedPackage) ? storedPackage : initialPkg)
+        : initialPkg;
 
   const activeDemoTemplate: DemoTemplateType =
     !isTenantRuntime && isDemo
@@ -434,6 +693,9 @@ export function PlatformProvider({
 
   // Resolve serializable template selection & businessMode consistently for D1, static export & Demo Mode
   const resolvedTemplate: ResolvedTemplateMetadata = useMemo(() => {
+    if (isLiveApiMode && runtimeState.resolvedTemplate) {
+      return runtimeState.resolvedTemplate;
+    }
     if (
       isTenantRuntime &&
       initialStorefront?.resolvedTemplate &&
@@ -489,6 +751,9 @@ export function PlatformProvider({
 
   // In D1 multi-tenant mode, enabledFeatures come strictly from server `package_features` + businessMode
   const enabledFeatures = useMemo(() => {
+    if (isLiveApiMode && runtimeState.enabledFeatures) {
+      return runtimeState.enabledFeatures;
+    }
     if (isTenantRuntime && initialStorefront) {
       return new Set<FeatureKey>(initialStorefront.enabledFeatures);
     }
@@ -499,11 +764,28 @@ export function PlatformProvider({
   }, [isTenantRuntime, initialStorefront, effectivePackage, resolvedTemplate.businessMode]);
 
   useEffect(() => {
-    if (typeof document === "undefined" || !isDemo || isTenantRuntime) return;
+    if (typeof document === "undefined") return;
+    if (isLiveApiMode && runtimeState.brand) {
+      const vars = buildThemeCssVariables(runtimeState.brand.colors);
+      for (const [k, v] of Object.entries(vars)) {
+        document.documentElement.style.setProperty(k, v);
+      }
+      document.title = runtimeState.seoTitle || runtimeState.brand.businessName;
+      return;
+    }
+    if (!isDemo || isTenantRuntime) return;
     if (brandOverride?.businessName?.trim()) {
       document.title = `${effectiveBrand.businessName} — Live Demo`;
     }
-  }, [isDemo, isTenantRuntime, brandOverride?.businessName, effectiveBrand.businessName]);
+  }, [
+    isLiveApiMode,
+    runtimeState.brand,
+    runtimeState.seoTitle,
+    isDemo,
+    isTenantRuntime,
+    brandOverride?.businessName,
+    effectiveBrand.businessName,
+  ]);
 
   const checkFeature = useCallback(
     (feature: FeatureKey) => enabledFeatures.has(feature),
@@ -520,8 +802,8 @@ export function PlatformProvider({
       mode: effectiveMode,
       isDemoMode: isDemo,
       isProductionMode: !isDemo,
-      clientId: initialStorefront?.tenantSlug ?? activeStaticClient.clientId,
-      tenantId: initialStorefront?.tenantId ?? activeStaticClient.clientId,
+      clientId: runtimeState.tenantSlug ?? initialStorefront?.tenantSlug ?? activeStaticClient.clientId,
+      tenantId: runtimeState.tenantSlug ?? initialStorefront?.tenantId ?? activeStaticClient.clientId,
       packageType: effectivePackage,
       packageInfo: PACKAGES_CONFIG[effectivePackage],
       designVariant,
@@ -535,36 +817,56 @@ export function PlatformProvider({
       setDemoJewelleryStyle,
       setDemoPackage,
       resetDemo,
-      brand: effectiveBrand,
+      brand: isLiveApiMode && runtimeState.brand ? runtimeState.brand : effectiveBrand,
       brandCustomization: isDemo && !isTenantRuntime ? brandOverride : null,
       applyDemoBrandCustomization,
       resetDemoBrandCustomization,
-      categories:
-        useStaticDemoOverride || !initialStorefront
+      categories: isLiveApiMode
+        ? runtimeState.categories
+        : useStaticDemoOverride || !initialStorefront
           ? activeStaticClient.categories
           : initialStorefront.categories,
-      occasions:
-        useStaticDemoOverride || !initialStorefront
+      occasions: isLiveApiMode
+        ? []
+        : useStaticDemoOverride || !initialStorefront
           ? activeStaticClient.occasions
           : initialStorefront.occasions,
-      products:
-        useStaticDemoOverride || !initialStorefront
+      products: isLiveApiMode
+        ? runtimeState.products
+        : useStaticDemoOverride || !initialStorefront
           ? activeStaticClient.products
           : initialStorefront.products,
+      homepageProducts: isLiveApiMode ? homepageQuery.items : [],
+      homepageProductsStatus: isLiveApiMode ? homepageQuery.status : "ready",
+      homepageProductsError: isLiveApiMode ? homepageQuery.error : null,
       instagramPosts:
         useStaticDemoOverride || !initialStorefront
           ? activeStaticClient.brand.homepage.instagramPosts
           : initialStorefront.instagramPosts,
       brandHighlights: initialStorefront?.brandHighlights ?? DEFAULT_HIGHLIGHTS,
-      policies: initialStorefront?.policies ?? policyPages,
+      policies: runtimeState.policies ?? initialStorefront?.policies ?? policyPages,
       enabledFeatures,
       hasFeature: checkFeature,
       isHydrated,
+      runtimeStatus: isLiveApiMode ? runtimeState.status : "ready",
+      runtimeError: isLiveApiMode ? runtimeState.error : null,
+      logoUrl: runtimeState.logoUrl ?? undefined,
+      registerRuntimeProducts,
+      evictRuntimeProduct,
+      ensureHomepageProducts,
+      refreshStorefront,
     }),
     [
       initialStorefront,
       effectiveMode,
       isDemo,
+      isLiveApiMode,
+      runtimeState,
+      homepageQuery,
+      registerRuntimeProducts,
+      evictRuntimeProduct,
+      ensureHomepageProducts,
+      refreshStorefront,
       isTenantRuntime,
       activeStaticClient,
       effectivePackage,

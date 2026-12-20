@@ -1,22 +1,58 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Check, Heart, MessageCircle, ShoppingBag, Globe, Sparkles } from "lucide-react";
 import { useStore } from "@/components/shared/providers/StoreProvider";
-import { useBrand, useFeatures, usePackage } from "@/components/shared/providers/PlatformProvider";
+import {
+  useBrand,
+  useFeatures,
+  usePackage,
+  usePlatform,
+} from "@/components/shared/providers/PlatformProvider";
+import {
+  fetchPublicProductBySlug,
+  mapPublicProductToProduct,
+  type RuntimeProduct,
+} from "@/lib/storefront/public-api";
 import { JewelleryPdpV2 } from "@/components/jewellery/templates/maison/v2/JewelleryPdpV2";
 import { buildProductWhatsAppUrl, cn, formatINR } from "@/lib/utils";
 import { Button } from "@/components/shared/ui/Button";
 import { OverrideSlotRenderer } from "@/lib/templates/component-registry";
+import { buildCareHref } from "@/lib/routing/storefront-routes";
 import type { Product } from "@/types";
 
-export function ProductDetailClient({ product }: { product: Product }) {
+export function ProductDetailClient({ product: initialProduct }: { product: Product }) {
   const { addToCart, isInWishlist, toggleWishlist, isHydrated } = useStore();
+  const { tenantId, isProductionMode, isDemoMode, registerRuntimeProducts } = usePlatform();
   const { brand } = useBrand();
   const { hasFeature } = useFeatures();
   const { resolvedTemplate } = usePackage();
+
+  const [runtimeProduct, setRuntimeProduct] = useState<RuntimeProduct>(initialProduct);
+
+  useEffect(() => {
+    setRuntimeProduct(initialProduct);
+    const hasFullDetails =
+      (initialProduct as RuntimeProduct).variants !== undefined;
+    if (!isProductionMode || !tenantId || !initialProduct.slug || hasFullDetails) return;
+    const controller = new AbortController();
+    fetchPublicProductBySlug(tenantId, initialProduct.slug, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted && res.product) {
+          const mapped = mapPublicProductToProduct(res.product, tenantId);
+          setRuntimeProduct(mapped);
+          registerRuntimeProducts([mapped]);
+        }
+      })
+      .catch(() => {
+        // Preserve current state if single-item refresh fails
+      });
+    return () => controller.abort();
+  }, [initialProduct, isProductionMode, tenantId, registerRuntimeProducts]);
+
+  const product = runtimeProduct;
 
   const canCart = hasFeature("shoppingCart");
   const canWishlist = hasFeature("wishlist");
@@ -180,7 +216,7 @@ export function ProductDetailClient({ product }: { product: Product }) {
                 Select Size: <span className="text-muted-text font-normal">{selectedSize}</span>
               </p>
               <Link
-                href="/care/size-guide"
+                href={buildCareHref("size-guide", { isDemoMode })}
                 className="text-burgundy text-[11px] tracking-[0.16em] uppercase underline-offset-4 hover:underline"
               >
                 Size Guide

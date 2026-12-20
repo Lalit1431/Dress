@@ -4,6 +4,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { activeClientConfig } from "@/config/active-client";
+import { APP_CONFIG } from "@/config/app.config";
+import {
+  demoJewelleryCategories,
+  demoJewelleryOccasions,
+} from "@/client/categories";
+import type { CategoryItem, OccasionItem } from "@/types";
+import { LegacyRouteRedirect } from "@/components/shared/LegacyRouteRedirect";
 import {
   assertStorefrontFeature,
   getStorefrontForCurrentRequest,
@@ -24,7 +31,7 @@ function resolveCollectionData(
 ) {
   const demoJewelleryCat =
     storefront.mode === "demo"
-      ? demoJewelleryCategories.find((c) => c.slug === slug)
+      ? demoJewelleryCategories.find((c: CategoryItem) => c.slug === slug)
       : undefined;
 
   if (demoJewelleryCat) {
@@ -39,7 +46,7 @@ function resolveCollectionData(
 
   const demoJewelleryOcc =
     storefront.mode === "demo"
-      ? demoJewelleryOccasions.find((o) => o.slug === slug)
+      ? demoJewelleryOccasions.find((o: OccasionItem) => o.slug === slug)
       : undefined;
 
   if (demoJewelleryOcc) {
@@ -63,6 +70,9 @@ export async function generateMetadata({
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
+  if (APP_CONFIG.mode === "production") {
+    return { title: "Collections" };
+  }
   const { slug } = await params;
   const storefront = await getStorefrontForCurrentRequest();
   if (!storefront) {
@@ -77,6 +87,9 @@ export async function generateMetadata({
 
 async function CollectionContent({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  if (APP_CONFIG.mode === "production") {
+    return <LegacyRouteRedirect targetBase="/collections" slug={slug} />;
+  }
   const storefront = await getStorefrontForCurrentRequest();
   if (!storefront) {
     notFound();

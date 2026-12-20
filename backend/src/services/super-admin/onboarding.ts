@@ -53,9 +53,6 @@ export async function onboardSuperAdminClient(
       ? payload.industryType.trim()
       : "clothing";
   const packageId = typeof payload.packageId === "string" ? payload.packageId.trim() : "basic";
-  const templateId = typeof payload.templateId === "string" ? payload.templateId.trim() : "";
-  const templateVersion = typeof payload.templateVersion === "string" ? payload.templateVersion.trim() : "";
-  const themeId = typeof payload.themeId === "string" ? payload.themeId.trim() : "";
   const logoUrl = typeof payload.logoUrl === "string" ? payload.logoUrl.trim() : "";
   const primaryColor = typeof payload.primaryColor === "string" ? payload.primaryColor.trim() : "#541522";
   const secondaryColor = typeof payload.secondaryColor === "string" ? payload.secondaryColor.trim() : "#C5A059";
@@ -100,10 +97,6 @@ export async function onboardSuperAdminClient(
   if (!pkgRow) {
     return { status: 400, body: { error: `Unknown package '${packageId}'.` } };
   }
-
-  const resolvedTemplateId = templateId || null;
-  const resolvedTemplateVersion = templateVersion || null;
-  const resolvedThemeId = themeId || null;
 
   // Duplicate checks before writes
   const existingTenant = (
@@ -157,9 +150,6 @@ export async function onboardSuperAdminClient(
       industryType,
       packageId,
       status: "onboarding",
-      templateId: resolvedTemplateId,
-      templateVersion: resolvedTemplateVersion,
-      themeId: resolvedThemeId,
       defaultLocale,
       supportedLocalesJson: JSON.stringify(supportedLocales),
       devStatus: "onboarding",
@@ -173,7 +163,6 @@ export async function onboardSuperAdminClient(
         businessName,
         description,
         logoUrl,
-        themeId: resolvedThemeId,
         colors: {
           primary: primaryColor,
           secondary: secondaryColor,
@@ -197,16 +186,12 @@ export async function onboardSuperAdminClient(
           instagramUrl,
         },
       }),
-      homepageJson: JSON.stringify({
-        themeId: resolvedThemeId,
-        templateId: resolvedTemplateId,
-      }),
+      homepageJson: JSON.stringify({}),
       seoJson: JSON.stringify({
         title: businessName,
         description: description || `${businessName} — Powered by WebBharari`,
       }),
       policiesJson: JSON.stringify({}),
-      overrideBindingsJson: "{}",
     });
 
     // 3. Create subscription with free hosting & next billing dates
@@ -276,8 +261,6 @@ export async function onboardSuperAdminClient(
         slug,
         industryType,
         packageId,
-        templateId: resolvedTemplateId,
-        themeId: resolvedThemeId,
         hostname: normalizedHost,
         domainType,
         ownerEmail,

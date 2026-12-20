@@ -13,6 +13,10 @@ import * as mediaObject from "./api/media/object/route";
 import * as mediaUpload from "./api/media/upload/route";
 import * as mediaUploadUrl from "./api/media/upload-url/route";
 import * as publicMedia from "./api/public/media/route";
+import * as v1StorefrontBusiness from "./api/v1/storefront/[tenant]/business/route";
+import * as v1StorefrontCategories from "./api/v1/storefront/[tenant]/categories/route";
+import * as v1StorefrontProducts from "./api/v1/storefront/[tenant]/products/route";
+import * as v1StorefrontProductBySlug from "./api/v1/storefront/[tenant]/products/[slug]/route";
 
 import * as storeAdminCategories from "./api/store-admin/categories/route";
 import * as storeAdminCategoryById from "./api/store-admin/categories/[id]/route";
@@ -25,11 +29,7 @@ import * as storeAdminStaff from "./api/store-admin/staff/route";
 import * as storeAdminStaffById from "./api/store-admin/staff/[id]/route";
 
 import * as superAdminAuditLogs from "./api/super-admin/audit-logs/route";
-import * as superAdminChangeRequests from "./api/super-admin/change-requests/route";
-import * as superAdminChangeRequestById from "./api/super-admin/change-requests/[id]/route";
-import * as superAdminChangeRequestCommits from "./api/super-admin/change-requests/[id]/commits/route";
 import * as superAdminContext from "./api/super-admin/context/route";
-import * as superAdminDeployments from "./api/super-admin/deployments/route";
 import * as superAdminDomains from "./api/super-admin/domains/route";
 import * as superAdminDomainById from "./api/super-admin/domains/[id]/route";
 import * as superAdminMemberships from "./api/super-admin/memberships/route";
@@ -38,15 +38,9 @@ import * as superAdminOverview from "./api/super-admin/overview/route";
 import * as superAdminPackages from "./api/super-admin/packages/route";
 import * as superAdminSettings from "./api/super-admin/settings/route";
 import * as superAdminSubscriptions from "./api/super-admin/subscriptions/route";
-import * as superAdminTemplates from "./api/super-admin/templates/route";
 import * as superAdminTenants from "./api/super-admin/tenants/route";
 import * as superAdminTenantsOnboard from "./api/super-admin/tenants/onboard/route";
 import * as superAdminTenantById from "./api/super-admin/tenants/[id]/route";
-import * as superAdminTenantDocuments from "./api/super-admin/tenants/[id]/documents/route";
-import * as superAdminTenantDocumentById from "./api/super-admin/tenants/[id]/documents/[docId]/route";
-import * as superAdminTenantRequirements from "./api/super-admin/tenants/[id]/requirements/route";
-import * as superAdminTenantTemplate from "./api/super-admin/tenants/[id]/template/route";
-import * as superAdminTenantWorkspace from "./api/super-admin/tenants/[id]/workspace/route";
 import * as superAdminUsers from "./api/super-admin/users/route";
 import * as superAdminUserById from "./api/super-admin/users/[id]/route";
 
@@ -80,9 +74,7 @@ const STATIC_ROUTES: Record<string, RouteModule> = {
   "/api/store-admin/products": storeAdminProducts as RouteModule,
   "/api/store-admin/staff": storeAdminStaff as RouteModule,
   "/api/super-admin/audit-logs": superAdminAuditLogs as RouteModule,
-  "/api/super-admin/change-requests": superAdminChangeRequests as RouteModule,
   "/api/super-admin/context": superAdminContext as RouteModule,
-  "/api/super-admin/deployments": superAdminDeployments as RouteModule,
   "/api/super-admin/domains": superAdminDomains as RouteModule,
   "/api/super-admin/memberships": superAdminMemberships as RouteModule,
   "/api/super-admin/operations": superAdminOperations as RouteModule,
@@ -90,7 +82,6 @@ const STATIC_ROUTES: Record<string, RouteModule> = {
   "/api/super-admin/packages": superAdminPackages as RouteModule,
   "/api/super-admin/settings": superAdminSettings as RouteModule,
   "/api/super-admin/subscriptions": superAdminSubscriptions as RouteModule,
-  "/api/super-admin/templates": superAdminTemplates as RouteModule,
   "/api/super-admin/tenants": superAdminTenants as RouteModule,
   "/api/super-admin/tenants/onboard": superAdminTenantsOnboard as RouteModule,
   "/api/super-admin/users": superAdminUsers as RouteModule,
@@ -103,6 +94,26 @@ interface DynamicRouteEntry {
 }
 
 const DYNAMIC_ROUTES: DynamicRouteEntry[] = [
+  {
+    pattern: /^\/api\/v1\/storefront\/([^/]+)\/business$/,
+    paramNames: ["tenant"],
+    mod: v1StorefrontBusiness as RouteModule,
+  },
+  {
+    pattern: /^\/api\/v1\/storefront\/([^/]+)\/categories$/,
+    paramNames: ["tenant"],
+    mod: v1StorefrontCategories as RouteModule,
+  },
+  {
+    pattern: /^\/api\/v1\/storefront\/([^/]+)\/products$/,
+    paramNames: ["tenant"],
+    mod: v1StorefrontProducts as RouteModule,
+  },
+  {
+    pattern: /^\/api\/v1\/storefront\/([^/]+)\/products\/([^/]+)$/,
+    paramNames: ["tenant", "slug"],
+    mod: v1StorefrontProductBySlug as RouteModule,
+  },
   {
     pattern: /^\/api\/store-admin\/categories\/([^/]+)$/,
     paramNames: ["id"],
@@ -119,44 +130,9 @@ const DYNAMIC_ROUTES: DynamicRouteEntry[] = [
     mod: storeAdminStaffById as RouteModule,
   },
   {
-    pattern: /^\/api\/super-admin\/change-requests\/([^/]+)\/commits$/,
-    paramNames: ["id"],
-    mod: superAdminChangeRequestCommits as RouteModule,
-  },
-  {
-    pattern: /^\/api\/super-admin\/change-requests\/([^/]+)$/,
-    paramNames: ["id"],
-    mod: superAdminChangeRequestById as RouteModule,
-  },
-  {
     pattern: /^\/api\/super-admin\/domains\/([^/]+)$/,
     paramNames: ["id"],
     mod: superAdminDomainById as RouteModule,
-  },
-  {
-    pattern: /^\/api\/super-admin\/tenants\/([^/]+)\/documents\/([^/]+)$/,
-    paramNames: ["id", "docId"],
-    mod: superAdminTenantDocumentById as RouteModule,
-  },
-  {
-    pattern: /^\/api\/super-admin\/tenants\/([^/]+)\/documents$/,
-    paramNames: ["id"],
-    mod: superAdminTenantDocuments as RouteModule,
-  },
-  {
-    pattern: /^\/api\/super-admin\/tenants\/([^/]+)\/requirements$/,
-    paramNames: ["id"],
-    mod: superAdminTenantRequirements as RouteModule,
-  },
-  {
-    pattern: /^\/api\/super-admin\/tenants\/([^/]+)\/template$/,
-    paramNames: ["id"],
-    mod: superAdminTenantTemplate as RouteModule,
-  },
-  {
-    pattern: /^\/api\/super-admin\/tenants\/([^/]+)\/workspace$/,
-    paramNames: ["id"],
-    mod: superAdminTenantWorkspace as RouteModule,
   },
   {
     pattern: /^\/api\/super-admin\/tenants\/([^/]+)$/,
@@ -208,7 +184,7 @@ function applyCorsHeaders(
   headers.set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
   headers.set(
     "Access-Control-Allow-Headers",
-    "Content-Type, Authorization, X-CSRF-Token, X-Requested-With"
+    "Content-Type, Authorization, X-CSRF-Token, X-Requested-With, X-Tenant-Slug"
   );
   headers.set("Vary", "Origin");
   return new Response(response.body, {

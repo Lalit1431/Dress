@@ -50,7 +50,6 @@ export const SIDEBAR_NAV_GROUPS: Array<{
       { id: "tenants", groupKey: "business", icon: Building2 },
       { id: "websites", groupKey: "business", icon: Globe },
       { id: "domains", groupKey: "business", icon: LinkIcon },
-      { id: "change_requests", groupKey: "business", icon: Wrench },
     ],
   },
   {
@@ -58,7 +57,6 @@ export const SIDEBAR_NAV_GROUPS: Array<{
     items: [
       { id: "packages", groupKey: "platform", icon: Package },
       { id: "features", groupKey: "platform", icon: SlidersHorizontal },
-      { id: "deployments", groupKey: "platform", icon: Rocket },
       { id: "media", groupKey: "platform", icon: ImageIcon },
     ],
   },
@@ -75,7 +73,6 @@ export const SIDEBAR_NAV_GROUPS: Array<{
     items: [
       { id: "users", groupKey: "administration", icon: Users },
       { id: "roles", groupKey: "administration", icon: ShieldAlert },
-      { id: "tickets", groupKey: "administration", icon: LifeBuoy },
     ],
   },
   {

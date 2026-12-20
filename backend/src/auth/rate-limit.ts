@@ -14,6 +14,7 @@ export interface RateLimitPolicy {
     | "login"
     | "forgot_password"
     | "reset_password"
+    | "mfa_enroll"
     | "mfa_verify"
     | "media_upload"
     | "store_write"
@@ -27,6 +28,7 @@ export const RATE_LIMIT_POLICIES: Record<RateLimitPolicy["scope"], RateLimitPoli
   login: { scope: "login", limit: 5, windowMs: 15 * 60 * 1000 },
   forgot_password: { scope: "forgot_password", limit: 3, windowMs: 15 * 60 * 1000 },
   reset_password: { scope: "reset_password", limit: 5, windowMs: 15 * 60 * 1000 },
+  mfa_enroll: { scope: "mfa_enroll", limit: 5, windowMs: 10 * 60 * 1000 },
   mfa_verify: { scope: "mfa_verify", limit: 5, windowMs: 10 * 60 * 1000 },
   media_upload: { scope: "media_upload", limit: 30, windowMs: 5 * 60 * 1000 },
   store_write: { scope: "store_write", limit: 120, windowMs: 60 * 1000 },

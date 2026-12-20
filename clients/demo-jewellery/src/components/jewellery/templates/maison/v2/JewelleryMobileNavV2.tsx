@@ -1,17 +1,18 @@
-﻿"use client";
+"use client";
 
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, LayoutGrid, MessageCircle, Search, Sparkles } from "lucide-react";
 import { useBrand, useFeatures } from "@/components/shared/providers/PlatformProvider";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import { useStore } from "@/components/shared/providers/StoreProvider";
 import { useJewelleryLocale } from "@/components/jewellery/shared/JewelleryLocaleContext";
 import { buildGeneralWhatsAppUrl, cn } from "@/lib/utils";
 
 export function JewelleryMobileNavV2() {
   const pathname = usePathname();
-  const { brand } = useBrand();
+  const { brand, isDemoMode } = useBrand();
   const { hasFeature } = useFeatures();
   const { openSearch } = useStore();
   const { copy } = useJewelleryLocale();
@@ -41,7 +42,7 @@ export function JewelleryMobileNavV2() {
         </Link>
 
         <Link
-          href="/collections/all"
+          href={buildCollectionHref("all", { isDemoMode })}
           className={cn(
             "flex flex-col items-center justify-center gap-1 py-1 text-[10px] tracking-wider uppercase",
             pathname.startsWith("/collections") ? "text-gold-light font-semibold" : "text-ivory/75"

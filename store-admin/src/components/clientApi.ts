@@ -22,6 +22,18 @@ export function getCsrfToken(): string {
   return inMemoryCsrfToken;
 }
 
+export function resolveApiUrl(pathOrUrl: string): string {
+  if (/^https?:\/\//i.test(pathOrUrl)) {
+    return pathOrUrl;
+  }
+  const base = (process.env.NEXT_PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "");
+  if (!base) {
+    return pathOrUrl;
+  }
+  const normalizedPath = pathOrUrl.startsWith("/") ? pathOrUrl : `/${pathOrUrl}`;
+  return `${base}${normalizedPath}`;
+}
+
 export async function adminApiFetch<T = Record<string, unknown>>(
   url: string,
   options: RequestInit = {}
@@ -38,10 +50,10 @@ export async function adminApiFetch<T = Record<string, unknown>>(
     }
   }
 
-  const res = await fetch(url, {
+  const res = await fetch(resolveApiUrl(url), {
     ...options,
     headers,
-    credentials: "same-origin",
+    credentials: "include",
   });
 
   const data = (await res.json().catch(() => ({}))) as T;
@@ -86,11 +98,11 @@ export async function uploadTenantMedia(
     "x-csrf-token": getCsrfToken(),
   });
 
-  const putRes = await fetch(grantRes.data.uploadUrl, {
+  const putRes = await fetch(resolveApiUrl(grantRes.data.uploadUrl), {
     method: "PUT",
     headers,
     body: file,
-    credentials: "same-origin",
+    credentials: "include",
   });
 
   const putBody = (await putRes.json().catch(() => ({}))) as { error?: string; r2Key?: string };

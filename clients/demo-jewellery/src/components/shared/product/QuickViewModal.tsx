@@ -7,13 +7,14 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Heart, MessageCircle, ShoppingBag, X, Check } from "lucide-react";
 import { useStore } from "@/components/shared/providers/StoreProvider";
 import { useBrand } from "@/components/shared/providers/PlatformProvider";
+import { buildCareHref, buildProductHref } from "@/lib/routing/storefront-routes";
 import { buildProductWhatsAppUrl, cn, formatINR } from "@/lib/utils";
 import { Button } from "@/components/shared/ui/Button";
 import type { Product } from "@/types";
 
 function QuickViewContent({ product, onClose }: { product: Product; onClose: () => void }) {
   const { addToCart, isInWishlist, toggleWishlist, isHydrated } = useStore();
-  const { brand } = useBrand();
+  const { brand, isDemoMode } = useBrand();
   const [selectedColor, setSelectedColor] = useState(product.colors[0]);
   const [selectedSize, setSelectedSize] = useState(product.sizes[0]);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
@@ -154,7 +155,7 @@ function QuickViewContent({ product, onClose }: { product: Product; onClose: () 
                 Size: <span className="text-muted-text font-normal">{selectedSize}</span>
               </p>
               <Link
-                href="/care/size-guide"
+                href={buildCareHref("size-guide", { isDemoMode })}
                 onClick={onClose}
                 className="text-burgundy text-[10px] tracking-[0.18em] uppercase underline-offset-4 hover:underline"
               >
@@ -232,7 +233,7 @@ function QuickViewContent({ product, onClose }: { product: Product; onClose: () 
 
           <div className="pt-1 text-center">
             <Link
-              href={`/products/${product.slug}`}
+              href={buildProductHref(product.slug, { isDemoMode })}
               onClick={onClose}
               className="text-muted-text hover:text-burgundy text-[11px] tracking-[0.18em] uppercase underline-offset-4 hover:underline"
             >

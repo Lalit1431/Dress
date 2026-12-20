@@ -6,13 +6,14 @@ import { usePathname } from "next/navigation";
 import { Home, LayoutGrid, Heart, ShoppingBag, User, Info, Phone, MessageCircle } from "lucide-react";
 import { useStore } from "@/components/shared/providers/StoreProvider";
 import { useBrand, useFeatures } from "@/components/shared/providers/PlatformProvider";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import { buildGeneralWhatsAppUrl, cn } from "@/lib/utils";
 
 export function MobileBottomNavigation() {
   const pathname = usePathname();
   const { cartCount, wishlistCount, openCart, openWishlist, openAccountModal, isHydrated } =
     useStore();
-  const { brand } = useBrand();
+  const { brand, isDemoMode } = useBrand();
   const { hasFeature } = useFeatures();
 
   const canCart = hasFeature("shoppingCart");
@@ -43,7 +44,7 @@ export function MobileBottomNavigation() {
         </Link>
 
         <Link
-          href="/collections/all"
+          href={buildCollectionHref("all", { isDemoMode })}
           className={cn(
             "flex flex-col items-center justify-center gap-1 py-1 text-[10px] tracking-[0.12em] uppercase",
             pathname.startsWith("/collections") ? "text-burgundy font-semibold" : "text-charcoal/75"

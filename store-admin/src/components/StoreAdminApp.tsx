@@ -2,30 +2,24 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  Boxes,
-  FolderTree,
-  LayoutDashboard,
-  Lock,
   LogOut,
-  Package,
-  Palette,
   Plus,
   Search,
-  Store,
   Trash2,
   Upload,
-  Users,
 } from "lucide-react";
 import { cn, formatINR } from "@/lib/utils";
 import { adminApiFetch, setInMemoryCsrfToken, uploadTenantMedia } from "./clientApi";
-
-type StoreAdminTab =
-  | "overview"
-  | "products"
-  | "categories"
-  | "inventory"
-  | "customization"
-  | "staff";
+import { StoreAdminAuthScreen } from "./StoreAdminAuthScreen";
+import { StoreAdminHeader } from "./dashboard/StoreAdminHeader";
+import { StoreAdminSidebar } from "./dashboard/StoreAdminSidebar";
+import { StoreDashboardOverview } from "./dashboard/StoreDashboardOverview";
+import {
+  getPackageDisplayMeta,
+  type BusinessMode,
+  type DashboardLang,
+  type StoreAdminTab,
+} from "./dashboard/types";
 
 interface StoreSummaryOption {
   tenantId: string;
@@ -39,6 +33,7 @@ interface AdminContextPayload {
   authenticated: boolean;
   needsStoreSelection?: boolean;
   accessMode: "platform_store_admin" | "tenant_custom_domain";
+  trustedHostname?: string | null;
   user?: { id: string; email: string; fullName: string };
   tenant?: {
     id: string;
@@ -46,6 +41,7 @@ interface AdminContextPayload {
     businessName: string;
     industryType: string;
     packageId: string;
+    businessMode?: BusinessMode;
     status: string;
   };
   role?: { id: string; name: string; isConfigurable: boolean };
@@ -123,12 +119,19 @@ export function StoreAdminApp({
   const [loadingCtx, setLoadingCtx] = useState(true);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<StoreAdminTab>("overview");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [lang, setLang] = useState<DashboardLang>("en");
 
   // Auth states
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
-  const [forgotMode, setForgotMode] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "forgot" | "reset">("login");
+  const [resetToken, setResetToken] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [authSubmitting, setAuthSubmitting] = useState(false);
 
   // Module data states
   const [products, setProducts] = useState<AdminProductItem[]>([]);
@@ -150,6 +153,8 @@ export function StoreAdminApp({
   const [prodCode, setProdCode] = useState("");
   const [prodCategoryId, setProdCategoryId] = useState("");
   const [prodPrice, setProdPrice] = useState("24900");
+  const [prodOriginalPrice, setProdOriginalPrice] = useState("");
+  const [prodDescription, setProdDescription] = useState("");
   const [prodSizes, setProdSizes] = useState("S, M, L");
   const [prodColorName, setProdColorName] = useState("Royal Burgundy");
   const [prodColorHex, setProdColorHex] = useState("#651C32");
@@ -157,13 +162,23 @@ export function StoreAdminApp({
   const [prodImages, setProdImages] = useState<Array<{ r2Key: string; url: string }>>([]);
 
   // Category Form
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
   const [catTitle, setCatTitle] = useState("");
   const [catSubtitle, setCatSubtitle] = useState("");
+
+  // Inventory Form & Draft Quantities
+  const [invProductId, setInvProductId] = useState("");
+  const [invSku, setInvSku] = useState("");
+  const [invSize, setInvSize] = useState("Free Size");
+  const [invColorName, setInvColorName] = useState("Gold");
+  const [invQuantity, setInvQuantity] = useState("5");
+  const [invDraftQty, setInvDraftQty] = useState<Record<string, string>>({});
 
   // Customization Form
   const [custBusinessName, setCustBusinessName] = useState("");
   const [custTagline, setCustTagline] = useState("");
   const [custLogoUrl, setCustLogoUrl] = useState("");
+  const [custLogoR2Key, setCustLogoR2Key] = useState("");
   const [custPrimaryColor, setCustPrimaryColor] = useState("#651C32");
   const [custAccentColor, setCustAccentColor] = useState("#C5A46D");
   const [custBgColor, setCustBgColor] = useState("#F9F5EF");
@@ -172,6 +187,9 @@ export function StoreAdminApp({
   const [custJewelleryStyleMode, setCustJewelleryStyleMode] = useState<"both" | "luxury" | "fashion">("both");
   const [custBannerHeadline, setCustBannerHeadline] = useState("");
   const [custWhatsapp, setCustWhatsapp] = useState("");
+  const [custEmail, setCustEmail] = useState("");
+  const [custPhone, setCustPhone] = useState("");
+  const [custAddress, setCustAddress] = useState("");
   const [custSeoDesc, setCustSeoDesc] = useState("");
   const [custShippingNote, setCustShippingNote] = useState("");
 
@@ -204,6 +222,19 @@ export function StoreAdminApp({
   }, [fetchAndApplyContext]);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const modeParam = params.get("mode");
+    const tokenParam = params.get("token");
+    if (modeParam === "reset" || tokenParam) {
+      setAuthMode("reset");
+      if (tokenParam) {
+        setResetToken(tokenParam);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     void Promise.resolve().then(() => fetchAndApplyContext(() => cancelled));
     return () => {
@@ -217,7 +248,34 @@ export function StoreAdminApp({
   const loadTabData = useCallback(
     async (tab: StoreAdminTab, isCancelled: () => boolean = () => false) => {
       if (!ctx?.authenticated || ctx.needsStoreSelection) return;
-      if (tab === "products" && enabledFeatures.has("productManagement")) {
+      if (tab === "overview") {
+        const tasks: Array<Promise<void>> = [];
+        if (enabledFeatures.has("inventoryManagement") && permissions.has("store:inventory:read")) {
+          tasks.push(
+            adminApiFetch<{ items?: AdminInventoryItem[] }>("/api/store-admin/inventory").then(
+              (iRes) => {
+                if (!isCancelled() && iRes.ok && iRes.data.items) {
+                  setInventoryItems(iRes.data.items);
+                }
+              }
+            )
+          );
+        }
+        if (enabledFeatures.has("adminDashboard") && permissions.has("store:memberships:manage")) {
+          tasks.push(
+            adminApiFetch<{
+              staff?: AdminStaffItem[];
+              availableTenantPermissions?: Array<{ id: string; description: string }>;
+            }>("/api/store-admin/staff").then((sRes) => {
+              if (!isCancelled() && sRes.ok) {
+                setStaffList(sRes.data.staff ?? []);
+                setAvailableTenantPerms(sRes.data.availableTenantPermissions ?? []);
+              }
+            })
+          );
+        }
+        await Promise.all(tasks);
+      } else if (tab === "products" && enabledFeatures.has("productManagement")) {
         const qs = new URLSearchParams({
           page: String(prodPage),
           pageSize: "10",
@@ -245,8 +303,23 @@ export function StoreAdminApp({
         const cRes = await adminApiFetch<{ items?: AdminCategoryItem[] }>("/api/store-admin/categories");
         if (!isCancelled() && cRes.ok && cRes.data.items) setCategories(cRes.data.items);
       } else if (tab === "inventory" && enabledFeatures.has("inventoryManagement")) {
-        const iRes = await adminApiFetch<{ items?: AdminInventoryItem[] }>("/api/store-admin/inventory");
-        if (!isCancelled() && iRes.ok && iRes.data.items) setInventoryItems(iRes.data.items);
+        const [iRes, pRes] = await Promise.all([
+          adminApiFetch<{ items?: AdminInventoryItem[] }>("/api/store-admin/inventory"),
+          adminApiFetch<{ items?: AdminProductItem[] }>("/api/store-admin/products?page=1&pageSize=50"),
+        ]);
+        if (isCancelled()) return;
+        if (iRes.ok && iRes.data.items) {
+          setInventoryItems(iRes.data.items);
+          setInvDraftQty(
+            Object.fromEntries(iRes.data.items.map((item) => [item.id, String(item.quantity)]))
+          );
+        }
+        if (pRes.ok && pRes.data.items) {
+          setProducts(pRes.data.items);
+          if (!invProductId && pRes.data.items[0]) {
+            setInvProductId(pRes.data.items[0].id);
+          }
+        }
       } else if (tab === "customization" && enabledFeatures.has("websiteManagement")) {
         const res = await adminApiFetch<{
           customization?: {
@@ -254,6 +327,7 @@ export function StoreAdminApp({
               businessName?: string;
               tagline?: string;
               logoUrl?: string;
+              logoR2Key?: string;
               colors?: { primary?: string; accent?: string; background?: string };
               typography?: { displayFont?: string };
             };
@@ -262,7 +336,13 @@ export function StoreAdminApp({
               jewelleryTemplate?: { styleMode?: "both" | "luxury" | "fashion" };
               basicHero?: { headline?: string };
             };
-            contact: { whatsappNumber?: string };
+            contact: {
+              whatsappNumber?: string;
+              email?: string;
+              phoneNumber?: string;
+              address?: string;
+            };
+            seo?: { description?: string };
             policies: { shippingNote?: string };
           };
         }>("/api/store-admin/customization");
@@ -271,6 +351,7 @@ export function StoreAdminApp({
           setCustBusinessName(c.brand.businessName ?? "");
           setCustTagline(c.brand.tagline ?? "");
           setCustLogoUrl(c.brand.logoUrl ?? "");
+          setCustLogoR2Key(c.brand.logoR2Key ?? "");
           setCustPrimaryColor(c.brand.colors?.primary ?? "#651C32");
           setCustAccentColor(c.brand.colors?.accent ?? "#C5A46D");
           setCustBgColor(c.brand.colors?.background ?? "#F9F5EF");
@@ -288,6 +369,10 @@ export function StoreAdminApp({
           );
           setCustBannerHeadline(c.homepage.basicHero?.headline ?? "");
           setCustWhatsapp(c.contact.whatsappNumber ?? "");
+          setCustEmail(c.contact.email ?? "");
+          setCustPhone(c.contact.phoneNumber ?? "");
+          setCustAddress(c.contact.address ?? "");
+          setCustSeoDesc(c.seo?.description ?? "");
           setCustShippingNote(c.policies.shippingNote ?? "");
         }
       } else if (tab === "staff" && permissions.has("store:memberships:manage")) {
@@ -306,6 +391,19 @@ export function StoreAdminApp({
   );
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const modeParam = params.get("mode");
+    const tokenParam = params.get("token");
+    if (modeParam === "reset" || tokenParam) {
+      setAuthMode("reset");
+      if (tokenParam) {
+        setResetToken(tokenParam);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     void Promise.resolve().then(() => loadTabData(activeTab, () => cancelled));
     return () => {
@@ -316,30 +414,88 @@ export function StoreAdminApp({
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
-    if (forgotMode) {
-      const res = await adminApiFetch<{ message?: string; error?: string }>("/api/auth/forgot-password", {
-        method: "POST",
-        body: JSON.stringify({ email: loginEmail }),
-      });
-      setStatusMessage(res.data.message ?? res.data.error ?? "Request submitted.");
+    setStatusMessage(null);
+
+    if (authMode === "forgot") {
+      setAuthSubmitting(true);
+      try {
+        const res = await adminApiFetch<{ message?: string; error?: string }>("/api/auth/forgot-password", {
+          method: "POST",
+          body: JSON.stringify({ email: loginEmail.trim() }),
+        });
+        if (!res.ok) {
+          setAuthError(res.data.error ?? "Unable to process password reset request.");
+          return;
+        }
+        setStatusMessage(
+          res.data.message ??
+            "If an account exists for this email, password reset instructions have been sent."
+        );
+      } finally {
+        setAuthSubmitting(false);
+      }
       return;
     }
 
-    const res = await adminApiFetch<{ error?: string; csrfToken?: string }>("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({
-        email: loginEmail,
-        password: loginPassword,
-        portal: "store_admin",
-      }),
-    });
-    if (!res.ok) {
-      setAuthError(res.data.error ?? "Sign-in failed.");
+    if (authMode === "reset") {
+      if (!resetToken.trim() || newPassword.length < 8) {
+        setAuthError("A valid reset token and a new password (min 8 characters) are required.");
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        setAuthError("New password and confirmation do not match.");
+        return;
+      }
+      setAuthSubmitting(true);
+      try {
+        const res = await adminApiFetch<{ ok?: boolean; message?: string; error?: string }>(
+          "/api/auth/reset-password",
+          {
+            method: "POST",
+            body: JSON.stringify({
+              token: resetToken.trim(),
+              newPassword,
+            }),
+          }
+        );
+        if (!res.ok) {
+          setAuthError(res.data.error ?? "Invalid or expired password reset link.");
+          return;
+        }
+        setResetToken("");
+        setNewPassword("");
+        setConfirmPassword("");
+        setAuthMode("login");
+        setStatusMessage(res.data.message ?? "Password updated. Please sign in.");
+        if (typeof window !== "undefined" && window.location.search) {
+          window.history.replaceState({}, "", window.location.pathname);
+        }
+      } finally {
+        setAuthSubmitting(false);
+      }
       return;
     }
-    if (res.data.csrfToken) setInMemoryCsrfToken(res.data.csrfToken);
-    setLoginPassword("");
-    await loadContext();
+
+    setAuthSubmitting(true);
+    try {
+      const res = await adminApiFetch<{ error?: string; csrfToken?: string }>("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email: loginEmail,
+          password: loginPassword,
+          portal: "store_admin",
+        }),
+      });
+      if (!res.ok) {
+        setAuthError(res.data.error ?? "Sign-in failed.");
+        return;
+      }
+      if (res.data.csrfToken) setInMemoryCsrfToken(res.data.csrfToken);
+      setLoginPassword("");
+      await loadContext();
+    } finally {
+      setAuthSubmitting(false);
+    }
   };
 
   const handleSelectStore = async (tenantId: string) => {
@@ -363,11 +519,19 @@ export function StoreAdminApp({
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
+    const parsedOriginalPrice = prodOriginalPrice.trim()
+      ? Number(prodOriginalPrice.trim())
+      : null;
     const payload = {
       name: prodName,
       code: prodCode,
       categoryId: prodCategoryId,
       priceInr: Number(prodPrice),
+      originalPriceInr:
+        parsedOriginalPrice !== null && Number.isFinite(parsedOriginalPrice)
+          ? parsedOriginalPrice
+          : null,
+      shortDescription: prodDescription,
       sizes: prodSizes.split(",").map((s) => s.trim()).filter(Boolean),
       colors: [{ name: prodColorName, hex: prodColorHex }],
       initialStock: Number(prodStock),
@@ -389,6 +553,8 @@ export function StoreAdminApp({
       setEditingProdId(null);
       setProdName("");
       setProdCode("");
+      setProdOriginalPrice("");
+      setProdDescription("");
       setProdImages([]);
       await loadTabData("products");
     }
@@ -422,54 +588,29 @@ export function StoreAdminApp({
 
   if (!ctx?.authenticated) {
     return (
-      <section className="mx-auto max-w-md px-6 py-16">
-        <div className="border border-gold/30 bg-white p-8 shadow-sm">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-burgundy">
-            {initialAccessMode === "tenant_custom_domain" ? "Store Admin (/admin)" : "Platform Store Portal (/store-admin)"}
-          </p>
-          <h1 className="mt-2 font-display text-2xl text-charcoal">
-            {forgotMode ? "Reset Store Password" : "Sign in to Store Admin"}
-          </h1>
-          <form onSubmit={handleSignIn} className="mt-6 space-y-4">
-            <input
-              type="email"
-              required
-              value={loginEmail}
-              onChange={(e) => setLoginEmail(e.target.value)}
-              placeholder="Staff / Owner Email"
-              className="w-full border border-gold/40 bg-ivory px-3 py-2.5 text-sm"
-            />
-            {!forgotMode ? (
-              <input
-                type="password"
-                required
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                placeholder="Password"
-                className="w-full border border-gold/40 bg-ivory px-3 py-2.5 text-sm"
-              />
-            ) : null}
-            {authError ? <p className="text-xs text-red-700">{authError}</p> : null}
-            {statusMessage ? <p className="text-xs text-burgundy">{statusMessage}</p> : null}
-            <button
-              type="submit"
-              className="w-full cursor-pointer bg-burgundy px-4 py-2.5 text-xs font-medium uppercase tracking-[0.18em] text-ivory hover:bg-deep-burgundy"
-            >
-              {forgotMode ? "Send Reset Link" : "Sign In"}
-            </button>
-          </form>
-          <button
-            type="button"
-            onClick={() => {
-              setForgotMode((prev) => !prev);
-              setAuthError(null);
-            }}
-            className="mt-4 cursor-pointer text-xs text-burgundy underline"
-          >
-            {forgotMode ? "Back to Sign In" : "Forgot password?"}
-          </button>
-        </div>
-      </section>
+      <StoreAdminAuthScreen
+        initialAccessMode={initialAccessMode}
+        authMode={authMode}
+        loginEmail={loginEmail}
+        loginPassword={loginPassword}
+        resetToken={resetToken}
+        newPassword={newPassword}
+        confirmPassword={confirmPassword}
+        authError={authError}
+        statusMessage={statusMessage}
+        authSubmitting={authSubmitting}
+        onLoginEmailChange={setLoginEmail}
+        onLoginPasswordChange={setLoginPassword}
+        onResetTokenChange={setResetToken}
+        onNewPasswordChange={setNewPassword}
+        onConfirmPasswordChange={setConfirmPassword}
+        onSwitchMode={(mode) => {
+          setAuthMode(mode);
+          setAuthError(null);
+          setStatusMessage(null);
+        }}
+        onSubmit={handleSignIn}
+      />
     );
   }
 
@@ -513,141 +654,122 @@ export function StoreAdminApp({
     );
   }
 
-  const navItems: Array<{
-    id: StoreAdminTab;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-    allowed: boolean;
-  }> = [
-    { id: "overview", label: "Overview", icon: LayoutDashboard, allowed: true },
-    {
-      id: "products",
-      label: "Products",
-      icon: Package,
-      allowed: enabledFeatures.has("productManagement") && permissions.has("store:products:read"),
-    },
-    {
-      id: "categories",
-      label: "Categories",
-      icon: FolderTree,
-      allowed: enabledFeatures.has("categoryManagement") && permissions.has("store:categories:read"),
-    },
-    {
-      id: "inventory",
-      label: "Inventory",
-      icon: Boxes,
-      allowed: enabledFeatures.has("inventoryManagement") && permissions.has("store:inventory:read"),
-    },
-    {
-      id: "customization",
-      label: "Customization",
-      icon: Palette,
-      allowed: enabledFeatures.has("websiteManagement") && permissions.has("store:settings:read"),
-    },
-    {
-      id: "staff",
-      label: "Staff & RBAC",
-      icon: Users,
-      allowed: enabledFeatures.has("adminDashboard") && permissions.has("store:memberships:manage"),
-    },
-  ];
+  const allowedTabs: Record<StoreAdminTab, boolean> = {
+    overview: true,
+    products: enabledFeatures.has("productManagement") && permissions.has("store:products:read"),
+    categories: enabledFeatures.has("categoryManagement") && permissions.has("store:categories:read"),
+    inventory: enabledFeatures.has("inventoryManagement") && permissions.has("store:inventory:read"),
+    customization: enabledFeatures.has("websiteManagement") && permissions.has("store:settings:read"),
+    staff: enabledFeatures.has("adminDashboard") && permissions.has("store:memberships:manage"),
+  };
+
+  const packageMeta = getPackageDisplayMeta(ctx.tenant.packageId);
+  const businessMode: BusinessMode = ctx.tenant.businessMode ?? "catalogue_whatsapp";
+  const orderManagementEnabled =
+    businessMode === "ecommerce" && enabledFeatures.has("orderManagement");
+  const salesAnalyticsEnabled =
+    businessMode === "ecommerce" && enabledFeatures.has("salesAnalytics");
+  const domainLabel =
+    ctx.accessMode === "tenant_custom_domain" && ctx.trustedHostname
+      ? ctx.trustedHostname
+      : `${ctx.tenant.slug}.webbharari.in`;
+  const websiteUrl =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1" ||
+      window.location.hostname.endsWith(".localhost"))
+      ? `http://${ctx.tenant.slug}.localhost:3000`
+      : `https://${domainLabel}`;
+
+  const toggleTheme = () => {
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.toggle("dark");
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-ivory-muted/40 py-8">
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
-        {/* Top Store Header & Store Switcher */}
-        <header className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-gold/30 bg-white px-6 py-4">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.26em] text-burgundy">
-              {ctx.accessMode === "tenant_custom_domain" ? "Custom Domain Admin" : "Platform Store Admin"} ·{" "}
-              {ctx.tenant.packageId.toUpperCase()} Package · {ctx.role?.name}
-            </p>
-            <h1 className="font-display text-2xl text-charcoal">{ctx.tenant.businessName}</h1>
-          </div>
+    <div className="flex min-h-[100dvh] w-full overflow-x-hidden bg-[#F8FAFC] font-[family-name:var(--font-admin-sans)] text-[#0F172A] antialiased dark:bg-[#0B1120] dark:text-[#F8FAFC]">
+      <StoreAdminSidebar
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        onLogout={handleLogout}
+        collapsed={sidebarCollapsed}
+        mobileOpen={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
+        lang={lang}
+        businessName={ctx.tenant.businessName}
+        domainLabel={domainLabel}
+        lowStockCount={ctx.summary?.lowStockCount ?? 0}
+        orderCount={ctx.summary?.orderCount ?? 0}
+        allowedTabs={allowedTabs}
+        ordersEnabled={orderManagementEnabled}
+      />
 
-          <div className="flex flex-wrap items-center gap-3">
-            {ctx.accessMode === "platform_store_admin" && (ctx.stores?.length ?? 0) > 1 ? (
-              <label className="flex items-center gap-2 text-xs">
-                <Store className="h-4 w-4 text-burgundy" />
-                <select
-                  aria-label="Switch store"
-                  value={ctx.tenant.id}
-                  onChange={(e) => handleSelectStore(e.target.value)}
-                  className="border border-gold/40 bg-ivory px-2.5 py-1.5 text-xs"
-                >
-                  {ctx.stores?.map((s) => (
-                    <option key={s.tenantId} value={s.tenantId}>
-                      {s.businessName} ({s.roleId})
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex cursor-pointer items-center gap-1.5 border border-gold/40 px-3 py-1.5 text-xs hover:border-burgundy"
-            >
-              <LogOut className="h-3.5 w-3.5" /> Sign Out
-            </button>
-          </div>
-        </header>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <StoreAdminHeader
+          activeTab={activeTab}
+          lang={lang}
+          onToggleLang={() => setLang((prev) => (prev === "en" ? "mr" : "en"))}
+          onToggleTheme={toggleTheme}
+          sidebarCollapsed={sidebarCollapsed}
+          onToggleSidebarCollapse={() => setSidebarCollapsed((prev) => !prev)}
+          onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+          businessName={ctx.tenant.businessName}
+          planLabel={packageMeta.label}
+          websiteUrl={websiteUrl}
+          userFullName={ctx.user?.fullName || ctx.user?.email || "Store Owner"}
+          roleName={ctx.role?.name || "Store Member"}
+          showStoreSwitcher={
+            ctx.accessMode === "platform_store_admin" && (ctx.stores?.length ?? 0) > 1
+          }
+          currentTenantId={ctx.tenant.id}
+          stores={ctx.stores ?? []}
+          onSelectStore={handleSelectStore}
+        />
 
-        {statusMessage ? (
-          <div className="mb-4 flex items-center justify-between border border-gold/40 bg-white px-4 py-2.5 text-xs text-burgundy">
-            <span>{statusMessage}</span>
-            <button type="button" onClick={() => setStatusMessage(null)} className="cursor-pointer underline">
-              Dismiss
-            </button>
-          </div>
-        ) : null}
+        <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-4 p-4 lg:p-6">
+          {statusMessage ? (
+            <div className="flex items-center justify-between rounded-[8px] border border-[#F97316]/30 bg-[#FFEDD5] px-4 py-2.5 text-[13px] text-[#0F172A]">
+              <span>{statusMessage}</span>
+              <button
+                type="button"
+                onClick={() => setStatusMessage(null)}
+                className="cursor-pointer font-medium underline"
+              >
+                Dismiss
+              </button>
+            </div>
+          ) : null}
 
-        <div className="grid gap-6 lg:grid-cols-12">
-          <aside className="lg:col-span-3">
-            <nav aria-label="Store Admin navigation" className="border border-gold/25 bg-white p-2">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    disabled={!item.allowed}
-                    onClick={() => setActiveTab(item.id)}
-                    className={cn(
-                      "flex w-full items-center justify-between px-4 py-3 text-left text-xs font-medium uppercase tracking-[0.14em]",
-                      activeTab === item.id ? "bg-burgundy text-ivory" : "text-charcoal hover:bg-ivory",
-                      !item.allowed && "cursor-not-allowed opacity-45"
-                    )}
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <Icon className="h-4 w-4" />
-                      {item.label}
-                    </span>
-                    {!item.allowed ? <Lock className="h-3.5 w-3.5" /> : null}
-                  </button>
-                );
-              })}
-            </nav>
-          </aside>
-
-          <section className="space-y-6 lg:col-span-9">
+          <section className="space-y-6">
             {activeTab === "overview" ? (
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div className="border border-gold/25 bg-white p-5">
-                  <p className="text-[10px] uppercase tracking-[0.2em] text-muted-text">Products</p>
-                  <p className="mt-2 font-display text-3xl text-charcoal">
-                    {ctx.summary?.activeProductCount ?? 0} / {ctx.summary?.productCount ?? 0}
-                  </p>
-                </div>
-                <div className="border border-gold/25 bg-white p-5">
-                  <p className="text-[10px] uppercase tracking-[0.2em] text-muted-text">Categories</p>
-                  <p className="mt-2 font-display text-3xl text-charcoal">{ctx.summary?.categoryCount ?? 0}</p>
-                </div>
-                <div className="border border-gold/25 bg-white p-5">
-                  <p className="text-[10px] uppercase tracking-[0.2em] text-muted-text">Low Stock Alerts</p>
-                  <p className="mt-2 font-display text-3xl text-burgundy">{ctx.summary?.lowStockCount ?? 0}</p>
-                </div>
-              </div>
+              <StoreDashboardOverview
+                lang={lang}
+                businessName={ctx.tenant.businessName}
+                packageId={ctx.tenant.packageId}
+                businessMode={businessMode}
+                tenantStatus={ctx.tenant.status}
+                domainLabel={domainLabel}
+                websiteUrl={websiteUrl}
+                summary={
+                  ctx.summary ?? {
+                    productCount: 0,
+                    activeProductCount: 0,
+                    categoryCount: 0,
+                    lowStockCount: 0,
+                    outOfStockCount: 0,
+                    orderCount: 0,
+                  }
+                }
+                inventoryItems={inventoryItems}
+                staffCount={allowedTabs.staff ? staffList.length : null}
+                canAddProduct={allowedTabs.products && permissions.has("store:products:write")}
+                canAddCategory={allowedTabs.categories && permissions.has("store:categories:write")}
+                canManageInventory={allowedTabs.inventory}
+                salesAnalyticsEnabled={salesAnalyticsEnabled}
+                orderManagementEnabled={orderManagementEnabled}
+                onSelectTab={setActiveTab}
+              />
             ) : null}
 
             {activeTab === "products" ? (
@@ -688,6 +810,19 @@ export function StoreAdminApp({
                       value={prodPrice}
                       onChange={(e) => setProdPrice(e.target.value)}
                       placeholder="Price (INR)"
+                      className="border border-gold/40 px-3 py-2 text-xs"
+                    />
+                    <input
+                      type="number"
+                      value={prodOriginalPrice}
+                      onChange={(e) => setProdOriginalPrice(e.target.value)}
+                      placeholder="Original Price (INR, optional)"
+                      className="border border-gold/40 px-3 py-2 text-xs"
+                    />
+                    <input
+                      value={prodDescription}
+                      onChange={(e) => setProdDescription(e.target.value)}
+                      placeholder="Short Description"
                       className="border border-gold/40 px-3 py-2 text-xs"
                     />
                     <input
@@ -749,6 +884,22 @@ export function StoreAdminApp({
                       >
                         <Plus className="h-3.5 w-3.5" /> {editingProdId ? "Update Product" : "Create Product"}
                       </button>
+                      {editingProdId ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingProdId(null);
+                            setProdName("");
+                            setProdCode("");
+                            setProdOriginalPrice("");
+                            setProdDescription("");
+                            setProdImages([]);
+                          }}
+                          className="cursor-pointer border border-gold/40 px-4 py-2 text-xs uppercase tracking-wider text-charcoal"
+                        >
+                          Cancel Edit
+                        </button>
+                      ) : null}
                     </div>
                   </form>
                 ) : null}
@@ -787,6 +938,29 @@ export function StoreAdminApp({
                           <div className="flex gap-2">
                             <button
                               type="button"
+                              onClick={() => {
+                                setEditingProdId(p.id);
+                                setProdName(p.name);
+                                setProdCode(p.code);
+                                setProdCategoryId(p.categoryId);
+                                setProdPrice(String(p.priceInr));
+                                setProdOriginalPrice(
+                                  p.originalPriceInr !== null ? String(p.originalPriceInr) : ""
+                                );
+                                setProdDescription(p.shortDescription ?? "");
+                                setProdSizes(p.sizes.join(", ") || "Free Size");
+                                setProdColorName(p.colors[0]?.name ?? "Gold");
+                                setProdColorHex(p.colors[0]?.hex ?? "#C5A059");
+                                setProdImages(
+                                  p.images.map((img) => ({ r2Key: img.r2Key, url: img.url }))
+                                );
+                              }}
+                              className="cursor-pointer border border-gold/40 px-2.5 py-1"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
                               onClick={async () => {
                                 await adminApiFetch(`/api/store-admin/products/${p.id}`, {
                                   method: "PATCH",
@@ -823,12 +997,24 @@ export function StoreAdminApp({
                   <form
                     onSubmit={async (e) => {
                       e.preventDefault();
-                      const res = await adminApiFetch("/api/store-admin/categories", {
-                        method: "POST",
-                        body: JSON.stringify({ title: catTitle, subtitle: catSubtitle }),
-                      });
-                      setStatusMessage(res.ok ? "Category created." : "Failed to create category.");
+                      const res = editingCatId
+                        ? await adminApiFetch(`/api/store-admin/categories/${editingCatId}`, {
+                            method: "PATCH",
+                            body: JSON.stringify({ title: catTitle, subtitle: catSubtitle }),
+                          })
+                        : await adminApiFetch("/api/store-admin/categories", {
+                            method: "POST",
+                            body: JSON.stringify({ title: catTitle, subtitle: catSubtitle }),
+                          });
+                      setStatusMessage(
+                        res.ok
+                          ? editingCatId
+                            ? "Category updated."
+                            : "Category created."
+                          : "Failed to save category."
+                      );
                       if (res.ok) {
+                        setEditingCatId(null);
                         setCatTitle("");
                         setCatSubtitle("");
                         await loadTabData("categories");
@@ -850,30 +1036,69 @@ export function StoreAdminApp({
                       className="border border-gold/40 px-3 py-2 text-xs"
                     />
                     <button type="submit" className="cursor-pointer bg-burgundy px-4 py-2 text-xs uppercase text-ivory">
-                      Add Category
+                      {editingCatId ? "Update Category" : "Add Category"}
                     </button>
+                    {editingCatId ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingCatId(null);
+                          setCatTitle("");
+                          setCatSubtitle("");
+                        }}
+                        className="cursor-pointer border border-gold/40 px-3 py-2 text-xs uppercase text-charcoal"
+                      >
+                        Cancel
+                      </button>
+                    ) : null}
                   </form>
                 ) : null}
                 <ul className="divide-y divide-gold/20 text-xs">
                   {categories.map((c) => (
-                    <li key={c.id} className="flex items-center justify-between py-2.5">
+                    <li key={c.id} className="flex items-center justify-between gap-3 py-2.5">
                       <span>
-                        <strong>{c.title}</strong> ({c.slug})
+                        <strong>{c.title}</strong> ({c.slug}) · {c.isActive ? "Active" : "Hidden"}
                       </span>
                       {permissions.has("store:categories:write") ? (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const res = await adminApiFetch<{ error?: string }>(`/api/store-admin/categories/${c.id}`, {
-                              method: "DELETE",
-                            });
-                            if (!res.ok) setStatusMessage(res.data.error ?? "Delete blocked.");
-                            await loadTabData("categories");
-                          }}
-                          className="cursor-pointer text-red-700"
-                        >
-                          Delete
-                        </button>
+                        <div className="flex gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingCatId(c.id);
+                              setCatTitle(c.title);
+                              setCatSubtitle(c.subtitle ?? "");
+                            }}
+                            className="cursor-pointer text-charcoal underline"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await adminApiFetch(`/api/store-admin/categories/${c.id}`, {
+                                method: "PATCH",
+                                body: JSON.stringify({ isActive: !c.isActive }),
+                              });
+                              await loadTabData("categories");
+                            }}
+                            className="cursor-pointer text-burgundy"
+                          >
+                            {c.isActive ? "Hide" : "Activate"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await adminApiFetch<{ error?: string }>(`/api/store-admin/categories/${c.id}`, {
+                                method: "DELETE",
+                              });
+                              if (!res.ok) setStatusMessage(res.data.error ?? "Delete blocked.");
+                              await loadTabData("categories");
+                            }}
+                            className="cursor-pointer text-red-700"
+                          >
+                            Delete
+                          </button>
+                        </div>
                       ) : null}
                     </li>
                   ))}
@@ -882,11 +1107,84 @@ export function StoreAdminApp({
             ) : null}
 
             {activeTab === "inventory" ? (
-              <div className="border border-gold/25 bg-white p-6">
-                <h2 className="mb-4 font-display text-lg text-charcoal">SKU Inventory</h2>
+              <div className="space-y-6 border border-gold/25 bg-white p-6">
+                <h2 className="font-display text-lg text-charcoal">SKU Inventory</h2>
+                {permissions.has("store:inventory:write") && products.length > 0 ? (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const res = await adminApiFetch<{ error?: string }>("/api/store-admin/inventory", {
+                        method: "POST",
+                        body: JSON.stringify({
+                          productId: invProductId || products[0]?.id,
+                          sku: invSku,
+                          size: invSize,
+                          colorName: invColorName,
+                          quantity: Number(invQuantity),
+                        }),
+                      });
+                      setStatusMessage(
+                        res.ok ? "Variant SKU added." : res.data.error ?? "Failed to create SKU."
+                      );
+                      if (res.ok) {
+                        setInvSku("");
+                        await loadTabData("inventory");
+                      }
+                    }}
+                    className="grid gap-3 border border-gold/25 bg-ivory/40 p-4 sm:grid-cols-5"
+                  >
+                    <select
+                      value={invProductId || products[0]?.id || ""}
+                      onChange={(e) => setInvProductId(e.target.value)}
+                      className="border border-gold/40 bg-white px-3 py-2 text-xs"
+                    >
+                      {products.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      required
+                      value={invSku}
+                      onChange={(e) => setInvSku(e.target.value)}
+                      placeholder="New SKU Code"
+                      className="border border-gold/40 bg-white px-3 py-2 text-xs"
+                    />
+                    <input
+                      value={invSize}
+                      onChange={(e) => setInvSize(e.target.value)}
+                      placeholder="Size (e.g. Free Size)"
+                      className="border border-gold/40 bg-white px-3 py-2 text-xs"
+                    />
+                    <input
+                      value={invColorName}
+                      onChange={(e) => setInvColorName(e.target.value)}
+                      placeholder="Colour (e.g. Gold)"
+                      className="border border-gold/40 bg-white px-3 py-2 text-xs"
+                    />
+                    <div className="flex gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        required
+                        value={invQuantity}
+                        onChange={(e) => setInvQuantity(e.target.value)}
+                        placeholder="Qty"
+                        className="w-20 border border-gold/40 bg-white px-3 py-2 text-xs"
+                      />
+                      <button
+                        type="submit"
+                        className="cursor-pointer bg-burgundy px-3 py-2 text-xs uppercase text-ivory"
+                      >
+                        Add SKU
+                      </button>
+                    </div>
+                  </form>
+                ) : null}
                 <div className="divide-y divide-gold/20 text-xs">
                   {inventoryItems.map((item) => (
-                    <div key={item.id} className="flex items-center justify-between py-3">
+                    <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                       <div>
                         <p className="font-medium text-charcoal">
                           {item.productName} · {item.sku}
@@ -898,19 +1196,62 @@ export function StoreAdminApp({
                       <div className="flex items-center gap-2">
                         <span className="font-semibold">{item.quantity} in stock</span>
                         {permissions.has("store:inventory:write") ? (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await adminApiFetch("/api/store-admin/inventory", {
-                                method: "PATCH",
-                                body: JSON.stringify({ id: item.id, quantity: item.quantity + 1 }),
-                              });
-                              await loadTabData("inventory");
-                            }}
-                            className="cursor-pointer border border-gold/40 px-2 py-1"
-                          >
-                            +1
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const nextQty = Math.max(0, item.quantity - 1);
+                                await adminApiFetch("/api/store-admin/inventory", {
+                                  method: "PATCH",
+                                  body: JSON.stringify({ id: item.id, quantity: nextQty }),
+                                });
+                                await loadTabData("inventory");
+                              }}
+                              className="cursor-pointer border border-gold/40 px-2 py-1"
+                            >
+                              -1
+                            </button>
+                            <input
+                              type="number"
+                              min={0}
+                              aria-label={`Quantity for ${item.sku}`}
+                              value={invDraftQty[item.id] ?? String(item.quantity)}
+                              onChange={(e) =>
+                                setInvDraftQty((prev) => ({ ...prev, [item.id]: e.target.value }))
+                              }
+                              className="w-16 border border-gold/40 px-2 py-1 text-center text-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const parsed = Math.max(
+                                  0,
+                                  Math.round(Number(invDraftQty[item.id] ?? item.quantity))
+                                );
+                                await adminApiFetch("/api/store-admin/inventory", {
+                                  method: "PATCH",
+                                  body: JSON.stringify({ id: item.id, quantity: parsed }),
+                                });
+                                await loadTabData("inventory");
+                              }}
+                              className="cursor-pointer border border-burgundy/40 bg-ivory px-2 py-1 text-burgundy"
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await adminApiFetch("/api/store-admin/inventory", {
+                                  method: "PATCH",
+                                  body: JSON.stringify({ id: item.id, quantity: item.quantity + 1 }),
+                                });
+                                await loadTabData("inventory");
+                              }}
+                              className="cursor-pointer border border-gold/40 px-2 py-1"
+                            >
+                              +1
+                            </button>
+                          </>
                         ) : null}
                       </div>
                     </div>
@@ -930,6 +1271,7 @@ export function StoreAdminApp({
                         businessName: custBusinessName,
                         tagline: custTagline,
                         logoUrl: custLogoUrl,
+                        ...(custLogoR2Key ? { logoR2Key: custLogoR2Key } : {}),
                         colors: {
                           primary: custPrimaryColor,
                           accent: custAccentColor,
@@ -944,7 +1286,12 @@ export function StoreAdminApp({
                         },
                         basicHero: { headline: custBannerHeadline },
                       },
-                      contact: { whatsappNumber: custWhatsapp },
+                      contact: {
+                        whatsappNumber: custWhatsapp,
+                        email: custEmail,
+                        phoneNumber: custPhone,
+                        address: custAddress,
+                      },
                       seo: { description: custSeoDesc },
                       policies: { shippingNote: custShippingNote },
                     }),
@@ -968,12 +1315,35 @@ export function StoreAdminApp({
                   placeholder="Tagline"
                   className="border border-gold/40 px-3 py-2 text-xs"
                 />
-                <input
-                  value={custLogoUrl}
-                  onChange={(e) => setCustLogoUrl(e.target.value)}
-                  placeholder="Logo URL"
-                  className="border border-gold/40 px-3 py-2 text-xs"
-                />
+                <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+                  <input
+                    value={custLogoUrl}
+                    onChange={(e) => setCustLogoUrl(e.target.value)}
+                    placeholder="Logo URL"
+                    className="flex-1 border border-gold/40 px-3 py-2 text-xs"
+                  />
+                  <label className="flex cursor-pointer items-center gap-1.5 border border-dashed border-gold/50 px-3 py-2 text-xs">
+                    <Upload className="h-3.5 w-3.5 text-burgundy" />
+                    <span>Upload Logo</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (ev) => {
+                        const file = ev.target.files?.[0];
+                        if (!file) return;
+                        const up = await uploadTenantMedia("branding", file);
+                        if (up.ok && up.publicUrl) {
+                          setCustLogoUrl(up.publicUrl);
+                          setCustLogoR2Key(up.r2Key ?? "");
+                          setStatusMessage("Logo uploaded. Save customization to apply.");
+                        } else {
+                          setStatusMessage(up.error ?? "Logo upload failed.");
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
                 <select
                   value={custDesignVariant}
                   onChange={(e) =>
@@ -1038,6 +1408,25 @@ export function StoreAdminApp({
                   value={custWhatsapp}
                   onChange={(e) => setCustWhatsapp(e.target.value)}
                   placeholder="WhatsApp Number"
+                  className="border border-gold/40 px-3 py-2 text-xs"
+                />
+                <input
+                  type="email"
+                  value={custEmail}
+                  onChange={(e) => setCustEmail(e.target.value)}
+                  placeholder="Contact Email"
+                  className="border border-gold/40 px-3 py-2 text-xs"
+                />
+                <input
+                  value={custPhone}
+                  onChange={(e) => setCustPhone(e.target.value)}
+                  placeholder="Phone Number"
+                  className="border border-gold/40 px-3 py-2 text-xs"
+                />
+                <input
+                  value={custAddress}
+                  onChange={(e) => setCustAddress(e.target.value)}
+                  placeholder="Store Address"
                   className="border border-gold/40 px-3 py-2 text-xs"
                 />
                 <input
@@ -1163,7 +1552,7 @@ export function StoreAdminApp({
               </div>
             ) : null}
           </section>
-        </div>
+        </main>
       </div>
     </div>
   );

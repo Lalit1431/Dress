@@ -4,11 +4,13 @@ import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, MessageCircle, ShieldCheck, Globe } from "lucide-react";
-import { useBrand } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, usePackage } from "@/components/shared/providers/PlatformProvider";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import { buildGeneralWhatsAppUrl } from "@/lib/utils";
 
 export function BasicHeroSection() {
   const { brand } = useBrand();
+  const { isDemoMode } = usePackage();
   const hero = brand.homepage.basicHero;
   const [heroImgSrc, setHeroImgSrc] = useState(hero.heroImage || "/images/categories/cat-lehengas.jpg");
   const whatsappUrl = buildGeneralWhatsAppUrl(undefined, {
@@ -38,7 +40,7 @@ export function BasicHeroSection() {
 
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Link
-                href="/collections/all"
+                href={buildCollectionHref("all", { isDemoMode })}
                 className="inline-flex items-center justify-center gap-2 bg-burgundy px-7 py-3.5 text-xs font-medium uppercase tracking-[0.18em] text-ivory transition-colors hover:bg-deep-burgundy"
               >
                 <span>{hero.primaryCtaLabel}</span>

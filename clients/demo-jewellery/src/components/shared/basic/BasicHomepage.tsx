@@ -1,19 +1,34 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
-import { useBrand, usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, usePackage, usePlatform } from "@/components/shared/providers/PlatformProvider";
 import { BasicHeroSection } from "@/components/shared/basic/BasicHeroSection";
 import { ProductCard } from "@/components/shared/product/ProductCard";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import { buildGeneralWhatsAppUrl } from "@/lib/utils";
 
 export function BasicHomepage() {
   const { brand } = useBrand();
-  const { categories, products } = usePlatform();
+  const { isDemoMode } = usePackage();
+  const {
+    categories,
+    products,
+    homepageProducts,
+    homepageProductsStatus,
+    homepageProductsError,
+    ensureHomepageProducts,
+  } = usePlatform();
 
-  const featuredProducts = products.slice(0, 8);
+  useEffect(() => {
+    if (isDemoMode) return;
+    void ensureHomepageProducts();
+  }, [isDemoMode, ensureHomepageProducts]);
+
+  const sourceProducts = isDemoMode ? products : homepageProducts;
+  const featuredProducts = sourceProducts.slice(0, 8);
   const whatsappUrl = buildGeneralWhatsAppUrl(undefined, {
     brandName: brand.businessName,
     whatsappDigits: brand.contact.whatsappDigits,
@@ -38,7 +53,7 @@ export function BasicHomepage() {
               </h2>
             </div>
             <Link
-              href="/collections/all"
+              href={buildCollectionHref("all", { isDemoMode })}
               className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-[0.18em] text-burgundy hover:underline"
             >
               <span>View Full Catalogue</span>
@@ -50,7 +65,7 @@ export function BasicHomepage() {
             {categories.slice(0, 8).map((cat) => (
               <Link
                 key={cat.slug}
-                href={`/collections/${cat.slug}`}
+                href={buildCollectionHref(cat.slug, { isDemoMode })}
                 className="group overflow-hidden border border-gold/25 bg-ivory transition-colors hover:border-burgundy"
               >
                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-ivory-muted">
@@ -87,19 +102,42 @@ export function BasicHomepage() {
               </h2>
             </div>
             <Link
-              href="/collections/all"
+              href={buildCollectionHref("all", { isDemoMode })}
               className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-[0.18em] text-burgundy hover:underline"
             >
-              <span>All {products.length} Products</span>
+              <span>All {sourceProducts.length} Products</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
 
-          <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-4">
-            {featuredProducts.map((product, idx) => (
-              <ProductCard key={product.id} product={product} index={idx} />
-            ))}
-          </div>
+          {!isDemoMode && homepageProductsStatus === "loading" && featuredProducts.length === 0 ? (
+            <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-4">
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="aspect-[3/4] animate-pulse rounded-xl bg-white" />
+              ))}
+            </div>
+          ) : !isDemoMode && homepageProductsStatus === "error" && featuredProducts.length === 0 ? (
+            <div className="mt-8 rounded-xl border border-dashed border-burgundy/40 bg-white py-12 text-center text-sm text-muted-text">
+              <p>{homepageProductsError || "Unable to load featured products."}</p>
+              <button
+                type="button"
+                onClick={() => void ensureHomepageProducts(true)}
+                className="mt-4 cursor-pointer rounded-md bg-burgundy px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-ivory hover:bg-deep-burgundy"
+              >
+                Retry
+              </button>
+            </div>
+          ) : featuredProducts.length === 0 ? (
+            <div className="mt-8 rounded-xl border border-dashed border-gold/50 bg-white py-12 text-center text-sm text-muted-text">
+              No featured products available yet.
+            </div>
+          ) : (
+            <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-4">
+              {featuredProducts.map((product, idx) => (
+                <ProductCard key={product.id} product={product} index={idx} />
+              ))}
+            </div>
+          )}
         </div>
       </section>
 

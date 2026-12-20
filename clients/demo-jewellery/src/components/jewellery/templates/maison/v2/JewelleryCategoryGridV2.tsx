@@ -4,12 +4,14 @@ import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { usePackage, usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import { useJewelleryLocale } from "@/components/jewellery/shared/JewelleryLocaleContext";
 import { JewelleryFiligreeCrest } from "@/components/jewellery/shared/JewelleryFiligreeFrame";
 
 export function JewelleryCategoryGridV2() {
   const { categories } = usePlatform();
+  const { isDemoMode } = usePackage();
   const { locale, copy } = useJewelleryLocale();
 
   if (categories.length === 0) return null;
@@ -41,7 +43,7 @@ export function JewelleryCategoryGridV2() {
             return (
               <Link
                 key={cat.slug}
-                href={`/collections/${cat.slug}`}
+                href={buildCollectionHref(cat.slug, { isDemoMode })}
                 className="group flex flex-col overflow-hidden rounded-xl border border-gold/35 bg-white transition-all duration-300 hover:-translate-y-1 hover:border-burgundy hover:shadow-lg"
               >
                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F5EBDD]">

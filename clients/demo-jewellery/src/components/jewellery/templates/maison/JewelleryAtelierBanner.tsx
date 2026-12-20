@@ -5,15 +5,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import { useBrand } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, usePackage } from "@/components/shared/providers/PlatformProvider";
 import { Button } from "@/components/shared/ui/Button";
 import { EditorialReveal } from "@/components/shared/ui/MotionPrimitives";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import { resolveJewelleryConfig } from "@/lib/storefront/jewellery-helpers";
 
 export function JewelleryAtelierBanner() {
   const sectionRef = useRef<HTMLElement>(null);
   const prefersReduced = useReducedMotion();
   const { brand } = useBrand();
+  const { isDemoMode } = usePackage();
   const cfg = useMemo(() => resolveJewelleryConfig(brand), [brand]);
 
   const { scrollYProgress } = useScroll({
@@ -107,7 +109,7 @@ export function JewelleryAtelierBanner() {
             <div className="mt-8 flex flex-wrap items-center gap-4">
               {cfg.styleMode !== "fashion" ? (
                 <Button asChild variant="gold" size="lg">
-                  <Link href="/collections/bridal-jewellery">
+                  <Link href={buildCollectionHref("bridal-jewellery", { isDemoMode })}>
                     <span>Explore Bridal Vault</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
@@ -115,7 +117,7 @@ export function JewelleryAtelierBanner() {
               ) : null}
               {cfg.styleMode !== "luxury" ? (
                 <Button asChild variant="ivoryOutline" size="lg">
-                  <Link href="/collections/western-jewellery">
+                  <Link href={buildCollectionHref("western-jewellery", { isDemoMode })}>
                     <span>Shop Fashion Edit</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>

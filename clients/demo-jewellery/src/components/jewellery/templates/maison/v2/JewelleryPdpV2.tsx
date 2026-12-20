@@ -4,13 +4,16 @@ import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, Heart, MessageCircle, ShoppingBag } from "lucide-react";
-import { useBrand, useFeatures } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, useFeatures, usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import { useStore } from "@/components/shared/providers/StoreProvider";
 import { useJewelleryLocale } from "@/components/jewellery/shared/JewelleryLocaleContext";
 import { buildProductWhatsAppUrl, cn, formatINR } from "@/lib/utils";
+import type { RuntimeProduct } from "@/lib/storefront/public-api";
 import type { Product } from "@/types";
 
 export function JewelleryPdpV2({ product }: { product: Product }) {
+  const { isDemoMode } = usePlatform();
   const { brand } = useBrand();
   const { hasFeature } = useFeatures();
   const { addToCart, isInWishlist, toggleWishlist, isHydrated } = useStore();
@@ -103,7 +106,7 @@ export function JewelleryPdpV2({ product }: { product: Product }) {
       {/* Right Consultation & Piece Info */}
       <div className="flex flex-col gap-5 lg:col-span-5">
         <Link
-          href="/collections/all"
+          href={buildCollectionHref("all", { isDemoMode })}
           className="inline-flex self-start items-center gap-1.5 text-xs font-semibold tracking-wider text-burgundy uppercase hover:underline"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -117,11 +120,27 @@ export function JewelleryPdpV2({ product }: { product: Product }) {
           <h1 className="font-display mt-2 text-3xl font-normal text-charcoal sm:text-4xl">
             {displayName}
           </h1>
-          <p className="mt-3 text-lg font-medium text-burgundy">
-            {shouldShowPrice
-              ? formatINR(product.price, brand.currency)
-              : copy.pdp.priceOnEnquiry}
-          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <p className="text-lg font-medium text-burgundy">
+              {shouldShowPrice
+                ? formatINR(product.price, brand.currency)
+                : copy.pdp.priceOnEnquiry}
+            </p>
+            {(product as RuntimeProduct).inStock !== undefined ? (
+              <span
+                className={cn(
+                  "rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+                  (product as RuntimeProduct).inStock
+                    ? "bg-emerald-50 text-emerald-800"
+                    : "bg-rose-50 text-rose-800"
+                )}
+              >
+                {(product as RuntimeProduct).inStock
+                  ? `In Stock (${(product as RuntimeProduct).availableQuantity ?? 0})`
+                  : "Out of Stock"}
+              </span>
+            ) : null}
+          </div>
         </div>
 
         <p className="text-sm leading-relaxed text-[#5C4B4E] sm:text-base">{displayDesc}</p>

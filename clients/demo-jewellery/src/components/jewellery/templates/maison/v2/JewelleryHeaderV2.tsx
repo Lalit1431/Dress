@@ -23,6 +23,7 @@ import { InstagramIcon } from "@/components/shared/ui/Icons";
 import { useJewelleryLocale } from "@/components/jewellery/shared/JewelleryLocaleContext";
 import { OverrideSlotRenderer } from "@/lib/templates/component-registry";
 import { buildGeneralWhatsAppUrl, cn } from "@/lib/utils";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 
 export function JewelleryHeaderV2() {
   const { brand } = useBrand();
@@ -72,14 +73,14 @@ export function JewelleryHeaderV2() {
 
   const navLinks = [
     { label: copy.nav.home, href: "/" },
-    { label: copy.nav.collections, href: "/collections/all" },
+    { label: copy.nav.collections, href: buildCollectionHref("all", { isDemoMode }) },
     {
       label: copy.nav.bridalSets,
       href: categories.some((c) => c.slug === "bridal-jewellery-sets")
-        ? "/collections/bridal-jewellery-sets"
+        ? buildCollectionHref("bridal-jewellery-sets", { isDemoMode })
         : categories.some((c) => c.slug === "bridal-sets")
-          ? "/collections/bridal-sets"
-          : "/collections/all",
+          ? buildCollectionHref("bridal-sets", { isDemoMode })
+          : buildCollectionHref("all", { isDemoMode }),
     },
     { label: copy.nav.instagramFeed, href: "/#jewellery-catalogue" },
     { label: copy.nav.craftsmanship, href: "/#jewellery-craft" },
@@ -283,7 +284,7 @@ export function JewelleryHeaderV2() {
                     {categories.map((cat) => (
                       <Link
                         key={cat.slug}
-                        href={`/collections/${cat.slug}`}
+                        href={buildCollectionHref(cat.slug, { isDemoMode })}
                         onClick={() => setMobileOpen(false)}
                         className={cn(
                           "rounded border border-gold/25 bg-deep-burgundy/60 px-2.5 py-2 text-xs text-ivory hover:border-gold"

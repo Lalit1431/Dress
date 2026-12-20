@@ -4,10 +4,11 @@ import React, { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, MessageCircle, Sparkles } from "lucide-react";
-import { useBrand, useFeatures, usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, useFeatures, usePackage, usePlatform } from "@/components/shared/providers/PlatformProvider";
 import { OverrideSlotRenderer } from "@/lib/templates/component-registry";
 import { useJewelleryHeroTimeline } from "@/hooks/useJewelleryHeroTimeline";
 import { Button } from "@/components/shared/ui/Button";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import { buildGeneralWhatsAppUrl, cn } from "@/lib/utils";
 import {
   resolveCategoryJewelleryLine,
@@ -24,6 +25,7 @@ export function JewelleryHeroSection({
   onLineChange,
 }: JewelleryHeroSectionProps) {
   const { brand } = useBrand();
+  const { isDemoMode } = usePackage();
   const { categories, products } = usePlatform();
   const { hasFeature } = useFeatures();
   const canAnimate = hasFeature("heroAnimations");
@@ -303,7 +305,7 @@ export function JewelleryHeroSection({
                     </p>
                   </div>
                   <Link
-                    href="/collections/all"
+                    href={buildCollectionHref("all", { isDemoMode })}
                     aria-label="Explore full jewellery collection"
                     className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gold/60 bg-deep-burgundy/80 text-gold-light backdrop-blur-xs transition-colors hover:bg-gold hover:text-deep-burgundy"
                   >
@@ -375,12 +377,14 @@ export function JewelleryHeroSection({
           <div className="mt-12 border-t border-gold/25 pt-6">
             <div className="no-scrollbar flex items-center gap-3 overflow-x-auto pb-1 lg:grid lg:grid-cols-6 lg:gap-4 lg:overflow-visible">
               {stripCategories.map((cat) => {
-                const count = products.filter((p) => p.categorySlug === cat.slug).length;
+                const count = !isDemoMode
+                  ? (cat.count ?? 0)
+                  : (cat.count ?? products.filter((p) => p.categorySlug === cat.slug).length);
                 const line = resolveCategoryJewelleryLine(cat);
                 return (
                   <Link
                     key={cat.slug}
-                    href={`/collections/${cat.slug}`}
+                    href={buildCollectionHref(cat.slug, { isDemoMode })}
                     data-j-hero-cat
                     className="group flex min-w-[210px] shrink-0 items-center gap-3 rounded-full border border-gold/30 bg-white/85 p-2 pr-4 transition-all duration-300 hover:border-burgundy hover:bg-white hover:shadow-sm lg:min-w-0 will-change-transform"
                   >

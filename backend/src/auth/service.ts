@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
 import type { AppDatabase } from "@/db";
 import { passwordResetTokens, sessions, users } from "@/db/schema";
 import {
@@ -25,7 +25,7 @@ import {
   hashPassword,
   sha256Base64Url,
   verifyPassword,
-  verifyTotpCode,
+  verifyTotpCodeAndGetStep,
 } from "./crypto";
 import {
   CSRF_HEADER_NAME,
@@ -67,11 +67,14 @@ export interface AuthServiceDeps {
   turnstileSecretKey?: string;
   turnstileVerifier?: TurnstileVerifier;
   mfaEncryptionKey?: string;
+  allowedMutationOrigins?: string[];
   onResetTokenIssued?: (payload: {
     email: string;
     userId: string;
     token: string;
     expiresAt: string;
+    isPlatformAdmin: boolean;
+    storeNames: string[];
   }) => Promise<void> | void;
   nowMs?: number;
 }
@@ -142,6 +145,7 @@ export async function handleLogin(
     trustedHostname: decision.trustedHostname,
     originHeader: deps.headers.get("origin"),
     refererHeader: deps.headers.get("referer"),
+    allowedOrigins: deps.allowedMutationOrigins,
   });
   if (!originCheck.ok) {
     return {
@@ -444,6 +448,7 @@ export async function handleSelectStore(
     trustedHostname: decision.trustedHostname,
     originHeader: deps.headers.get("origin"),
     refererHeader: deps.headers.get("referer"),
+    allowedOrigins: deps.allowedMutationOrigins,
   });
   if (!originCheck.ok) {
     return { status: 403, body: { error: "Cross-origin request rejected." } };
@@ -548,6 +553,7 @@ export async function handleLogout(deps: AuthServiceDeps): Promise<ServiceJsonRe
     trustedHostname: decision.trustedHostname,
     originHeader: deps.headers.get("origin"),
     refererHeader: deps.headers.get("referer"),
+    allowedOrigins: deps.allowedMutationOrigins,
   });
   if (!originCheck.ok) {
     return { status: 403, body: { error: "Cross-origin logout rejected." } };
@@ -625,6 +631,7 @@ export async function handleForgotPassword(
     trustedHostname: decision.trustedHostname,
     originHeader: deps.headers.get("origin"),
     refererHeader: deps.headers.get("referer"),
+    allowedOrigins: deps.allowedMutationOrigins,
   });
   if (!originCheck.ok) {
     return { status: 403, body: { error: "Cross-origin request rejected." } };
@@ -669,36 +676,45 @@ export async function handleForgotPassword(
   const user = userRows[0];
 
   if (user) {
-    const rawToken = generateSecureToken(32);
-    const tokenHash = await sha256Base64Url(rawToken);
-    const nowMs = deps.nowMs ?? Date.now();
-    const expiresAt = new Date(nowMs + 15 * 60 * 1000).toISOString();
+    const userStores = user.isPlatformAdmin
+      ? []
+      : await resolveUserMemberships(deps.db, user.id);
+    const eligible = user.isPlatformAdmin || userStores.length > 0;
 
-    await deps.db.insert(passwordResetTokens).values({
-      id: `prt_${generateSecureToken(12)}`,
-      userId: user.id,
-      tokenHash,
-      expiresAt,
-    });
+    if (eligible) {
+      const rawToken = generateSecureToken(32);
+      const tokenHash = await sha256Base64Url(rawToken);
+      const nowMs = deps.nowMs ?? Date.now();
+      const expiresAt = new Date(nowMs + 15 * 60 * 1000).toISOString();
 
-    await recordAuditLog(deps.db, {
-      actorUserId: user.id,
-      tenantId: decision.tenantContext?.tenantId ?? null,
-      scope: decision.hostKind === "verified_tenant" ? "tenant" : "platform",
-      action: "auth.password_reset.requested",
-      targetType: "user",
-      targetId: user.id,
-      host: decision.trustedHostname,
-      ipHash,
-    });
-
-    if (deps.onResetTokenIssued) {
-      await deps.onResetTokenIssued({
-        email: user.email,
+      await deps.db.insert(passwordResetTokens).values({
+        id: `prt_${generateSecureToken(12)}`,
         userId: user.id,
-        token: rawToken,
+        tokenHash,
         expiresAt,
       });
+
+      await recordAuditLog(deps.db, {
+        actorUserId: user.id,
+        tenantId: decision.tenantContext?.tenantId ?? null,
+        scope: user.isPlatformAdmin ? "platform" : "tenant",
+        action: "auth.password_reset.requested",
+        targetType: "user",
+        targetId: user.id,
+        host: decision.trustedHostname,
+        ipHash,
+      });
+
+      if (deps.onResetTokenIssued) {
+        await deps.onResetTokenIssued({
+          email: user.email,
+          userId: user.id,
+          token: rawToken,
+          expiresAt,
+          isPlatformAdmin: user.isPlatformAdmin,
+          storeNames: userStores.map((s) => s.tenant.businessName),
+        });
+      }
     }
   }
 
@@ -733,6 +749,7 @@ export async function handleResetPassword(
     trustedHostname: decision.trustedHostname,
     originHeader: deps.headers.get("origin"),
     refererHeader: deps.headers.get("referer"),
+    allowedOrigins: deps.allowedMutationOrigins,
   });
   if (!originCheck.ok) {
     return { status: 403, body: { error: "Cross-origin request rejected." } };
@@ -784,24 +801,37 @@ export async function handleResetPassword(
     return { status: 400, body: { error: "Invalid or expired password reset token." } };
   }
 
-  const nextHash = await hashPassword(newPassword);
+  // Atomically consume this reset token and invalidate any other unused reset tokens for the user
+  const consumedRows = await deps.db
+    .update(passwordResetTokens)
+    .set({ usedAt: nowIso })
+    .where(and(eq(passwordResetTokens.id, resetRecord.id), isNull(passwordResetTokens.usedAt)))
+    .returning({ id: passwordResetTokens.id });
 
-  await deps.db
-    .update(users)
-    .set({ passwordHash: nextHash, updatedAt: nowIso })
-    .where(eq(users.id, resetRecord.userId));
+  if (consumedRows.length === 0) {
+    return { status: 400, body: { error: "Invalid or expired password reset token." } };
+  }
 
   await deps.db
     .update(passwordResetTokens)
     .set({ usedAt: nowIso })
-    .where(eq(passwordResetTokens.id, resetRecord.id));
+    .where(and(eq(passwordResetTokens.userId, resetRecord.userId), isNull(passwordResetTokens.usedAt)));
+
+  const nextHash = await hashPassword(newPassword);
+
+  const updatedUsers = await deps.db
+    .update(users)
+    .set({ passwordHash: nextHash, updatedAt: nowIso })
+    .where(eq(users.id, resetRecord.userId))
+    .returning({ isPlatformAdmin: users.isPlatformAdmin });
 
   // Revoke every active session across all hosts on password reset
   await revokeAllUserSessions(deps.db, resetRecord.userId, deps.nowMs);
 
+  const isPlatformAdmin = Boolean(updatedUsers[0]?.isPlatformAdmin);
   await recordAuditLog(deps.db, {
     actorUserId: resetRecord.userId,
-    scope: "platform",
+    scope: isPlatformAdmin ? "platform" : "tenant",
     action: "auth.password_reset.completed",
     targetType: "user",
     targetId: resetRecord.userId,
@@ -812,7 +842,11 @@ export async function handleResetPassword(
   return {
     status: 200,
     setCookie: buildClearSessionCookie(),
-    body: { ok: true, message: "Password updated and all active sessions revoked." },
+    body: {
+      ok: true,
+      accountScope: isPlatformAdmin ? "super_admin" : "store_admin",
+      message: "Password updated and all active sessions revoked.",
+    },
   };
 }
 
@@ -826,6 +860,7 @@ export async function handleSuperAdminMfaEnroll(
     headers: deps.headers,
     method: "POST",
     hostConfig: deps.hostConfig,
+    allowedMutationOrigins: deps.allowedMutationOrigins,
     resolveTenantByHost: deps.resolveTenantByHost,
     allowPendingMfa: true,
     nowIso: deps.nowMs ? new Date(deps.nowMs).toISOString() : undefined,
@@ -842,6 +877,22 @@ export async function handleSuperAdminMfaEnroll(
     };
   }
 
+  const rateCheck = await consumeRateLimit({
+    store: deps.rateLimitStore,
+    policy: RATE_LIMIT_POLICIES.mfa_enroll,
+    subjectKey: `${guard.trustedHostname}:${guard.user.id}`,
+    nowMs: deps.nowMs,
+  });
+  if (!rateCheck.allowed) {
+    return {
+      status: 429,
+      body: {
+        error: "Too many MFA enrollment attempts.",
+        retryAfterSeconds: rateCheck.retryAfterSeconds,
+      },
+    };
+  }
+
   const mfaKey = resolveManagedSecret(
     deps.mfaEncryptionKey,
     "AUTH_MFA_ENCRYPTION_KEY",
@@ -855,6 +906,7 @@ export async function handleSuperAdminMfaEnroll(
     .update(users)
     .set({
       mfaSecretEncrypted: encrypted,
+      mfaLastVerifiedStep: null,
       updatedAt: new Date(deps.nowMs ?? Date.now()).toISOString(),
     })
     .where(eq(users.id, guard.user.id));
@@ -891,6 +943,7 @@ export async function handleSuperAdminMfaVerify(
     headers: deps.headers,
     method: "POST",
     hostConfig: deps.hostConfig,
+    allowedMutationOrigins: deps.allowedMutationOrigins,
     resolveTenantByHost: deps.resolveTenantByHost,
     allowPendingMfa: true,
     nowIso: deps.nowMs ? new Date(deps.nowMs).toISOString() : undefined,
@@ -928,8 +981,10 @@ export async function handleSuperAdminMfaVerify(
   );
 
   const decryptedSecret = await decryptSecret(guard.user.mfaSecretEncrypted, mfaKey);
-  const valid = await verifyTotpCode(decryptedSecret, code, deps.nowMs ?? Date.now());
-  if (!valid) {
+  const nowMs = deps.nowMs ?? Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const totpCheck = await verifyTotpCodeAndGetStep(decryptedSecret, code, nowMs);
+  if (!totpCheck.valid || totpCheck.step === null) {
     await recordAuditLog(deps.db, {
       actorUserId: guard.user.id,
       scope: "platform",
@@ -941,14 +996,40 @@ export async function handleSuperAdminMfaVerify(
     return { status: 401, body: { error: "Invalid verification code." } };
   }
 
-  if (!guard.user.mfaEnabled) {
-    await deps.db
-      .update(users)
-      .set({
-        mfaEnabled: true,
-        updatedAt: new Date(deps.nowMs ?? Date.now()).toISOString(),
-      })
-      .where(eq(users.id, guard.user.id));
+  // Atomic conditional D1 update prevents TOTP replay across sessions and concurrent requests
+  const claimed = await deps.db
+    .update(users)
+    .set({
+      mfaEnabled: true,
+      mfaLastVerifiedStep: totpCheck.step,
+      updatedAt: nowIso,
+    })
+    .where(
+      and(
+        eq(users.id, guard.user.id),
+        eq(users.status, "active"),
+        eq(users.mfaSecretEncrypted, guard.user.mfaSecretEncrypted),
+        or(
+          isNull(users.mfaLastVerifiedStep),
+          lt(users.mfaLastVerifiedStep, totpCheck.step)
+        )
+      )
+    )
+    .returning({ id: users.id });
+
+  if (claimed.length === 0) {
+    await recordAuditLog(deps.db, {
+      actorUserId: guard.user.id,
+      scope: "platform",
+      action: "auth.mfa.replay_rejected",
+      targetType: "user",
+      targetId: guard.user.id,
+      host: guard.trustedHostname,
+    });
+    return {
+      status: 401,
+      body: { error: "Verification code already used or expired. Please wait for the next code." },
+    };
   }
 
   // Rotate session on privilege upgrade (MFA verification)

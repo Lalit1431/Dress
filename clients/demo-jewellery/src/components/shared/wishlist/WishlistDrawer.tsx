@@ -7,19 +7,23 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Heart, ShoppingBag, Trash2, X } from "lucide-react";
 import { useStore } from "@/components/shared/providers/StoreProvider";
 import { useBrand } from "@/components/shared/providers/PlatformProvider";
+import { buildCollectionHref, buildProductHref } from "@/lib/routing/storefront-routes";
 import { formatINR } from "@/lib/utils";
 import { Button } from "@/components/shared/ui/Button";
 
 export function WishlistDrawer() {
   const {
-    wishlistProducts,
+    wishlistEntries,
     wishlistCount,
+    revalidationStatus,
+    revalidationError,
+    revalidateSavedItems,
     isWishlistOpen,
     closeWishlist,
     toggleWishlist,
     addToCart,
   } = useStore();
-  const { brand } = useBrand();
+  const { brand, isDemoMode } = useBrand();
   const prefersReduced = useReducedMotion();
 
   useEffect(() => {
@@ -72,7 +76,19 @@ export function WishlistDrawer() {
             </div>
 
             <div className="flex-1 overflow-y-auto px-6 py-5">
-              {wishlistProducts.length === 0 ? (
+              {revalidationStatus === "error" && revalidationError ? (
+                <div className="border-gold/40 mb-4 flex items-center justify-between gap-2 border bg-white px-3 py-2 text-xs text-charcoal">
+                  <span>{revalidationError}</span>
+                  <button
+                    type="button"
+                    onClick={() => void revalidateSavedItems()}
+                    className="text-burgundy cursor-pointer font-semibold underline"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : null}
+              {wishlistEntries.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center py-12 text-center">
                   <div className="border-gold/30 flex h-16 w-16 items-center justify-center rounded-full border bg-white">
                     <Heart className="text-burgundy h-6 w-6" strokeWidth={1.5} />
@@ -85,15 +101,43 @@ export function WishlistDrawer() {
                     looks for celebrations.
                   </p>
                   <Button asChild className="mt-6" onClick={closeWishlist}>
-                    <Link href="/collections/all">Discover Styles</Link>
+                    <Link href={buildCollectionHref("all", { isDemoMode })}>Discover Styles</Link>
                   </Button>
                 </div>
               ) : (
                 <ul className="divide-gold/20 divide-y">
-                  {wishlistProducts.map((product) => (
+                  {wishlistEntries.map((entry) => {
+                    const product = entry.product;
+                    if (!product) {
+                      return (
+                        <li key={entry.id} className="flex items-center justify-between gap-4 py-5">
+                          <div>
+                            <p className="font-display text-charcoal text-sm">
+                              Saved Piece ({entry.id})
+                            </p>
+                            <p className="text-burgundy mt-1 text-xs">
+                              {entry.unavailable
+                                ? "This item is currently unavailable or no longer active."
+                                : "Loading saved item details..."}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => toggleWishlist(entry.id)}
+                            aria-label="Remove unavailable item from wishlist"
+                            className="text-muted-text hover:text-burgundy cursor-pointer transition-colors"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </li>
+                      );
+                    }
+
+                    const isOutOfStock = entry.unavailable || product.inStock === false;
+                    return (
                     <li key={product.id} className="flex gap-4 py-5">
                       <Link
-                        href={`/products/${product.slug}`}
+                        href={buildProductHref(product.slug, { isDemoMode })}
                         onClick={closeWishlist}
                         className="bg-ivory-muted relative h-28 w-22 shrink-0 overflow-hidden"
                       >
@@ -109,7 +153,7 @@ export function WishlistDrawer() {
                         <div>
                           <div className="flex items-start justify-between gap-2">
                             <Link
-                              href={`/products/${product.slug}`}
+                              href={buildProductHref(product.slug, { isDemoMode })}
                               onClick={closeWishlist}
                               className="font-display text-charcoal hover:text-burgundy text-sm leading-snug"
                             >
@@ -128,27 +172,38 @@ export function WishlistDrawer() {
                             {product.category}
                           </p>
                           <p className="text-burgundy mt-1 text-sm font-medium">
-                            {formatINR(product.price, brand.currency)}{" "}
-                            <span className="text-muted-text text-[10px] font-normal">(Demo)</span>
+                            {product.hidePrice || product.price <= 0
+                              ? "Price on WhatsApp Enquiry"
+                              : formatINR(product.price, brand.currency)}{" "}
+                            {isDemoMode ? (
+                              <span className="text-muted-text text-[10px] font-normal">(Demo)</span>
+                            ) : null}
                           </p>
+                          {isOutOfStock ? (
+                            <p className="text-burgundy mt-1 text-[11px] font-medium">
+                              Currently out of stock
+                            </p>
+                          ) : null}
                         </div>
 
                         <div className="mt-3">
                           <button
                             type="button"
+                            disabled={isOutOfStock}
                             onClick={() => {
                               addToCart(product);
                               closeWishlist();
                             }}
-                            className="border-burgundy text-burgundy hover:bg-burgundy hover:text-ivory inline-flex cursor-pointer items-center gap-1.5 border px-3.5 py-1.5 text-[10px] font-medium tracking-[0.18em] uppercase transition-colors"
+                            className="border-burgundy text-burgundy hover:bg-burgundy hover:text-ivory disabled:cursor-not-allowed disabled:opacity-50 inline-flex cursor-pointer items-center gap-1.5 border px-3.5 py-1.5 text-[10px] font-medium tracking-[0.18em] uppercase transition-colors"
                           >
                             <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Move to Bag</span>
+                            <span>{isOutOfStock ? "Unavailable" : "Move to Bag"}</span>
                           </button>
                         </div>
                       </div>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
             </div>

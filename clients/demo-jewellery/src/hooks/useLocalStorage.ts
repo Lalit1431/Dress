@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 
 const STORAGE_EVENT = "ddo-local-storage-change";
 
@@ -26,7 +26,11 @@ function subscribeToKey(key: string, callback: () => void) {
 }
 
 export function useLocalStorage<T>(key: string, initialValue: T) {
-  const serializedDefault = useMemo(() => JSON.stringify(initialValue), [initialValue]);
+  const initialRef = useRef(initialValue);
+  const serializedDefault = useMemo(
+    () => JSON.stringify(initialRef.current),
+    []
+  );
 
   const rawSnapshot = useSyncExternalStore(
     (onStoreChange) => subscribeToKey(key, onStoreChange),
@@ -50,20 +54,20 @@ export function useLocalStorage<T>(key: string, initialValue: T) {
     try {
       return JSON.parse(rawSnapshot) as T;
     } catch {
-      return initialValue;
+      return initialRef.current;
     }
-  }, [rawSnapshot, initialValue]);
+  }, [rawSnapshot]);
 
   const setValue = useCallback(
     (value: T | ((prev: T) => T)) => {
-      let current = initialValue;
+      let current = initialRef.current;
       try {
         const existing = window.localStorage.getItem(key);
         if (existing !== null) {
           current = JSON.parse(existing) as T;
         }
       } catch {
-        current = initialValue;
+        current = initialRef.current;
       }
 
       const nextValue = value instanceof Function ? value(current) : value;
@@ -74,7 +78,7 @@ export function useLocalStorage<T>(key: string, initialValue: T) {
         // Ignore storage write errors in restricted contexts
       }
     },
-    [initialValue, key]
+    [key]
   );
 
   return [storedValue, setValue, isHydrated] as const;

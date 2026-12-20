@@ -322,21 +322,40 @@ export async function generateTotpCode(
   return String(binary % 1_000_000).padStart(6, "0");
 }
 
+export async function verifyTotpCodeAndGetStep(
+  base32Secret: string,
+  submittedCode: string,
+  timestampMs = Date.now(),
+  windowSteps = 1,
+  stepSeconds = 30
+): Promise<{ valid: boolean; step: number | null }> {
+  const normalized = submittedCode.trim();
+  if (!/^\d{6}$/.test(normalized)) {
+    return { valid: false, step: null };
+  }
+
+  const baseStep = Math.floor(timestampMs / 1000 / stepSeconds);
+  let matchedStep: number | null = null;
+  for (let delta = -windowSteps; delta <= windowSteps; delta++) {
+    const candidateStep = baseStep + delta;
+    const candidate = await generateTotpCode(
+      base32Secret,
+      timestampMs + delta * stepSeconds * 1000,
+      stepSeconds
+    );
+    if (constantTimeEqualStrings(candidate, normalized)) {
+      matchedStep = candidateStep;
+    }
+  }
+  return { valid: matchedStep !== null, step: matchedStep };
+}
+
 export async function verifyTotpCode(
   base32Secret: string,
   submittedCode: string,
   timestampMs = Date.now(),
   windowSteps = 1
 ): Promise<boolean> {
-  const normalized = submittedCode.trim();
-  if (!/^\d{6}$/.test(normalized)) return false;
-
-  let matched = false;
-  for (let delta = -windowSteps; delta <= windowSteps; delta++) {
-    const candidate = await generateTotpCode(base32Secret, timestampMs + delta * 30_000);
-    if (constantTimeEqualStrings(candidate, normalized)) {
-      matched = true;
-    }
-  }
-  return matched;
+  const res = await verifyTotpCodeAndGetStep(base32Secret, submittedCode, timestampMs, windowSteps);
+  return res.valid;
 }

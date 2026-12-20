@@ -1,5 +1,8 @@
+import { and, eq } from "drizzle-orm";
 import type { AppDatabase } from "@/db";
+import { categories, productImages, products, tenants } from "@/db/schema";
 import { createTenantDb } from "@/db/tenant";
+import { assertActiveStorefrontSubscription } from "@/lib/storefront/public";
 import { generateSecureToken, signHmacToken, verifyHmacToken } from "@/lib/auth/crypto";
 import { requireStoreMember, type AuthGuardInput } from "@/lib/auth/guards";
 import { recordAuditLog } from "@/lib/auth/session";
@@ -474,6 +477,7 @@ export async function readPublicStorefrontMediaObject(params: {
   db: AppDatabase;
   requestUrl: string;
   hostHeader?: string | null;
+  tenantSlug?: string;
   r2Key: string;
   bucket: R2Bucket;
   hostConfig?: TrustedHostConfig;
@@ -487,28 +491,111 @@ export async function readPublicStorefrontMediaObject(params: {
     resolveTenantByHost: params.resolveTenantByHost,
   });
 
-  if (decision.hostKind !== "verified_tenant" || !decision.tenantContext) {
-    return { status: 404 as const, error: "Storefront media unavailable on this hostname.", object: null };
+  let targetTenantId: string | null = null;
+
+  if (params.tenantSlug) {
+    const normalizedSlug = params.tenantSlug.trim().toLowerCase();
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(normalizedSlug)) {
+      return { status: 400 as const, error: "Invalid tenant slug.", object: null };
+    }
+    const tenantRows = await params.db
+      .select({ id: tenants.id, status: tenants.status })
+      .from(tenants)
+      .where(eq(tenants.slug, normalizedSlug))
+      .limit(1);
+    const tenantRow = tenantRows[0];
+    if (!tenantRow || tenantRow.status !== "active") {
+      return { status: 404 as const, error: "Storefront not found.", object: null };
+    }
+    if (
+      decision.hostKind === "verified_tenant" &&
+      decision.tenantContext &&
+      decision.tenantContext.tenantId !== tenantRow.id
+    ) {
+      return {
+        status: 403 as const,
+        error: "Conflicting verified-host and tenant mapping.",
+        object: null,
+      };
+    }
+    targetTenantId = tenantRow.id;
+  } else {
+    if (decision.hostKind !== "verified_tenant" || !decision.tenantContext) {
+      return { status: 404 as const, error: "Storefront media unavailable on this hostname.", object: null };
+    }
+    targetTenantId = decision.tenantContext.tenantId;
   }
 
-  if (!assertTenantOwnedR2Key(decision.tenantContext.tenantId, params.r2Key) || isPrivateAgencyDocumentKey(params.r2Key)) {
+  if (!assertTenantOwnedR2Key(targetTenantId, params.r2Key) || isPrivateAgencyDocumentKey(params.r2Key)) {
     return { status: 403 as const, error: "Private or cross-tenant public media access denied.", object: null };
   }
 
-  const tenantDb = createTenantDb(params.db, decision.tenantContext.tenantId);
-  const [tenantImages, settingsRow] = await Promise.all([
-    tenantDb.listAllProductImages(),
+  const subCheck = await assertActiveStorefrontSubscription(params.db, targetTenantId);
+  if (!subCheck.ok) {
+    return { status: subCheck.status, error: subCheck.error, object: null };
+  }
+
+  const tenantDb = createTenantDb(params.db, targetTenantId);
+  const [activeImageRows, tenantCategories, settingsRow] = await Promise.all([
+    params.db
+      .select({ id: productImages.id })
+      .from(productImages)
+      .innerJoin(
+        products,
+        and(
+          eq(productImages.productId, products.id),
+          eq(products.tenantId, targetTenantId),
+          eq(products.isActive, true)
+        )
+      )
+      .innerJoin(
+        categories,
+        and(
+          eq(products.categoryId, categories.id),
+          eq(categories.tenantId, targetTenantId),
+          eq(categories.isActive, true)
+        )
+      )
+      .where(and(eq(productImages.tenantId, targetTenantId), eq(productImages.r2Key, params.r2Key)))
+      .limit(1),
+    tenantDb.listCategories(true),
     tenantDb.getSettings(),
   ]);
 
-  const isLinkedImage = tenantImages.some((img) => img.r2Key === params.r2Key);
-  const isReferencedInSettings =
-    Boolean(settingsRow) &&
-    (settingsRow!.brandJson.includes(params.r2Key) ||
-      settingsRow!.homepageJson.includes(params.r2Key) ||
-      settingsRow!.seoJson.includes(params.r2Key));
+  const matchesMediaReference = (candidate: unknown, targetKey: string): boolean => {
+    if (typeof candidate !== "string" || !candidate) return false;
+    if (candidate === targetKey) return true;
+    try {
+      const parsed = new URL(candidate, "https://placeholder.local");
+      return parsed.searchParams.get("key") === targetKey;
+    } catch {
+      return false;
+    }
+  };
 
-  if (!isLinkedImage && !isReferencedInSettings) {
+  const isLinkedImage = activeImageRows.length > 0;
+  const isLinkedCategory = tenantCategories.some((cat) =>
+    matchesMediaReference(cat.imageUrl, params.r2Key)
+  );
+  const isReferencedInSettings = (() => {
+    if (!settingsRow) return false;
+    try {
+      const brand = JSON.parse(settingsRow.brandJson) as Record<string, unknown>;
+      const homepage = JSON.parse(settingsRow.homepageJson) as Record<string, unknown>;
+      const seo = JSON.parse(settingsRow.seoJson) as Record<string, unknown>;
+      return (
+        matchesMediaReference(brand.logoR2Key, params.r2Key) ||
+        matchesMediaReference(brand.logoUrl, params.r2Key) ||
+        matchesMediaReference(brand.faviconUrl, params.r2Key) ||
+        matchesMediaReference(seo.ogImageUrl, params.r2Key) ||
+        matchesMediaReference(homepage.heroImage, params.r2Key)
+      );
+    } catch {
+      return false;
+    }
+  })();
+
+  if (!isLinkedImage && !isLinkedCategory && !isReferencedInSettings) {
     return { status: 404 as const, error: "Media object not published for this storefront.", object: null };
   }
 

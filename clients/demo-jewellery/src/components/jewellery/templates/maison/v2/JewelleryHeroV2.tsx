@@ -7,6 +7,7 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ArrowRight, MessageCircle, Sparkles } from "lucide-react";
 import { useBrand, useFeatures } from "@/components/shared/providers/PlatformProvider";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import {
   JewelleryCornerFiligree,
   JewelleryFiligreeCrest,
@@ -17,7 +18,7 @@ import { buildGeneralWhatsAppUrl } from "@/lib/utils";
 gsap.registerPlugin(useGSAP);
 
 export function JewelleryHeroV2() {
-  const { brand } = useBrand();
+  const { brand, isDemoMode } = useBrand();
   const { hasFeature } = useFeatures();
   const { locale, copy } = useJewelleryLocale();
   const rootRef = useRef<HTMLElement>(null);
@@ -133,7 +134,7 @@ export function JewelleryHeroV2() {
 
             <div data-jv2-stagger className="mt-8 flex flex-wrap items-center gap-3.5">
               <Link
-                href="/collections/all"
+                href={buildCollectionHref("all", { isDemoMode })}
                 className="inline-flex min-h-[48px] items-center gap-2.5 rounded-md bg-gold px-7 py-3 text-xs font-semibold tracking-[0.18em] text-charcoal uppercase shadow-md transition-colors hover:bg-gold-light"
               >
                 <span>{copy.hero.cta}</span>

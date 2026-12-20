@@ -4,6 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight, MessageCircle } from "lucide-react";
 import { InstagramIcon } from "@/components/shared/ui/Icons";
+import { APP_CONFIG } from "@/config/app.config";
+import { LegacyRouteRedirect } from "@/components/shared/LegacyRouteRedirect";
 import { policyPages } from "@/data/policies";
 import { getStorefrontForCurrentRequest } from "@/lib/storefront/tenant-data";
 import { buildGeneralWhatsAppUrl } from "@/lib/utils";
@@ -17,6 +19,9 @@ export async function generateMetadata({
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
+  if (APP_CONFIG.mode === "production") {
+    return { title: "Client Care" };
+  }
   const { slug } = await params;
   const storefront = await getStorefrontForCurrentRequest();
   const page = storefront?.policies[slug] ?? policyPages[slug];
@@ -29,6 +34,9 @@ export async function generateMetadata({
 
 async function CareContent({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  if (APP_CONFIG.mode === "production") {
+    return <LegacyRouteRedirect targetBase="/care" slug={slug} />;
+  }
   const storefront = await getStorefrontForCurrentRequest();
   if (!storefront) {
     notFound();

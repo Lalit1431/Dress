@@ -49,5 +49,3 @@ export { ProductCardSkeleton } from "./ui/Skeleton";
 export { DemoControlPanel } from "./demo/DemoControlPanel";
 export { PricingComparisonView } from "./demo/PricingComparisonView";
 export { AdminDemoDashboard } from "./demo/AdminDemoDashboard";
-export { StoreAdminApp } from "./store-admin/StoreAdminApp";
-export { SuperAdminApp } from "./super-admin/SuperAdminApp";

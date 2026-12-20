@@ -16,6 +16,7 @@ function resolveDefaultPackage(fallback: PackageType = "premium"): PackageType {
 export const APP_CONFIG = {
   mode: resolveAppMode(),
   defaultPackage: resolveDefaultPackage("premium"),
+  tenantSlug: process.env.NEXT_PUBLIC_TENANT_SLUG?.trim() || "",
   activeClientId: process.env.NEXT_PUBLIC_CLIENT_ID?.trim() || "designer-dresses",
   /**
    * Agency / platform sales WhatsApp contact for package purchase enquiries.

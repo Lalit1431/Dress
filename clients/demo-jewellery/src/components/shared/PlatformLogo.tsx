@@ -1,6 +1,14 @@
 import React from "react";
-import { PLATFORM_BRAND } from "@/config/platform-marketing.config";
 import { cn } from "@/lib/utils";
+
+const PLATFORM_BRAND = {
+  name: "WebBharari",
+  assets: {
+    appIconSvg: "/branding/app-icon.svg",
+    logoHorizontalSvg: "/branding/logo-horizontal.svg",
+    logoDarkSvg: "/branding/logo-dark.svg",
+  },
+} as const;
 
 interface PlatformLogoProps {
   variant?: "horizontal" | "icon";

@@ -46,6 +46,11 @@ const BASIC_FEATURES: FeatureKey[] = [
   "aboutPage",
   "contactPage",
   "basicSeo",
+  "adminDashboard",
+  "productManagement",
+  "categoryManagement",
+  "inventoryManagement",
+  "websiteManagement",
 ];
 
 const PREMIUM_FEATURES: FeatureKey[] = [
@@ -70,16 +75,11 @@ const PREMIUM_FEATURES: FeatureKey[] = [
 const ADVANCED_FEATURES: FeatureKey[] = [
   ...PREMIUM_FEATURES,
   "customerAuth",
-  "adminDashboard",
-  "productManagement",
-  "categoryManagement",
-  "inventoryManagement",
   "paymentGateway",
   "orderManagement",
   "orderTracking",
   "salesAnalytics",
   "couponManagement",
-  "websiteManagement",
 ];
 
 export const PACKAGE_FEATURE_SETS: Record<PackageType, ReadonlySet<FeatureKey>> = {

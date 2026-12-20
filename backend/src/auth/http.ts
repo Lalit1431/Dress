@@ -4,8 +4,14 @@ import { lookupTenantDomainOutcome } from "@/db/tenant";
 import { requirePlatformSuperAdmin, requireTenantMembership } from "@/lib/auth/guards";
 import { createKvRateLimitStore, type RateLimitStore } from "@/lib/auth/rate-limit";
 import type { AuthServiceDeps, ServiceJsonResult } from "@/lib/auth/service";
+import { type TrustedHostConfig } from "@/lib/routing/host-classifier";
 import { getRuntimeHostConfig, getServerRoutingContext } from "@/lib/routing/server-context";
 import { getWorkerContext } from "@/utils/worker-context";
+import {
+  sendAdminResetNotificationEmail,
+  sendPasswordResetEmail,
+} from "@/services/email/gmail";
+import { recordAuditLog } from "./session";
 
 export interface WorkerRuntimeBindings {
   rateLimitStore?: RateLimitStore;
@@ -34,6 +40,56 @@ export async function getWorkerRuntimeBindings(): Promise<WorkerRuntimeBindings>
   };
 }
 
+function resolveAllowedMutationOrigins(hostConfig: TrustedHostConfig): string[] {
+  const env = (getWorkerContext()?.env ?? {}) as Record<string, unknown>;
+  const origins = new Set<string>([
+    ...hostConfig.platformPrimaryHosts,
+    "localhost",
+    "127.0.0.1",
+    "*.localhost",
+    "webbharari.in",
+    "*.webbharari.in",
+  ]);
+  for (const key of ["SUPER_ADMIN_ORIGIN", "STORE_ADMIN_ORIGIN", "ALLOWED_ORIGINS"]) {
+    const raw = typeof env[key] === "string" ? String(env[key]) : process.env[key] ?? "";
+    for (const part of raw.split(",")) {
+      const trimmed = part.trim();
+      if (!trimmed) continue;
+      try {
+        origins.add(new URL(trimmed).hostname.toLowerCase());
+      } catch {
+        origins.add(trimmed.toLowerCase());
+      }
+    }
+  }
+  return Array.from(origins);
+}
+
+function resolveConfiguredPortalOrigin(isPlatformAdmin: boolean, requestUrl: string): string {
+  const env = (getWorkerContext()?.env ?? {}) as Record<string, unknown>;
+  const envKey = isPlatformAdmin ? "SUPER_ADMIN_ORIGIN" : "STORE_ADMIN_ORIGIN";
+  const configured =
+    typeof env[envKey] === "string" && String(env[envKey]).trim()
+      ? String(env[envKey]).trim().replace(/\/+$/, "")
+      : (process.env[envKey] ?? "").trim().replace(/\/+$/, "");
+  if (configured) {
+    return configured;
+  }
+  const parsedHost = (() => {
+    try {
+      return new URL(requestUrl).hostname.toLowerCase();
+    } catch {
+      return "localhost";
+    }
+  })();
+  const isLocal =
+    parsedHost === "localhost" || parsedHost === "127.0.0.1" || parsedHost.endsWith(".localhost");
+  if (isLocal) {
+    return isPlatformAdmin ? "http://localhost:3001" : "http://localhost:3002";
+  }
+  return isPlatformAdmin ? "https://admin.webbharari.in" : "https://store-admin.webbharari.in";
+}
+
 export async function buildAuthDepsFromRequest(request: NextRequest): Promise<{
   deps: AuthServiceDeps;
   bindings: WorkerRuntimeBindings;
@@ -52,10 +108,48 @@ export async function buildAuthDepsFromRequest(request: NextRequest): Promise<{
       hostHeader: request.headers.get("host"),
       headers: request.headers,
       hostConfig,
+      allowedMutationOrigins: resolveAllowedMutationOrigins(hostConfig),
       resolveTenantByHost: (hostname) => lookupTenantDomainOutcome(db, hostname),
       rateLimitStore: bindings.rateLimitStore,
       turnstileSecretKey: bindings.turnstileSecretKey,
       mfaEncryptionKey: bindings.mfaEncryptionKey,
+      onResetTokenIssued: async ({
+        email,
+        userId,
+        token,
+        expiresAt,
+        isPlatformAdmin,
+        storeNames,
+      }) => {
+        const portalOrigin = resolveConfiguredPortalOrigin(isPlatformAdmin, request.url);
+        const resetUrl = `${portalOrigin}/?mode=reset&token=${encodeURIComponent(token)}`;
+        const emailResult = await sendPasswordResetEmail({
+          toEmail: email,
+          resetUrl,
+          accountLabel: isPlatformAdmin ? "Super Admin" : "Store Admin",
+          expiresMinutes: 15,
+        });
+        if (!emailResult.ok) {
+          await recordAuditLog(db, {
+            actorUserId: userId,
+            scope: isPlatformAdmin ? "platform" : "tenant",
+            action:
+              emailResult.status === "pending_configuration"
+                ? "auth.password_reset.email_pending_config"
+                : "auth.password_reset.email_failed",
+            targetType: "user",
+            targetId: userId,
+            metadata: { status: emailResult.status },
+          });
+        }
+        if (!isPlatformAdmin) {
+          await sendAdminResetNotificationEmail({
+            storeOwnerEmail: email,
+            storeNames,
+            requestedAtIso: new Date().toISOString(),
+          });
+        }
+      },
     },
   };
 }
@@ -81,6 +175,7 @@ export async function buildGuardInputFromRequest(request: NextRequest) {
       headers: request.headers,
       method: request.method,
       hostConfig,
+      allowedMutationOrigins: resolveAllowedMutationOrigins(hostConfig),
       resolveTenantByHost: (hostname: string) => lookupTenantDomainOutcome(db, hostname),
     },
   };

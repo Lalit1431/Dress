@@ -71,6 +71,7 @@ export function SuperAdminAuthPortal({
   const [resetEmail, setResetEmail] = useState("");
   const [resetToken, setResetToken] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
 
   // MFA enrollment / verification state
@@ -92,6 +93,15 @@ export function SuperAdminAuthPortal({
         const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
         if (savedTheme === "dark" || savedTheme === "light") {
           setTheme(savedTheme);
+        }
+        const params = new URLSearchParams(window.location.search);
+        const modeParam = params.get("mode");
+        const tokenParam = params.get("token");
+        if (modeParam === "reset" || tokenParam) {
+          setScreenMode("reset_password");
+          if (tokenParam) {
+            setResetToken(tokenParam);
+          }
         }
         const savedLang = window.localStorage.getItem(LANG_STORAGE_KEY);
         if (savedLang === "en" || savedLang === "mr") {
@@ -229,6 +239,10 @@ export function SuperAdminAuthPortal({
       setAuthErrorBanner(t.resetTokenInvalidError);
       return;
     }
+    if (newPassword !== confirmPassword) {
+      setAuthErrorBanner("New password and confirmation do not match.");
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -248,8 +262,12 @@ export function SuperAdminAuthPortal({
       }
       setResetToken("");
       setNewPassword("");
+      setConfirmPassword("");
       setScreenMode("login");
       setInfoBanner(t.resetSuccessFallback);
+      if (typeof window !== "undefined" && window.location.search) {
+        window.history.replaceState({}, "", window.location.pathname);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -784,6 +802,20 @@ export function SuperAdminAuthPortal({
                         </button>
                       </div>
                     </div>
+
+                    <label className="flex flex-col gap-1.5">
+                      <span className="text-[12px] leading-[16px] font-medium text-[#102544] dark:text-[#F8FAFC]">
+                        Confirm New Password
+                      </span>
+                      <input
+                        type={showNewPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Re-enter new password"
+                        className="w-full rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-2 text-[14px] leading-[20px] text-[#102544] placeholder:text-[#64748B] focus:border-[#FF7900] focus:ring-2 focus:ring-[#FF7900]/25 focus:outline-none dark:border-[#1E3557] dark:bg-[#1E3557] dark:text-[#F8FAFC] dark:placeholder:text-[#94A3B8]"
+                      />
+                    </label>
 
                     <button
                       type="submit"

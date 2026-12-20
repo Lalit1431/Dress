@@ -5,10 +5,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import { useJewelleryLocale } from "@/components/jewellery/shared/JewelleryLocaleContext";
 
 export function JewelleryBridalCollectionsV2() {
-  const { occasions } = usePlatform();
+  const { occasions, isDemoMode } = usePlatform();
   const { copy } = useJewelleryLocale();
 
   if (occasions.length === 0) return null;
@@ -30,7 +31,7 @@ export function JewelleryBridalCollectionsV2() {
             <p className="mt-2 max-w-xl text-sm text-[#5C4B4E]">{copy.bridal.subtitle}</p>
           </div>
           <Link
-            href="/collections/all"
+            href={buildCollectionHref("all", { isDemoMode })}
             className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.18em] text-burgundy uppercase hover:text-burgundy"
           >
             <span>{copy.categories.viewAll}</span>

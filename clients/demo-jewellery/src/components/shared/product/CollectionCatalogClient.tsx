@@ -11,6 +11,7 @@ import {
   usePlatform,
 } from "@/components/shared/providers/PlatformProvider";
 import { resolveProductJewelleryLine } from "@/lib/storefront/jewellery-helpers";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import { cn } from "@/lib/utils";
 import type { OccasionSlug, Product } from "@/types";
 
@@ -65,7 +66,10 @@ export function CollectionCatalogClient({
 
   // In Demo Mode template previewing, client-switched templates resolve their active demo items seamlessly
   const effectiveSourceProducts = useMemo(() => {
-    if (!isDemoMode || demoTemplate !== "jewellery") {
+    if (!isDemoMode) {
+      return initialProducts;
+    }
+    if (demoTemplate !== "jewellery") {
       return initialProducts;
     }
     if (currentSlug === "all") return platformProducts;
@@ -160,7 +164,7 @@ export function CollectionCatalogClient({
             return (
               <Link
                 key={tab.slug}
-                href={`/collections/${tab.slug}`}
+                href={buildCollectionHref(tab.slug, { isDemoMode })}
                 className={cn(
                   "shrink-0 border px-4 py-2 text-[11px] font-medium tracking-[0.18em] uppercase transition-colors",
                   isActive
@@ -306,7 +310,7 @@ export function CollectionCatalogClient({
             Explore our complete designer catalogue or message us on WhatsApp for bespoke requests.
           </p>
           <Link
-            href="/collections/all"
+            href={buildCollectionHref("all", { isDemoMode })}
             className="bg-burgundy text-ivory mt-6 inline-block px-7 py-3 text-xs font-medium tracking-[0.18em] uppercase"
           >
             View All Collections

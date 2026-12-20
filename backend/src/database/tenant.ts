@@ -414,9 +414,6 @@ export function createTenantDb(db: AppDatabase, tenantId: string) {
             homepageJson: input.homepageJson,
             seoJson: input.seoJson,
             policiesJson: input.policiesJson,
-            ...(input.overrideBindingsJson !== undefined
-              ? { overrideBindingsJson: input.overrideBindingsJson }
-              : {}),
           },
         });
     },

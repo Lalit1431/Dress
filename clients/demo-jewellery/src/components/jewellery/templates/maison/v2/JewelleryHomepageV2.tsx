@@ -13,6 +13,7 @@ import {
 import { useJewelleryLocale } from "@/components/jewellery/shared/JewelleryLocaleContext";
 import { OverrideSlotRenderer } from "@/lib/templates/component-registry";
 import { buildGeneralWhatsAppUrl } from "@/lib/utils";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import { JewelleryCategoryGridV2 } from "./JewelleryCategoryGridV2";
 import { JewelleryHeroV2 } from "./JewelleryHeroV2";
 import { JewelleryInstagramCatalogueV2 } from "./JewelleryInstagramCatalogueV2";
@@ -30,6 +31,7 @@ const JewelleryCraftsmanshipV2 = dynamic(() =>
 function JewelleryStarterHomepage() {
   const { brand } = useBrand();
   const { categories } = usePlatform();
+  const { isDemoMode } = usePackage();
   const { locale, copy } = useJewelleryLocale();
 
   const headline =
@@ -61,7 +63,7 @@ function JewelleryStarterHomepage() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Link
-              href="/collections/all"
+              href={buildCollectionHref("all", { isDemoMode })}
               className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-gold px-5 py-2.5 text-xs font-semibold tracking-[0.14em] text-charcoal uppercase transition-colors hover:bg-gold-light"
             >
               <span>{copy.hero.cta}</span>
@@ -88,7 +90,7 @@ function JewelleryStarterHomepage() {
               {locale === "mr" ? "दागिन्यांचे प्रकार" : "Browse Categories"}
             </h2>
             <Link
-              href="/collections/all"
+              href={buildCollectionHref("all", { isDemoMode })}
               className="text-xs font-semibold tracking-wider text-burgundy uppercase hover:underline"
             >
               {locale === "mr" ? "सर्व पहा" : "View All"}
@@ -98,7 +100,7 @@ function JewelleryStarterHomepage() {
             {categories.slice(0, 6).map((cat) => (
               <Link
                 key={cat.slug}
-                href={`/collections/${cat.slug}`}
+                href={buildCollectionHref(cat.slug, { isDemoMode })}
                 className="rounded-lg border border-gold/30 bg-white px-4 py-3 text-center text-xs font-semibold tracking-wide text-charcoal transition-colors hover:border-burgundy hover:text-burgundy"
               >
                 {locale === "mr" && cat.titleMr ? cat.titleMr : cat.title}

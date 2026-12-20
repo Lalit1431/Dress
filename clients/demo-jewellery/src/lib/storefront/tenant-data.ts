@@ -291,7 +291,7 @@ export function buildStaticFallbackStorefront(
     source: "static_fallback",
     mode,
     tenantId: staticClient.clientId,
-    tenantSlug: staticClient.clientId,
+    tenantSlug: APP_CONFIG.tenantSlug || staticClient.clientId,
     trustedHostname: null,
     packageType,
     designVariant,
