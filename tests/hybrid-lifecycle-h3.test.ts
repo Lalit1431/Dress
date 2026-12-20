@@ -3,21 +3,26 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import test from "node:test";
-import { createDb } from "../db/index.ts";
+import { createDb } from "../backend/src/database/index.ts";
 import {
   domains,
   memberships,
   sessions,
   tenants,
   users,
-} from "../db/schema.ts";
-import { generateSecureToken, hashPassword, sha256Base64Url } from "../lib/auth/crypto.ts";
+} from "../backend/src/database/schema.ts";
+import { createTenantDb } from "../backend/src/database/tenant.ts";
+import { generateSecureToken, hashPassword, sha256Base64Url } from "../backend/src/auth/crypto.ts";
 import {
   readPublicStorefrontMediaObject,
   readTenantScopedMediaObject,
-} from "../lib/media/r2.ts";
-import { loadTenantStorefrontById } from "../lib/storefront/tenant-data.ts";
-import { assertPackageFeature } from "../lib/store-admin/service.ts";
+} from "../backend/src/services/media/r2.ts";
+import { getPackageFeatures } from "../backend/src/config/features.config.ts";
+import {
+  applyBusinessModeToEntitlements,
+  resolveTenantTemplateSelection,
+} from "../backend/src/config/metadata.ts";
+import { assertPackageFeature } from "../backend/src/services/store-admin/service.ts";
 import {
   assignTenantTemplateConfiguration,
   attachChangeRequestCommit,
@@ -29,12 +34,12 @@ import {
   getSuperAdminClientWorkspace,
   updateSuperAdminChangeRequest,
   uploadPrivateTenantDocument,
-} from "../lib/super-admin/hybrid-lifecycle.ts";
+} from "../backend/src/services/super-admin/hybrid-lifecycle.ts";
 
 function setupH3TestEnv() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON;");
-  const migrationsDir = path.resolve(process.cwd(), "db/migrations");
+  const migrationsDir = path.resolve(process.cwd(), "backend/migrations");
   for (const file of fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort()) {
     const sqlText = fs
       .readFileSync(path.join(migrationsDir, file), "utf8")
@@ -389,15 +394,32 @@ test("Phase H3 lifecycle: requirement revisions, CR workflow, traceability, priv
   );
   assert.equal(superDownload.status, 200);
 
-  // Storefront payload never exposes internal agency notes, requirements, CRs or private docs
-  const storefrontPayload = await loadTenantStorefrontById(db, "ten_a", "store-a.example");
-  assert.ok(storefrontPayload);
-  const serializedStr = JSON.stringify(storefrontPayload);
+  // Tenant settings & resolved template never expose internal agency notes, requirements, CRs or private docs
+  const tenantDbA = createTenantDb(db, "ten_a");
+  const tenantA = await tenantDbA.getTenantProfile();
+  const settingsA = await tenantDbA.getSettings();
+  assert.ok(tenantA && settingsA);
+  const serializedStr = JSON.stringify({ tenantA, settingsA });
   assert.equal(serializedStr.includes("CONFIDENTIAL-MARGIN-NOTE"), false);
   assert.equal(serializedStr.includes("agency-docs"), false);
-  assert.equal(storefrontPayload.resolvedTemplate?.templateId, "jewellery-maison");
-  assert.equal(storefrontPayload.resolvedTemplate?.overrideBindings.Hero, "jewellery-vault-hero");
-  assert.equal(storefrontPayload.enabledFeatures.includes("shoppingCart"), false);
+  const resolvedTpl = resolveTenantTemplateSelection({
+    tenantId: tenantA.id,
+    industryType: "jewellery",
+    packageType: "premium",
+    entitledFeatures: getPackageFeatures("premium"),
+    templateId: tenantA.templateId,
+    templateVersion: tenantA.templateVersion,
+    themeId: tenantA.themeId,
+    businessMode: tenantA.businessMode,
+    overrideBindings: JSON.parse(settingsA.overrideBindingsJson || "{}"),
+  });
+  const effectiveFeatures = applyBusinessModeToEntitlements(
+    getPackageFeatures("premium"),
+    resolvedTpl.businessMode
+  );
+  assert.equal(resolvedTpl.templateId, "jewellery-maison");
+  assert.equal(resolvedTpl.overrideBindings.Hero, "jewellery-vault-hero");
+  assert.equal(effectiveFeatures.includes("shoppingCart"), false);
 
   // Super Admin workspace aggregates client cleanly without creating a separate CRM
   const ws = await getSuperAdminClientWorkspace(superGuard, "ten_a");

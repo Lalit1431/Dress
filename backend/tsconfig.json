@@ -1,0 +1,38 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "types": ["@cloudflare/workers-types"],
+    "paths": {
+      "next/server": ["./src/utils/next-server-shim.ts"],
+      "@/db": ["./src/database/index.ts"],
+      "@/db/*": ["./src/database/*"],
+      "@/lib/db/*": ["./src/database/*"],
+      "@/lib/auth/*": ["./src/auth/*"],
+      "@/lib/super-admin/*": ["./src/services/super-admin/*"],
+      "@/lib/store-admin/*": ["./src/services/store-admin/*"],
+      "@/lib/storefront/*": ["./src/services/storefront/*"],
+      "@/lib/cache/*": ["./src/services/cache/*"],
+      "@/lib/media/*": ["./src/services/media/*"],
+      "@/lib/routing/*": ["./src/middleware/*"],
+      "@/lib/templates/metadata": ["./src/config/metadata.ts"],
+      "@/lib/templates/contracts": ["./src/config/contracts.ts"],
+      "@/lib/validation": ["./src/validation/index.ts"],
+      "@/config/*": ["./src/config/*"],
+      "@/types": ["../shared/types/index.ts"],
+      "@/types/*": ["../shared/types/*"],
+      "@/*": ["./src/*"],
+      "@shared/*": ["../shared/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "../shared/contracts/**/*.ts", "../shared/types/**/*.ts"],
+  "exclude": ["node_modules", ".wrangler", "dist"]
+}

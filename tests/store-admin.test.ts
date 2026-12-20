@@ -3,22 +3,22 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import test from "node:test";
-import { createDb } from "../db/index.ts";
-import { auditLogs, domains, memberships, packages, tenants, users } from "../db/schema.ts";
-import { lookupTenantDomainOutcome } from "../db/tenant.ts";
-import { SESSION_COOKIE_NAME } from "../lib/auth/cookies.ts";
-import { hashPassword } from "../lib/auth/crypto.ts";
-import { CSRF_HEADER_NAME } from "../lib/auth/csrf.ts";
-import { createInMemoryRateLimitStore } from "../lib/auth/rate-limit.ts";
-import { handleLogin, handleSelectStore } from "../lib/auth/service.ts";
+import { createDb } from "../backend/src/database/index.ts";
+import { auditLogs, domains, memberships, packages, tenants, users } from "../backend/src/database/schema.ts";
+import { lookupTenantDomainOutcome } from "../backend/src/database/tenant.ts";
+import { SESSION_COOKIE_NAME } from "../backend/src/auth/cookies.ts";
+import { hashPassword } from "../backend/src/auth/crypto.ts";
+import { CSRF_HEADER_NAME } from "../backend/src/auth/csrf.ts";
+import { createInMemoryRateLimitStore } from "../backend/src/auth/rate-limit.ts";
+import { handleLogin, handleSelectStore } from "../backend/src/auth/service.ts";
 import {
   deleteTenantScopedMediaObject,
   issueSignedTenantUploadGrant,
   readPublicStorefrontMediaObject,
   readTenantScopedMediaObject,
   verifyAndStoreTenantMediaUpload,
-} from "../lib/media/r2.ts";
-import { getHostConfigFromEnv } from "../lib/routing/host-classifier.ts";
+} from "../backend/src/services/media/r2.ts";
+import { getHostConfigFromEnv } from "../backend/src/middleware/host-classifier.ts";
 import {
   createAdminCategory,
   createAdminProduct,
@@ -35,8 +35,7 @@ import {
   updateAdminInventory,
   updateAdminProduct,
   updateStoreStaffMember,
-} from "../lib/store-admin/service.ts";
-import { loadTenantStorefrontById } from "../lib/storefront/tenant-data.ts";
+} from "../backend/src/services/store-admin/service.ts";
 
 const TEST_HOSTS = getHostConfigFromEnv({
   PLATFORM_PRIMARY_HOSTS: "platform.ourdomain.com",
@@ -51,7 +50,7 @@ function setupPhaseETestDb() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON;");
 
-  const migrationsDir = path.join(process.cwd(), "db", "migrations");
+  const migrationsDir = path.join(process.cwd(), "backend", "migrations");
   for (const file of fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort()) {
     const sqlText = fs
       .readFileSync(path.join(migrationsDir, file), "utf8")
@@ -605,10 +604,22 @@ test("Both admin entry points (/store-admin & custom /admin), store CRUD, R2 med
   );
   assert.equal(customUpd.status, 200);
 
-  const reloadedStorefrontA = await loadTenantStorefrontById(db, "tenant_a", "shop-a.com");
-  assert.equal(reloadedStorefrontA?.brand.businessName, "Aanya Heritage Atelier");
-  assert.equal(reloadedStorefrontA?.brand.colors.primary, "#7A1C35");
-  assert.equal(reloadedStorefrontA?.designVariant, "basic");
+  const reloadedCustomA = await getAdminCustomization({
+    db,
+    requestUrl: "https://shop-a.com/api/store-admin/customization",
+    headers: makeAuthHeaders("https://shop-a.com", customACookie),
+    method: "GET",
+    hostConfig: TEST_HOSTS,
+    resolveTenantByHost,
+  });
+  assert.equal(reloadedCustomA.status, 200);
+  const reloadedBrandA = (reloadedCustomA.body.customization as {
+    brand: { businessName: string; colors: { primary: string } };
+    homepage: { designVariant: string };
+  });
+  assert.equal(reloadedBrandA.brand.businessName, "Aanya Heritage Atelier");
+  assert.equal(reloadedBrandA.brand.colors.primary, "#7A1C35");
+  assert.equal(reloadedBrandA.homepage.designVariant, "basic");
 
   // Delete R2 object as Store A -> verifies bucket removal + audit log
   const crossDelMedia = await deleteTenantScopedMediaObject(

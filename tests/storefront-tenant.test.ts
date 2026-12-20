@@ -5,10 +5,11 @@ import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { HomePageRouter } from "../components/shared/routing/HomePageRouter.tsx";
-import { PlatformProvider } from "../components/shared/providers/PlatformProvider.tsx";
-import { StoreProvider } from "../components/shared/providers/StoreProvider.tsx";
-import { createDb } from "../db/index.ts";
+import { HomePageRouter } from "../webbharari-website/src/components/shared/routing/HomePageRouter.tsx";
+import { PlatformProvider } from "../webbharari-website/src/components/shared/providers/PlatformProvider.tsx";
+import { StoreProvider } from "../webbharari-website/src/components/shared/providers/StoreProvider.tsx";
+import { asc, eq } from "drizzle-orm";
+import { createDb, type AppDatabase } from "../backend/src/database/index.ts";
 import {
   categories,
   domains,
@@ -16,23 +17,112 @@ import {
   products,
   tenants,
   tenantSettings,
-} from "../db/schema.ts";
-import { lookupTenantDomainOutcome } from "../db/tenant.ts";
-import { classifyHostAndRoute, getHostConfigFromEnv } from "../lib/routing/host-classifier.ts";
+} from "../backend/src/database/schema.ts";
+import { createTenantDb, getPackageEntitlements, lookupTenantDomainOutcome } from "../backend/src/database/tenant.ts";
+import { classifyHostAndRoute, getHostConfigFromEnv } from "../backend/src/middleware/host-classifier.ts";
 import {
   assertStorefrontFeature,
   buildStaticFallbackStorefront,
   buildTenantRootMetadata,
   getStorefrontProductBySlug,
-  loadTenantStorefrontById,
   queryStorefrontCollection,
-} from "../lib/storefront/tenant-data.ts";
+  type SerializedStorefrontPayload,
+} from "../webbharari-website/src/lib/storefront/tenant-data.ts";
+import type { PackageType } from "../shared/types/platform.ts";
+
+async function loadTestTenantStorefrontFromDb(
+  db: AppDatabase,
+  tenantId: string,
+  trustedHostname: string
+): Promise<SerializedStorefrontPayload | null> {
+  const tenantDb = createTenantDb(db, tenantId);
+  const tenant = await tenantDb.getTenantProfile();
+  if (!tenant || tenant.status !== "active") {
+    return null;
+  }
+  const packageType: PackageType =
+    tenant.packageId === "basic" || tenant.packageId === "premium" || tenant.packageId === "advanced"
+      ? tenant.packageId
+      : "basic";
+  const [settingsRow, categoryRows, productRows, enabledFeatures, imageRows] = await Promise.all([
+    tenantDb.getSettings(),
+    tenantDb.listCategories(),
+    tenantDb.listProducts(),
+    getPackageEntitlements(db, packageType),
+    db
+      .select()
+      .from(productImages)
+      .where(eq(productImages.tenantId, tenant.id))
+      .orderBy(asc(productImages.sortOrder)),
+  ]);
+  const fallback = buildStaticFallbackStorefront("production");
+  const brandJson = JSON.parse(settingsRow?.brandJson || "{}") as Record<string, unknown>;
+  const seoJson = JSON.parse(settingsRow?.seoJson || "{}") as Record<string, unknown>;
+  const imagesByProduct = new Map<string, string[]>();
+  for (const img of imageRows) {
+    const list = imagesByProduct.get(img.productId) ?? [];
+    list.push(img.url);
+    imagesByProduct.set(img.productId, list);
+  }
+  return {
+    ...fallback,
+    source: "d1_tenant",
+    mode: "production",
+    tenantId: tenant.id,
+    tenantSlug: tenant.slug,
+    trustedHostname,
+    packageType,
+    designVariant: packageType === "basic" ? "basic" : tenant.industryType === "jewellery" ? "jewellery" : "premium",
+    enabledFeatures,
+    brand: {
+      ...fallback.brand,
+      ...brandJson,
+      businessName: String(brandJson.businessName ?? tenant.businessName),
+      colors: {
+        ...fallback.brand.colors,
+        ...((brandJson.colors as Record<string, string>) ?? {}),
+      },
+      seo: {
+        ...fallback.brand.seo,
+        ...seoJson,
+      },
+    },
+    categories: categoryRows.map((c) => ({
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+      description: c.description ?? "",
+      image: c.imageUrl ?? "",
+      productCount: 0,
+    })),
+    products: productRows.map((p) => ({
+      id: p.id,
+      slug: p.slug,
+      name: p.name,
+      code: p.code,
+      price: p.priceInr,
+      priceInr: p.priceInr,
+      category: p.categoryId ?? "",
+      categorySlug: p.categoryId ?? "",
+      occasions: [],
+      description: p.description ?? "",
+      fabric: p.fabric ?? "",
+      colors: [],
+      sizes: [],
+      images: imagesByProduct.get(p.id) ?? [],
+      inStock: p.inStock,
+      isNew: p.isNew,
+      isBestSeller: p.isBestSeller,
+      isFeatured: p.isFeatured,
+    })),
+  };
+}
 
 function setupStorefrontTestDb() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON;");
 
-  const migrationsDir = path.join(process.cwd(), "db", "migrations");
+  const migrationsDir = path.join(process.cwd(), "backend", "migrations");
   for (const file of fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort()) {
     const sqlText = fs
       .readFileSync(path.join(migrationsDir, file), "utf8")
@@ -319,8 +409,8 @@ test("Two verified tenants load isolated branding, catalogs, images, and tenant-
   const db = setupStorefrontTestDb();
   await seedTwoTenants(db);
 
-  const storefrontA = await loadTenantStorefrontById(db, "tenant_a", "shop-a.com");
-  const storefrontB = await loadTenantStorefrontById(db, "tenant_b", "shop-b.com");
+  const storefrontA = await loadTestTenantStorefrontFromDb(db, "tenant_a", "shop-a.com");
+  const storefrontB = await loadTestTenantStorefrontFromDb(db, "tenant_b", "shop-b.com");
 
   assert.ok(storefrontA);
   assert.ok(storefrontB);
@@ -364,7 +454,7 @@ test("Suspended, unverified, and unknown domains remain rejected", async () => {
   await seedTwoTenants(db);
 
   // Suspended tenant cannot be loaded even if its ID were supplied internally
-  assert.equal(await loadTenantStorefrontById(db, "tenant_suspended", "suspended.com"), null);
+  assert.equal(await loadTestTenantStorefrontFromDb(db, "tenant_suspended", "suspended.com"), null);
 
   const hostConfig = getHostConfigFromEnv({
     PLATFORM_PRIMARY_HOSTS: "platform.ourdomain.com",
@@ -386,8 +476,8 @@ test("Basic and Premium designs render properly and stay independent from packag
   const db = setupStorefrontTestDb();
   await seedTwoTenants(db);
 
-  const basicStorefront = await loadTenantStorefrontById(db, "tenant_a", "shop-a.com");
-  const premiumStorefront = await loadTenantStorefrontById(db, "tenant_b", "shop-b.com");
+  const basicStorefront = await loadTestTenantStorefrontFromDb(db, "tenant_a", "shop-a.com");
+  const premiumStorefront = await loadTestTenantStorefrontFromDb(db, "tenant_b", "shop-b.com");
   assert.ok(basicStorefront);
   assert.ok(premiumStorefront);
 

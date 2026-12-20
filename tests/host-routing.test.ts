@@ -3,10 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import test from "node:test";
-import { NextRequest } from "next/server";
-import { createDb } from "../db/index.ts";
-import { domains, tenants } from "../db/schema.ts";
-import { lookupTenantDomainOutcome } from "../db/tenant.ts";
+import { createDb } from "../backend/src/database/index.ts";
+import { domains, tenants } from "../backend/src/database/schema.ts";
+import { lookupTenantDomainOutcome } from "../backend/src/database/tenant.ts";
 import {
   classifyHostAndRoute,
   extractTrustedHostname,
@@ -15,8 +14,8 @@ import {
   sanitizeSafeRelativeRedirect,
   stripUntrustedRoutingHeaders,
   type TenantLookupOutcome,
-} from "../lib/routing/host-classifier.ts";
-import { proxy } from "../proxy.ts";
+} from "../backend/src/middleware/host-classifier.ts";
+import worker from "../backend/src/index.ts";
 
 const TEST_HOST_CONFIG = getHostConfigFromEnv({
   PLATFORM_PRIMARY_HOSTS: "platform.ourdomain.com,localhost,127.0.0.1",
@@ -279,7 +278,7 @@ test("D1 lookupTenantDomainOutcome never leaks tenant PII for unverified or susp
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON;");
 
-  const migrationsDir = path.join(process.cwd(), "db", "migrations");
+  const migrationsDir = path.join(process.cwd(), "backend", "migrations");
   for (const file of fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort()) {
     const sqlText = fs
       .readFileSync(path.join(migrationsDir, file), "utf8")
@@ -388,44 +387,45 @@ test("D1 lookupTenantDomainOutcome never leaks tenant PII for unverified or susp
   assert.deepEqual(unknown, { status: "unknown" });
 });
 
-test("Next.js 16 proxy() strips spoofed headers, routes platform URLs, and never exposes internal tenant headers to client", async () => {
-  // 1. Platform /admin request with spoofed x-forwarded-host & x-tenant-id
-  const platReq = new NextRequest("http://localhost:3000/admin/users", {
-    headers: {
-      host: "localhost:3000",
+test("Backend-first host classifier & Worker entry strip spoofed headers, block /internal probes, and fail closed on unknown hosts", async () => {
+  const resolveTenantByHost = createMockTenantResolver();
+
+  // 1. Spoofed internal routing headers are stripped cleanly
+  const stripped = stripUntrustedRoutingHeaders(
+    new Headers({
+      host: "localhost:8787",
       "x-forwarded-host": "evil-tenant.com",
       "x-tenant-id": "tenant_b",
       "x-resolved-tenant-id": "tenant_b",
-    },
-  });
-  const platRes = await proxy(platReq);
-  assert.equal(platRes.status, 200);
-  // Response headers sent back to the browser must NEVER expose internal tenant headers
-  assert.equal(platRes.headers.get("x-resolved-tenant-id"), null);
-  assert.equal(platRes.headers.get("x-tenant-id"), null);
-  assert.equal(platRes.headers.get("x-middleware-rewrite"), "http://localhost:3000/internal/platform-admin/users");
+    })
+  );
+  assert.equal(stripped.get("x-resolved-tenant-id"), null);
+  assert.equal(stripped.get("x-tenant-id"), null);
+  assert.equal(stripped.get("x-forwarded-host"), null);
 
-  // 2. Platform /store-admin request rewrites cleanly to /internal/store-admin
-  const storeAdminReq = new NextRequest("http://localhost:3000/store-admin", {
-    headers: { host: "localhost:3000" },
+  // 2. Direct external request to /internal/platform-admin is rejected
+  const internalProbe = await classifyHostAndRoute({
+    requestUrl: "https://platform.ourdomain.com/internal/platform-admin",
+    hostConfig: TEST_HOST_CONFIG,
+    resolveTenantByHost,
   });
-  const storeAdminRes = await proxy(storeAdminReq);
-  assert.equal(storeAdminRes.status, 200);
-  assert.equal(storeAdminRes.headers.get("x-middleware-rewrite"), "http://localhost:3000/internal/store-admin");
+  assert.equal(internalProbe.action, "reject");
 
-  // 3. Direct external request to /internal/platform-admin is blocked with 404
-  const internalProbe = new NextRequest("http://localhost:3000/internal/platform-admin", {
-    headers: { host: "localhost:3000" },
+  // 3. Unknown custom hostname fails closed
+  const unknownDecision = await classifyHostAndRoute({
+    requestUrl: "https://unknown-store.example/admin",
+    hostConfig: TEST_HOST_CONFIG,
+    resolveTenantByHost,
   });
-  const probeRes = await proxy(internalProbe);
-  assert.equal(probeRes.status, 404);
+  assert.equal(unknownDecision.action, "reject");
+  assert.equal(unknownDecision.tenantContext, undefined);
 
-  // 4. Unknown custom hostname fails closed (rewritten to domain-rejected with 404 & no-store)
-  const unknownReq = new NextRequest("https://unknown-store.example/admin", {
-    headers: { host: "unknown-store.example" },
-  });
-  const unknownRes = await proxy(unknownReq);
-  assert.equal(unknownRes.status, 404);
-  assert.equal(unknownRes.headers.get("cache-control"), "no-store");
-  assert.equal(unknownRes.headers.get("x-resolved-tenant-id"), null);
+  // 4. Worker health endpoint responds cleanly and unknown API paths fail closed with 404
+  const healthRes = await worker.fetch(new Request("https://api.webbharari.in/health"), {});
+  assert.equal(healthRes.status, 200);
+  const notFoundRes = await worker.fetch(
+    new Request("https://api.webbharari.in/api/non-existent"),
+    {}
+  );
+  assert.equal(notFoundRes.status, 404);
 });

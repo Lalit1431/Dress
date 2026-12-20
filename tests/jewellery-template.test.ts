@@ -4,19 +4,19 @@ import path from "node:path";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { demoJewelleryClientConfig } from "../clients/demo-jewellery/client.config.ts";
-import { applyBrandCustomization, THEME_PRESETS } from "../config/brand.config.ts";
-import { getPackageFeatures } from "../config/features.config.ts";
-import { resolveJewelleryConfig } from "../lib/storefront/jewellery-helpers.ts";
+import { demoJewelleryClientConfig } from "../webbharari-website/src/clients/demo-jewellery/client.config.ts";
+import { applyBrandCustomization, THEME_PRESETS } from "../webbharari-website/src/config/brand.config.ts";
+import { getPackageFeatures } from "../webbharari-website/src/config/features.config.ts";
+import { resolveJewelleryConfig } from "../webbharari-website/src/lib/storefront/jewellery-helpers.ts";
 import {
   applyBusinessModeToEntitlements,
   resolveTenantTemplateSelection,
   TEMPLATE_METADATA_REGISTRY,
-} from "../lib/templates/metadata.ts";
-import type { SerializedStorefrontPayload } from "../lib/storefront/tenant-data.ts";
-import { PlatformProvider } from "../components/shared/providers/PlatformProvider.tsx";
-import { StoreProvider } from "../components/shared/providers/StoreProvider.tsx";
-import { HomePageRouter } from "../components/shared/routing/HomePageRouter.tsx";
+} from "../webbharari-website/src/lib/templates/metadata.ts";
+import type { SerializedStorefrontPayload } from "../webbharari-website/src/lib/storefront/tenant-data.ts";
+import { PlatformProvider } from "../webbharari-website/src/components/shared/providers/PlatformProvider.tsx";
+import { StoreProvider } from "../webbharari-website/src/components/shared/providers/StoreProvider.tsx";
+import { HomePageRouter } from "../webbharari-website/src/components/shared/routing/HomePageRouter.tsx";
 
 function buildJewelleryPayload(
   overrides: Partial<SerializedStorefrontPayload> = {}

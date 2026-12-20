@@ -14,22 +14,30 @@
     "isolatedModules": true,
     "jsx": "react-jsx",
     "incremental": true,
-    "plugins": [
-      {
-        "name": "next"
-      }
-    ],
     "paths": {
+      "@/types": ["./shared/types/index.ts"],
+      "@/types/*": ["./shared/types/*"],
+      "@/db": ["./backend/src/database/index.ts"],
+      "@/db/*": ["./backend/src/database/*"],
+      "@/lib/db/*": ["./backend/src/database/*"],
+      "@/lib/auth/*": ["./backend/src/auth/*"],
+      "@/lib/super-admin/*": ["./backend/src/services/super-admin/*"],
+      "@/lib/store-admin/*": ["./backend/src/services/store-admin/*"],
+      "@/lib/cache/*": ["./backend/src/services/cache/*"],
+      "@/lib/media/*": ["./backend/src/services/media/*"],
+      "@/lib/routing/host-classifier": ["./backend/src/middleware/host-classifier.ts"],
+      "@/lib/routing/tenant-url": ["./backend/src/middleware/tenant-url.ts"],
+      "@/components/*": ["./webbharari-website/src/components/*"],
+      "@/data/*": ["./webbharari-website/src/data/*"],
+      "@/hooks/*": ["./webbharari-website/src/hooks/*"],
+      "@/clients/*": ["./webbharari-website/src/clients/*"],
       "@/*": ["./*"]
     }
   },
   "include": [
-    "next-env.d.ts",
-    "**/*.ts",
-    "**/*.tsx",
-    ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts",
-    "**/*.mts"
+    "tests/**/*.ts",
+    "scripts/**/*.ts",
+    "shared/**/*.ts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "backend", "super-admin", "store-admin", "webbharari-website"]
 }

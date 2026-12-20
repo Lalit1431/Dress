@@ -1,0 +1,68 @@
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/components/shared/store-admin/clientApi": ["./src/lib/clientApi.ts"],
+      "@/components/shared/PlatformLogo": ["./src/components/PlatformLogo.tsx"],
+      "@/lib/routing/tenant-url": ["./src/lib/tenant-url.ts"],
+      "@/lib/utils": ["./src/lib/utils.ts"],
+      "@/config/platform-marketing.config": ["./src/lib/platform-config.ts"],
+      "@/config/app.config": ["./src/lib/platform-config.ts"],
+      "@/components/shared/store-admin/clientApi": [
+        "./src/lib/clientApi.ts"
+      ],
+      "@/components/shared/PlatformLogo": [
+        "./src/components/PlatformLogo.tsx"
+      ],
+      "@/lib/routing/tenant-url": [
+        "./src/lib/tenant-url.ts"
+      ],
+      "@/lib/utils": [
+        "./src/lib/utils.ts"
+      ],
+      "@/config/platform-marketing.config": [
+        "./src/lib/platform-config.ts"
+      ],
+      "@/config/app.config": [
+        "./src/lib/platform-config.ts"
+      ],
+      "@/*": [
+        "./src/*"
+      ],
+      "@shared/*": [
+        "../shared/*"
+      ]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}

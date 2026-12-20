@@ -4,18 +4,18 @@ import path from "node:path";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PACKAGES_CONFIG } from "../config/packages.config.ts";
-import { PLATFORM_TRANSLATIONS } from "../config/platform-i18n.ts";
+import { PACKAGES_CONFIG } from "../webbharari-website/src/config/packages.config.ts";
+import { PLATFORM_TRANSLATIONS } from "../webbharari-website/src/config/platform-i18n.ts";
 import {
   buildPlatformEnquiryWhatsAppUrl,
   PLATFORM_AGENCY_CONFIG,
   PLATFORM_TEMPLATE_SHOWCASE,
   PLATFORM_UPCOMING_CATEGORIES,
-} from "../config/platform-marketing.config.ts";
-import { classifyHostAndRoute, getHostConfigFromEnv } from "../lib/routing/host-classifier.ts";
-import { isPlatformMarketingPath } from "../lib/routing/platform-mode.ts";
-import { TEMPLATE_METADATA_REGISTRY } from "../lib/templates/metadata.ts";
-import { PlatformLandingPage } from "../components/platform/PlatformLandingPage.tsx";
+} from "../webbharari-website/src/config/platform-marketing.config.ts";
+import { classifyHostAndRoute, getHostConfigFromEnv } from "../webbharari-website/src/lib/routing/host-classifier.ts";
+import { isPlatformMarketingPath } from "../webbharari-website/src/lib/routing/platform-mode.ts";
+import { TEMPLATE_METADATA_REGISTRY } from "../webbharari-website/src/lib/templates/metadata.ts";
+import { PlatformLandingPage } from "../webbharari-website/src/components/platform/PlatformLandingPage.tsx";
 
 test("Platform showcase references real local assets on disk and aligns with TEMPLATE_METADATA_REGISTRY", () => {
   for (const item of PLATFORM_TEMPLATE_SHOWCASE) {

@@ -4,24 +4,24 @@ import path from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import test from "node:test";
 import { eq } from "drizzle-orm";
-import { createDb } from "../db/index.ts";
-import { auditLogs, domains, memberships, tenants, users } from "../db/schema.ts";
-import { lookupTenantDomainOutcome } from "../db/tenant.ts";
-import { SESSION_COOKIE_NAME } from "../lib/auth/cookies.ts";
+import { createDb } from "../backend/src/database/index.ts";
+import { auditLogs, domains, memberships, tenants, users } from "../backend/src/database/schema.ts";
+import { lookupTenantDomainOutcome } from "../backend/src/database/tenant.ts";
+import { SESSION_COOKIE_NAME } from "../backend/src/auth/cookies.ts";
 import {
   generateTotpCode,
   hashPassword,
   PASSWORD_HASH_VERSION,
   PBKDF2_WORK_FACTOR,
   verifyPassword,
-} from "../lib/auth/crypto.ts";
-import { CSRF_HEADER_NAME } from "../lib/auth/csrf.ts";
+} from "../backend/src/auth/crypto.ts";
+import { CSRF_HEADER_NAME } from "../backend/src/auth/csrf.ts";
 import {
   requirePlatformSuperAdmin,
   requireStoreMember,
   requireTenantMembership,
-} from "../lib/auth/guards.ts";
-import { createInMemoryRateLimitStore } from "../lib/auth/rate-limit.ts";
+} from "../backend/src/auth/guards.ts";
+import { createInMemoryRateLimitStore } from "../backend/src/auth/rate-limit.ts";
 import {
   handleForgotPassword,
   handleLogin,
@@ -30,14 +30,14 @@ import {
   handleSelectStore,
   handleSuperAdminMfaEnroll,
   handleSuperAdminMfaVerify,
-} from "../lib/auth/service.ts";
+} from "../backend/src/auth/service.ts";
 import {
   assertTenantOwnedR2Key,
   issueSignedTenantUploadGrant,
   readTenantScopedMediaObject,
   verifyAndStoreTenantMediaUpload,
-} from "../lib/media/r2.ts";
-import { getHostConfigFromEnv } from "../lib/routing/host-classifier.ts";
+} from "../backend/src/services/media/r2.ts";
+import { getHostConfigFromEnv } from "../backend/src/middleware/host-classifier.ts";
 
 const TEST_HOSTS = getHostConfigFromEnv({
   PLATFORM_PRIMARY_HOSTS: "platform.ourdomain.com,localhost",
@@ -53,7 +53,7 @@ function setupTestDatabase() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON;");
 
-  const migrationsDir = path.join(process.cwd(), "db", "migrations");
+  const migrationsDir = path.join(process.cwd(), "backend", "migrations");
   for (const file of fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort()) {
     const sqlText = fs
       .readFileSync(path.join(migrationsDir, file), "utf8")

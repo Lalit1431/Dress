@@ -3,8 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import test from "node:test";
-import { createDb } from "../db/index.ts";
-import { evaluateMigrationThresholds, resolveTenantShardBucket } from "../db/adapter.ts";
+import { createDb } from "../backend/src/database/index.ts";
+import { evaluateMigrationThresholds, resolveTenantShardBucket } from "../backend/src/database/adapter.ts";
 import {
   auditLogs,
   categories,
@@ -15,25 +15,25 @@ import {
   products,
   tenants,
   users,
-} from "../db/schema.ts";
-import { seedPackagesAndRoles } from "../db/seed.ts";
-import { createTenantDb, lookupTenantDomainOutcome } from "../db/tenant.ts";
-import { hashPassword } from "../lib/auth/crypto.ts";
-import { consumeRateLimit, createInMemoryRateLimitStore, RATE_LIMIT_POLICIES } from "../lib/auth/rate-limit.ts";
+} from "../backend/src/database/schema.ts";
+import { seedPackagesAndRoles } from "../backend/src/database/seed.ts";
+import { createTenantDb, lookupTenantDomainOutcome } from "../backend/src/database/tenant.ts";
+import { hashPassword } from "../backend/src/auth/crypto.ts";
+import { consumeRateLimit, createInMemoryRateLimitStore, RATE_LIMIT_POLICIES } from "../backend/src/auth/rate-limit.ts";
 import {
   getOrSetCached,
   getTenantCacheStats,
   invalidateTenantPrefix,
   resetTenantCacheForTests,
   TENANT_CACHE_KEYS,
-} from "../lib/cache/tenant-cache.ts";
+} from "../backend/src/services/cache/tenant-cache.ts";
 import {
   getDbTelemetrySummary,
   recordDbQueryMetric,
   resetDbTelemetryForTests,
-} from "../lib/db/telemetry.ts";
-import { getHostConfigFromEnv } from "../lib/routing/host-classifier.ts";
-import { listSuperAdminAuditLogs } from "../lib/super-admin/service.ts";
+} from "../backend/src/database/telemetry.ts";
+import { getHostConfigFromEnv } from "../backend/src/middleware/host-classifier.ts";
+import { listSuperAdminAuditLogs } from "../backend/src/services/super-admin/service.ts";
 import { eq } from "drizzle-orm";
 
 function normalizeBindValue(val: unknown): SQLInputValue {
@@ -55,7 +55,7 @@ function setupScalabilityDb() {
   sqlite.exec("PRAGMA foreign_keys = ON;");
   sqlite.exec("PRAGMA journal_mode = WAL;");
 
-  const migrationsDir = path.join(process.cwd(), "db", "migrations");
+  const migrationsDir = path.join(process.cwd(), "backend", "migrations");
   for (const file of fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort()) {
     const sqlText = fs
       .readFileSync(path.join(migrationsDir, file), "utf8")
@@ -288,14 +288,14 @@ test("Multi-tenant D1 scalability, indexes, cursor pagination, caching, and conc
     mfaEnabled: false,
     status: "active",
   });
-  const { platformSettings } = await import("../db/schema.ts");
+  const { platformSettings } = await import("../backend/src/database/schema.ts");
   await db.update(platformSettings).set({ mfaRequiredForSuperAdmin: false });
   const hostCfg = getHostConfigFromEnv({
     PLATFORM_PRIMARY_HOSTS: "platform.scale.test",
     PLATFORM_DEMO_HOSTS: "demo.scale.test",
     PLATFORM_ROOT_DOMAIN: "platform.scale.test",
   });
-  const { handleLogin } = await import("../lib/auth/service.ts");
+  const { handleLogin } = await import("../backend/src/auth/service.ts");
   const loginRes = await handleLogin(
     {
       db,

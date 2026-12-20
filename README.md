@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# WebBharari — Backend-First SaaS Architecture
 
-## Getting Started
+WebBharari is structured as a centralized backend platform with independently developed, buildable, and deployable frontend projects.
 
-First, run the development server:
+## Repository Structure
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```text
+dress/
+├── backend/              # Centralized Cloudflare Worker API, D1/R2/KV, Auth & RBAC (port 8787)
+├── super-admin/          # Independent Super Admin Portal (Cloudflare Pages, port 3001)
+├── store-admin/          # Independent Store Admin Portal (Cloudflare Pages, port 3002)
+├── webbharari-website/   # Public WebBharari Marketing Website & Showcase Demos (Cloudflare Pages, port 3000)
+├── shared/               # Shared API contracts, API client, and canonical TypeScript types
+├── clients/              # Future independent client website projects (ports 4001+) & demo configs
+└── .wrangler/state/v3/   # Preserved local D1, R2, and KV persistence state
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Optional Root Development Orchestration
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Root orchestration is optional — every subproject remains independently installable, buildable, and deployable from its own folder.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```powershell
+# Start all four local servers together (Ctrl+C terminates all child processes cleanly)
+npm run dev:all
 
-## Learn More
+# Start individual services
+npm run dev:backend      # http://localhost:8787
+npm run dev:website      # http://localhost:3000
+npm run dev:superadmin   # http://localhost:3001
+npm run dev:storeadmin   # http://localhost:3002
 
-To learn more about Next.js, take a look at the following resources:
+# Sequential workspace verification
+npm run typecheck:all
+npm run build:all
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Local Environment Configuration
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Each frontend application reads its own `.env.local` (never exposing backend secrets):
+- `webbharari-website/.env.local` → `NEXT_PUBLIC_API_URL=http://localhost:8787`
+- `super-admin/.env.local` → `NEXT_PUBLIC_API_URL=http://localhost:8787`
+- `store-admin/.env.local` → `NEXT_PUBLIC_API_URL=http://localhost:8787`
+- `backend/` → uses `backend/wrangler.jsonc` and `backend/.dev.vars` (optional local secrets), persisting D1/R2/KV to `../.wrangler/state`.
 
-## Deploy on Vercel
+## Cross-Origin Authentication Verification Checklist
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Before loosening any cookie protections, validate the actual browser authentication flow across separate origins (`http://localhost:3001` / `http://localhost:3002` → `http://localhost:8787` locally; `https://admin.webbharari.in` / `https://store-admin.webbharari.in` → `https://api.webbharari.in` in production):
+1. Confirm CORS preflight (`OPTIONS`) returns `Access-Control-Allow-Credentials: true` and exact allowlisted `Origin`.
+2. Verify whether `__Host-` cookie prefixes and `SameSite=Lax` behave as expected over HTTP `localhost` ports (`3001` → `8787`) and HTTPS subdomains (`admin.webbharari.in` → `api.webbharari.in`).
+3. Verify CSRF header (`x-csrf-token`) round-trips properly via `setInMemoryCsrfToken` when cookies are scoped to `api.webbharari.in` vs frontend origins.
+4. Never broaden cookie `Domain` or weaken `__Host-` / `SameSite` protections without explicit security review after observing actual runtime behavior.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Deployment Targets
+
+| Project | Folder | Cloudflare Target | Build Output | Domain / Route |
+|---|---|---|---|---|
+| Centralized Backend API | `backend/` | Cloudflare Worker (`webbharari-api`) | Worker bundle | `api.webbharari.in` |
+| Super Admin Portal | `super-admin/` | Cloudflare Pages | `out/` | `admin.webbharari.in` |
+| Store Admin Portal | `store-admin/` | Cloudflare Pages | `out/` | `store-admin.webbharari.in` |
+| Public Marketing & Demos | `webbharari-website/` | Cloudflare Pages | `out/` | `webbharari.in` |
+| Custom Client Websites | `clients/<slug>/` | Cloudflare Pages | `out/` | `<client>.webbharari.in` / custom domain |

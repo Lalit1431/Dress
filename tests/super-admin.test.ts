@@ -4,20 +4,20 @@ import path from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import test from "node:test";
 import { eq } from "drizzle-orm";
-import { createDb } from "../db/index.ts";
-import { sessions, tenants, users } from "../db/schema.ts";
-import { getPackageEntitlements, lookupTenantDomainOutcome } from "../db/tenant.ts";
-import { SESSION_COOKIE_NAME } from "../lib/auth/cookies.ts";
-import { generateTotpCode, hashPassword } from "../lib/auth/crypto.ts";
-import { CSRF_HEADER_NAME } from "../lib/auth/csrf.ts";
-import { createInMemoryRateLimitStore } from "../lib/auth/rate-limit.ts";
+import { createDb } from "../backend/src/database/index.ts";
+import { sessions, tenants, users } from "../backend/src/database/schema.ts";
+import { getPackageEntitlements, lookupTenantDomainOutcome } from "../backend/src/database/tenant.ts";
+import { SESSION_COOKIE_NAME } from "../backend/src/auth/cookies.ts";
+import { generateTotpCode, hashPassword } from "../backend/src/auth/crypto.ts";
+import { CSRF_HEADER_NAME } from "../backend/src/auth/csrf.ts";
+import { createInMemoryRateLimitStore } from "../backend/src/auth/rate-limit.ts";
 import {
   handleLogin,
   handleSuperAdminMfaEnroll,
   handleSuperAdminMfaVerify,
-} from "../lib/auth/service.ts";
-import { getHostConfigFromEnv } from "../lib/routing/host-classifier.ts";
-import { createCustomHostnameAdapter } from "../lib/super-admin/custom-hostnames.ts";
+} from "../backend/src/auth/service.ts";
+import { getHostConfigFromEnv } from "../backend/src/middleware/host-classifier.ts";
+import { createCustomHostnameAdapter } from "../backend/src/services/super-admin/custom-hostnames.ts";
 import {
   addSuperAdminDomain,
   createSuperAdminTenant,
@@ -38,7 +38,7 @@ import {
   updateSuperAdminUser,
   upsertSuperAdminMembership,
   verifySuperAdminDomain,
-} from "../lib/super-admin/service.ts";
+} from "../backend/src/services/super-admin/service.ts";
 
 const TEST_HOSTS = getHostConfigFromEnv({
   PLATFORM_PRIMARY_HOSTS: "platform.ourdomain.com",
@@ -53,7 +53,7 @@ function setupSuperAdminDb() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON;");
 
-  const migrationsDir = path.join(process.cwd(), "db", "migrations");
+  const migrationsDir = path.join(process.cwd(), "backend", "migrations");
   for (const file of fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort()) {
     const sqlText = fs
       .readFileSync(path.join(migrationsDir, file), "utf8")

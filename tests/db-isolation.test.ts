@@ -4,9 +4,9 @@ import path from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import test from "node:test";
 import { eq } from "drizzle-orm";
-import { createDb } from "../db/index.ts";
-import { domains, memberships, sessions, tenants, users } from "../db/schema.ts";
-import { seedPackagesAndRoles } from "../db/seed.ts";
+import { createDb } from "../backend/src/database/index.ts";
+import { domains, memberships, sessions, tenants, users } from "../backend/src/database/schema.ts";
+import { seedPackagesAndRoles } from "../backend/src/database/seed.ts";
 import {
   createTenantDb,
   getPackageEntitlements,
@@ -14,7 +14,7 @@ import {
   resolveTenantMembership,
   resolveUserMemberships,
   validateHostScopedSession,
-} from "../db/tenant.ts";
+} from "../backend/src/database/tenant.ts";
 
 /**
  * Lightweight Cloudflare D1Database shim backed by Node 24 built-in node:sqlite (:memory:)
@@ -133,13 +133,13 @@ function createInMemoryD1(): { d1: D1Database; rawDb: DatabaseSync } {
 }
 
 function applyAllMigrations(sqlite: DatabaseSync) {
-  const migrationsDir = path.join(process.cwd(), "db", "migrations");
+  const migrationsDir = path.join(process.cwd(), "backend", "migrations");
   const sqlFiles = fs
     .readdirSync(migrationsDir)
     .filter((f) => f.endsWith(".sql"))
     .sort();
 
-  assert.ok(sqlFiles.length >= 2, "Expected initial schema and seed SQL migrations in db/migrations/");
+  assert.ok(sqlFiles.length >= 2, "Expected initial schema and seed SQL migrations in backend/migrations/");
 
   for (const file of sqlFiles) {
     const content = fs

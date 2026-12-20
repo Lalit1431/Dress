@@ -3,8 +3,9 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 
 const ROOT = process.cwd();
-const CLIENTS_DIR = path.join(ROOT, "clients");
-const ACTIVE_CLIENT_FILE = path.join(ROOT, "config", "active-client.ts");
+const WEBSITE_DIR = path.join(ROOT, "webbharari-website");
+const CLIENTS_DIR = path.join(WEBSITE_DIR, "src", "clients");
+const ACTIVE_CLIENT_FILE = path.join(WEBSITE_DIR, "src", "config", "active-client.ts");
 
 function parseArgs(argv) {
   const args = {
@@ -112,19 +113,9 @@ export { ${exportName} as activeClientConfig } from "@/clients/${args.client}/cl
   console.log(`Package:       ${effectivePkg}`);
   console.log(`Static Export: ${args.staticExport ? "enabled (out/)" : "standard (.next/)"}\n`);
 
-  const apiDir = path.join(ROOT, "app", "api");
-  const apiBackupDir = path.join(ROOT, ".tmp-static-api-backup");
-  let movedApiDir = false;
-
   let exitCode = 1;
   try {
     fs.writeFileSync(ACTIVE_CLIENT_FILE, nextActiveFile, "utf8");
-
-    // Static exports cannot include dynamic server API Route Handlers; temporarily park app/api during --export.
-    if (args.staticExport && fs.existsSync(apiDir) && !fs.existsSync(apiBackupDir)) {
-      fs.renameSync(apiDir, apiBackupDir);
-      movedApiDir = true;
-    }
 
     const env = {
       ...process.env,
@@ -134,9 +125,9 @@ export { ${exportName} as activeClientConfig } from "@/clients/${args.client}/cl
       ...(args.staticExport ? { STATIC_EXPORT: "true" } : {}),
     };
 
-    const nextBin = path.join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "next.cmd" : "next");
+    const nextBin = path.join(WEBSITE_DIR, "node_modules", ".bin", process.platform === "win32" ? "next.cmd" : "next");
     const result = spawnSync(nextBin, ["build"], {
-      cwd: ROOT,
+      cwd: WEBSITE_DIR,
       env,
       stdio: "inherit",
       shell: process.platform === "win32",
@@ -144,16 +135,10 @@ export { ${exportName} as activeClientConfig } from "@/clients/${args.client}/cl
 
     exitCode = result.status ?? 1;
 
-    // On Windows, Next.js static export's collectSegmentPaths uses backslashes so
-    // convertSegmentPathToStaticExportFilename leaves subdirectories like __next.about/__PAGE__.txt
-    // instead of flat dot-separated filenames (__next.about.__PAGE__.txt) expected by the client router.
     if (exitCode === 0 && args.staticExport) {
-      flattenWindowsSegmentFiles(path.join(ROOT, "out"));
+      flattenWindowsSegmentFiles(path.join(WEBSITE_DIR, "out"));
     }
   } finally {
-    if (movedApiDir && fs.existsSync(apiBackupDir) && !fs.existsSync(apiDir)) {
-      fs.renameSync(apiBackupDir, apiDir);
-    }
     if (!args.keepActive) {
       fs.writeFileSync(ACTIVE_CLIENT_FILE, originalActiveFile, "utf8");
     }

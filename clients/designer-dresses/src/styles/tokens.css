@@ -1,0 +1,41 @@
+:root {
+  /* Brand Color Tokens */
+  --color-burgundy: #651c32;
+  --color-deep-burgundy: #421020;
+  --color-ivory: #f9f5ef;
+  --color-ivory-muted: #f2ece1;
+  --color-gold: #c5a46d;
+  --color-gold-light: #dac196;
+  --color-charcoal: #242124;
+  --color-soft-rose: #eac9ce;
+  --color-white: #ffffff;
+  --color-muted-text: #77716d;
+  --color-border-hairline: rgba(197, 164, 109, 0.28);
+  --color-border-subtle: rgba(36, 33, 36, 0.1);
+
+  /* Surface & Semantic Tokens */
+  --surface-page: var(--color-ivory);
+  --surface-card: var(--color-white);
+  --surface-elevated: #fcfaf6;
+  --surface-dark: var(--color-deep-burgundy);
+  --text-primary: var(--color-charcoal);
+  --text-secondary: var(--color-muted-text);
+  --text-on-dark: var(--color-ivory);
+
+  /* Spacing & Layout Tokens */
+  --container-max: 1440px;
+  --section-py-desktop: 6rem;
+  --section-py-mobile: 3.75rem;
+  --radius-editorial: 2px;
+  --radius-pill: 9999px;
+
+  /* Elevation & Border Tokens */
+  --shadow-editorial: 0 18px 48px -24px rgba(36, 33, 36, 0.16);
+  --shadow-gold-glow: 0 12px 32px -12px rgba(197, 164, 109, 0.35);
+
+  /* Motion Tokens */
+  --ease-luxury: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-slow: 750ms;
+  --duration-medium: 420ms;
+  --duration-fast: 240ms;
+}

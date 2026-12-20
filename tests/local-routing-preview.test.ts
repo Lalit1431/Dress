@@ -6,7 +6,7 @@ import {
   getHostConfigFromEnv,
   stripUntrustedRoutingHeaders,
   type TenantLookupOutcome,
-} from "../lib/routing/host-classifier.ts";
+} from "../backend/src/middleware/host-classifier.ts";
 
 const hostConfig = getHostConfigFromEnv({
   PLATFORM_PRIMARY_HOSTS: "platform.localhost,localhost,127.0.0.1",

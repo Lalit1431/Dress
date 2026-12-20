@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { generateSecureToken, hashPassword } from "../lib/auth/crypto";
+import { generateSecureToken, hashPassword } from "../backend/src/auth/crypto";
 
 function getArg(prefix: string): string | undefined {
   const hit = process.argv.find((arg) => arg.startsWith(prefix));

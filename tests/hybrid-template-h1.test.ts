@@ -3,31 +3,29 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import test from "node:test";
-import { createDb } from "../db/index.ts";
-import * as schema from "../db/schema.ts";
-import { getPackageFeatures } from "../config/features.config.ts";
-import type { OverrideMetadataEntry, TemplateMetadataEntry } from "../lib/templates/contracts.ts";
+import { createDb } from "../backend/src/database/index.ts";
+import * as schema from "../backend/src/database/schema.ts";
+import { createTenantDb, getPackageEntitlements } from "../backend/src/database/tenant.ts";
+import { getPackageFeatures } from "../backend/src/config/features.config.ts";
+import type { OverrideMetadataEntry, TemplateMetadataEntry } from "../backend/src/config/contracts.ts";
 import {
   applyBusinessModeToEntitlements,
   deriveBusinessModeFromEntitlements,
   resolveTenantTemplateSelection,
   TEMPLATE_METADATA_REGISTRY,
   validateTenantTemplateAssignment,
-} from "../lib/templates/metadata.ts";
-import { resolveTemplateHomeComponent } from "../lib/templates/component-registry.tsx";
-import { BasicHomepage } from "../components/shared/basic/BasicHomepage.tsx";
-import { PremiumHomepageV110 } from "../components/fashion/templates/couture/PremiumHomepageV110.tsx";
-import { JewelleryHomepage } from "../components/jewellery/templates/maison/JewelleryHomepage.tsx";
-import { JewelleryHomepageV2 } from "../components/jewellery/templates/maison/v2/JewelleryHomepageV2.tsx";
-import {
-  buildStaticFallbackStorefront,
-  loadTenantStorefrontById,
-} from "../lib/storefront/tenant-data.ts";
+} from "../backend/src/config/metadata.ts";
+import { resolveTemplateHomeComponent } from "../webbharari-website/src/lib/templates/component-registry.tsx";
+import { BasicHomepage } from "../webbharari-website/src/components/shared/basic/BasicHomepage.tsx";
+import { PremiumHomepageV110 } from "../webbharari-website/src/components/fashion/templates/couture/PremiumHomepageV110.tsx";
+import { JewelleryHomepage } from "../webbharari-website/src/components/jewellery/templates/maison/JewelleryHomepage.tsx";
+import { JewelleryHomepageV2 } from "../webbharari-website/src/components/jewellery/templates/maison/v2/JewelleryHomepageV2.tsx";
+import { buildStaticFallbackStorefront } from "../webbharari-website/src/lib/storefront/tenant-data.ts";
 
 function createTestD1Db() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON;");
-  const migrationsDir = path.resolve(process.cwd(), "db/migrations");
+  const migrationsDir = path.resolve(process.cwd(), "backend/migrations");
   const sqlFiles = fs
     .readdirSync(migrationsDir)
     .filter((f) => f.endsWith(".sql"))
@@ -301,8 +299,33 @@ test("Phase H1 D1 storefront loader integrates template metadata and businessMod
     policiesJson: JSON.stringify({}),
   });
 
-  const payload = await loadTenantStorefrontById(db, tenantId, "h1-jewel.example");
-  assert.ok(payload);
+  const tenantDb = createTenantDb(db, tenantId);
+  const tenantRow = await tenantDb.getTenantProfile();
+  const settingsRow = await tenantDb.getSettings();
+  assert.ok(tenantRow && settingsRow);
+  const baseEntitlements = await getPackageEntitlements(db, "premium");
+  const resolvedTemplate = resolveTenantTemplateSelection({
+    tenantId: tenantRow.id,
+    industryType: "jewellery",
+    packageType: "premium",
+    entitledFeatures: baseEntitlements,
+    templateId: tenantRow.templateId,
+    templateVersion: tenantRow.templateVersion,
+    themeId: tenantRow.themeId,
+    businessMode: tenantRow.businessMode,
+    defaultLocale: tenantRow.defaultLocale,
+    supportedLocales: JSON.parse(tenantRow.supportedLocalesJson || '["en"]'),
+    overrideBindings: JSON.parse(settingsRow.overrideBindingsJson || "{}"),
+  });
+  const enabledFeatures = applyBusinessModeToEntitlements(
+    baseEntitlements,
+    resolvedTemplate.businessMode
+  );
+  const payload = {
+    designVariant: resolvedTemplate.designVariant,
+    resolvedTemplate,
+    enabledFeatures,
+  };
   assert.equal(payload.designVariant, "jewellery");
   assert.equal(payload.resolvedTemplate?.templateId, "jewellery-maison");
   assert.equal(payload.resolvedTemplate?.businessMode, "catalogue_whatsapp");

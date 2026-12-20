@@ -1,0 +1,93 @@
+/* Platform Marketing Agency Design Tokens (Light-First Default + Dark Mode)
+ * Isolated completely from client storefront CSS custom properties (`--color-burgundy`, etc.)
+ * and Super Admin portal tokens (`--admin-*`).
+ */
+
+.platform-root {
+  --platform-bg: #ffffff;
+  --platform-bg-secondary: #f8fafc;
+  --platform-card: #ffffff;
+  --platform-surface-subtle: #f1f5f9;
+  --platform-text: #102544;
+  --platform-text-secondary: #475569;
+  --platform-text-muted: #64748b;
+  --platform-accent: #ff7900;
+  --platform-accent-text: #c2410c;
+  --platform-accent-hover: #e06a00;
+  --platform-accent-soft: #fff4e8;
+  --platform-border: #e2e8f0;
+  --platform-navy: #102544;
+  --platform-on-accent: #0b1220;
+  --platform-grid-line: rgba(16, 37, 68, 0.055);
+  --platform-shadow: 0 20px 50px -24px rgba(16, 37, 68, 0.16);
+  font-family: var(--font-platform-sans);
+  color: var(--platform-text);
+  background-color: var(--platform-bg);
+}
+
+:root[data-platform-theme="dark"] .platform-root,
+.platform-root.platform-dark {
+  --platform-bg: #0b1220;
+  --platform-bg-secondary: #102544;
+  --platform-card: #142b4d;
+  --platform-surface-subtle: #18325c;
+  --platform-text: #f8fafc;
+  --platform-text-secondary: #cbd5e1;
+  --platform-text-muted: #94a3b8;
+  --platform-accent: #ff7900;
+  --platform-accent-text: #ff9a3d;
+  --platform-accent-hover: #e06a00;
+  --platform-accent-soft: rgba(255, 121, 0, 0.15);
+  --platform-border: #1e3557;
+  --platform-navy: #102544;
+  --platform-on-accent: #0b1220;
+  --platform-grid-line: rgba(30, 53, 87, 0.45);
+  --platform-shadow: 0 24px 64px -20px rgba(0, 0, 0, 0.6);
+}
+
+.platform-grid-bg {
+  background-image:
+    linear-gradient(to right, var(--platform-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--platform-grid-line) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Centralized Platform Layout & Fluid Typography Scale */
+.platform-container {
+  width: 100%;
+  max-width: 1580px;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3.2vw, 3.25rem);
+}
+
+.platform-hero-h1 {
+  font-family: var(--font-platform-display);
+  font-size: clamp(2.35rem, 4.35vw, 5.25rem);
+  line-height: 1.07;
+  letter-spacing: -0.032em;
+  font-weight: 700;
+}
+
+.platform-section-h2 {
+  font-family: var(--font-platform-display);
+  font-size: clamp(1.85rem, 3.05vw, 3.4rem);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+
+.platform-body-lg {
+  font-size: clamp(1rem, 1.06vw, 1.125rem);
+  line-height: 1.65;
+}
+
+.platform-body {
+  font-size: clamp(0.95rem, 0.98vw, 1.0625rem);
+  line-height: 1.62;
+}
+
+.platform-cta-btn {
+  min-height: 52px;
+  padding-inline: clamp(1.35rem, 1.8vw, 2rem);
+  font-size: clamp(0.9375rem, 0.98vw, 1.0625rem);
+}

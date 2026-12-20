@@ -1,0 +1,24 @@
+{
+  "name": "@webbharari/backend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev --persist-to ../.wrangler/state --port 8787",
+    "typecheck": "tsc --noEmit",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "deploy": "wrangler deploy",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply dress-saas-db --local --persist-to ../.wrangler/state",
+    "db:migrate:remote": "wrangler d1 migrations apply dress-saas-db --remote"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.2",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260405.1",
+    "drizzle-kit": "^0.31.10",
+    "typescript": "^5",
+    "wrangler": "^4.81.1"
+  }
+}

@@ -3,9 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import test from "node:test";
-import { createDb } from "../db/index.ts";
-import { domains, memberships, sessions, tenants, users } from "../db/schema.ts";
-import { generateSecureToken, hashPassword, sha256Base64Url } from "../lib/auth/crypto.ts";
+import { createDb } from "../backend/src/database/index.ts";
+import { domains, memberships, sessions, tenants, users } from "../backend/src/database/schema.ts";
+import { generateSecureToken, hashPassword, sha256Base64Url } from "../backend/src/auth/crypto.ts";
 import {
   assignTenantTemplateConfiguration,
   createSuperAdminChangeRequest,
@@ -17,12 +17,12 @@ import {
   listSuperAdminDeploymentBatches,
   listSuperAdminTemplates,
   listTenantRequirementRevisions,
-} from "../lib/super-admin/hybrid-lifecycle.ts";
+} from "../backend/src/services/super-admin/hybrid-lifecycle.ts";
 
 function setupH4TestDb() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON;");
-  const migrationsDir = path.resolve(process.cwd(), "db/migrations");
+  const migrationsDir = path.resolve(process.cwd(), "backend/migrations");
   for (const file of fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort()) {
     const sqlText = fs
       .readFileSync(path.join(migrationsDir, file), "utf8")

@@ -4,9 +4,9 @@ import path from "node:path";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SuperAdminAuthPortal } from "../components/shared/super-admin/SuperAdminAuthPortal.tsx";
-import { ADMIN_AUTH_TRANSLATIONS } from "../components/shared/super-admin/adminAuthI18n.ts";
-import { classifyHostAndRoute, getHostConfigFromEnv } from "../lib/routing/host-classifier.ts";
+import { SuperAdminAuthPortal } from "../super-admin/src/components/SuperAdminAuthPortal.tsx";
+import { ADMIN_AUTH_TRANSLATIONS } from "../super-admin/src/components/adminAuthI18n.ts";
+import { classifyHostAndRoute, getHostConfigFromEnv } from "../backend/src/middleware/host-classifier.ts";
 
 const noopAsync = async () => {};
 

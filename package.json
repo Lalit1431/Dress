@@ -3,6 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "dev:all": "node scripts/orchestrate.mjs dev:all",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:website": "npm --prefix webbharari-website run dev",
+    "dev:superadmin": "npm --prefix super-admin run dev",
+    "dev:storeadmin": "npm --prefix store-admin run dev",
+    "dev:jewellery": "npm --prefix clients/demo-jewellery run dev",
+    "dev:boutique": "npm --prefix clients/demo-boutique run dev",
+    "dev:designer-dresses": "npm --prefix clients/designer-dresses run dev",
+    "build:all": "node scripts/orchestrate.mjs build:all",
+    "typecheck:all": "node scripts/orchestrate.mjs typecheck:all",
     "dev": "next dev",
     "build": "next build",
     "build:export": "node scripts/build-client.mjs --client=designer-dresses --mode=demo --package=premium --export",
@@ -26,9 +36,8 @@
     "test:h2": "tsx --test tests/hybrid-template-h2.test.ts",
     "test:h3": "tsx --test tests/hybrid-lifecycle-h3.test.ts",
     "test:h4": "tsx --test tests/hybrid-lifecycle-h4.test.ts",
-    "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "wrangler d1 migrations apply dress-saas-db --local",
-    "cf:build": "opennextjs-cloudflare build",
+    "db:generate": "npm --prefix backend run db:generate",
+    "db:migrate:local": "npm --prefix backend run db:migrate:local",
     "format": "prettier --write ."
   },
   "dependencies": {

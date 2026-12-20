@@ -2,17 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { demoJewelleryClientConfig } from "../clients/demo-jewellery/client.config.ts";
-import { designerDressesClientConfig } from "../clients/designer-dresses/client.config.ts";
-import { getPackageFeatures } from "../config/features.config.ts";
-import { resolveTenantTemplateSelection } from "../lib/templates/metadata.ts";
-import type { SerializedStorefrontPayload } from "../lib/storefront/tenant-data.ts";
-import { PlatformProvider } from "../components/shared/providers/PlatformProvider.tsx";
-import { StoreProvider } from "../components/shared/providers/StoreProvider.tsx";
-import { HomePageRouter } from "../components/shared/routing/HomePageRouter.tsx";
-import { Header } from "../components/shared/layout/Header.tsx";
-import { Footer } from "../components/shared/layout/Footer.tsx";
-import { ProductDetailClient } from "../components/shared/product/ProductDetailClient.tsx";
+import { demoJewelleryClientConfig } from "../webbharari-website/src/clients/demo-jewellery/client.config.ts";
+import { designerDressesClientConfig } from "../webbharari-website/src/clients/designer-dresses/client.config.ts";
+import { getPackageFeatures } from "../webbharari-website/src/config/features.config.ts";
+import { resolveTenantTemplateSelection } from "../webbharari-website/src/lib/templates/metadata.ts";
+import type { SerializedStorefrontPayload } from "../webbharari-website/src/lib/storefront/tenant-data.ts";
+import { PlatformProvider } from "../webbharari-website/src/components/shared/providers/PlatformProvider.tsx";
+import { StoreProvider } from "../webbharari-website/src/components/shared/providers/StoreProvider.tsx";
+import { HomePageRouter } from "../webbharari-website/src/components/shared/routing/HomePageRouter.tsx";
+import { Header } from "../webbharari-website/src/components/shared/layout/Header.tsx";
+import { Footer } from "../webbharari-website/src/components/shared/layout/Footer.tsx";
+import { ProductDetailClient } from "../webbharari-website/src/components/shared/product/ProductDetailClient.tsx";
 
 function buildPayloadForTenant(params: {
   tenantId: string;
