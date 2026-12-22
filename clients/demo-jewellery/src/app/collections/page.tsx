@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { CollectionCatalogClient } from "@/components/shared/product/CollectionCatalogClient";
+import { CategoryImageFrame } from "@/components/shared/ui/CategoryImageFrame";
 import { ProductCardSkeleton } from "@/components/shared/ui/Skeleton";
 import { useBrand, usePlatform } from "@/components/shared/providers/PlatformProvider";
 import { buildCollectionHref } from "@/lib/routing/storefront-routes";
@@ -28,22 +29,31 @@ function RuntimeCollectionView() {
   } = usePlatform();
   const { brand } = useBrand();
 
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [apiProducts, setApiProducts] = useState<RuntimeProduct[]>([]);
-  const [loadingList, setLoadingList] = useState(false);
-  const [listError, setListError] = useState<string | null>(null);
+  const [pageState, setPageState] = useState<{ slug: string; page: number }>({
+    slug,
+    page: 1,
+  });
+  const [fetchState, setFetchState] = useState<{
+    key: string;
+    products: RuntimeProduct[];
+    totalPages: number;
+    error: string | null;
+  } | null>(null);
   const [retryTick, setRetryTick] = useState(0);
 
-  useEffect(() => {
-    setPage(1);
-  }, [slug]);
+  const page = pageState.slug === slug ? pageState.page : 1;
+
+  const activeCategory = categories.find((c) => c.slug === slug);
+  const isSpecialSlug = slug === "all" || slug === "new-arrivals" || slug === "best-sellers";
+  const isUnknownCategory =
+    !isDemoMode && runtimeStatus === "ready" && !isSpecialSlug && !activeCategory;
+
+  const queryKey = `${tenantId ?? ""}|${slug}|${page}|${retryTick}`;
+  const shouldFetchLive = !isDemoMode && Boolean(tenantId) && !isUnknownCategory;
 
   useEffect(() => {
-    if (isDemoMode || !tenantId) return;
+    if (!shouldFetchLive || !tenantId) return;
     const controller = new AbortController();
-    setLoadingList(true);
-    setListError(null);
 
     const query: Parameters<typeof fetchPublicProducts>[1] = {
       page,
@@ -61,25 +71,34 @@ function RuntimeCollectionView() {
       .then((res) => {
         if (controller.signal.aborted) return;
         const mapped = res.items.map((p) => mapPublicProductToProduct(p, tenantId));
-        setApiProducts(mapped);
-        setTotalPages(res.pagination.totalPages);
-        setLoadingList(false);
+        setFetchState({
+          key: queryKey,
+          products: mapped,
+          totalPages: res.pagination.totalPages,
+          error: null,
+        });
         registerRuntimeProducts(mapped);
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
-        setListError(err instanceof Error ? err.message : "Failed to load products.");
-        setApiProducts([]);
-        setLoadingList(false);
+        setFetchState({
+          key: queryKey,
+          products: [],
+          totalPages: 1,
+          error: err instanceof Error ? err.message : "Failed to load products.",
+        });
       });
 
     return () => controller.abort();
-  }, [slug, page, isDemoMode, tenantId, retryTick, registerRuntimeProducts]);
+  }, [shouldFetchLive, queryKey, slug, page, tenantId, registerRuntimeProducts]);
 
-  const activeCategory = categories.find((c) => c.slug === slug);
-  const isSpecialSlug = slug === "all" || slug === "new-arrivals" || slug === "best-sellers";
-  const isUnknownCategory =
-    !isDemoMode && runtimeStatus === "ready" && !isSpecialSlug && !activeCategory;
+  const loadingList = shouldFetchLive && fetchState?.key !== queryKey;
+  const listError =
+    shouldFetchLive && fetchState?.key === queryKey ? fetchState.error : null;
+  const apiProducts =
+    shouldFetchLive && fetchState?.key === queryKey ? fetchState.products : [];
+  const totalPages =
+    shouldFetchLive && fetchState?.key === queryKey ? fetchState.totalPages : 1;
 
   const title =
     slug === "all"
@@ -139,9 +158,21 @@ function RuntimeCollectionView() {
         ) : null}
       </nav>
 
-      <header className="mb-8 border-b border-gold/25 pb-6">
-        <h1 className="font-display text-3xl font-normal text-charcoal sm:text-4xl">{title}</h1>
-        <p className="text-muted-text mt-2 max-w-2xl text-sm">{subtitle}</p>
+      <header className="mb-8 flex flex-wrap items-center gap-5 border-b border-gold/25 pb-6">
+        {activeCategory && !isSpecialSlug ? (
+          <div className="relative h-20 w-24 shrink-0 overflow-hidden rounded-lg border border-gold/30 bg-ivory-muted sm:h-24 sm:w-28">
+            <CategoryImageFrame
+              src={activeCategory.image}
+              alt={title}
+              sizes="112px"
+              className="object-cover object-center"
+            />
+          </div>
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display text-3xl font-normal text-charcoal sm:text-4xl">{title}</h1>
+          <p className="text-muted-text mt-2 max-w-2xl text-sm">{subtitle}</p>
+        </div>
       </header>
 
       {listError ? (
@@ -170,7 +201,9 @@ function RuntimeCollectionView() {
               <button
                 type="button"
                 disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                onClick={() =>
+                  setPageState({ slug, page: Math.max(1, page - 1) })
+                }
                 className="cursor-pointer rounded border border-gold/40 px-4 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-45"
               >
                 Previous
@@ -181,7 +214,9 @@ function RuntimeCollectionView() {
               <button
                 type="button"
                 disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                onClick={() =>
+                  setPageState({ slug, page: Math.min(totalPages, page + 1) })
+                }
                 className="cursor-pointer rounded border border-gold/40 px-4 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-45"
               >
                 Next

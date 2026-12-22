@@ -15,7 +15,6 @@ export function AdminLayout({
   activeTab,
   user,
   mfaRequired,
-  openTicketsCount,
   d1Connected,
   notifications,
   searchQuery,
@@ -36,7 +35,6 @@ export function AdminLayout({
   activeTab: SuperAdminTab;
   user?: { id: string; email: string; fullName: string };
   mfaRequired?: boolean;
-  openTicketsCount: number;
   d1Connected: boolean;
   notifications: AdminNavNotification[];
   searchQuery: string;
@@ -68,7 +66,6 @@ export function AdminLayout({
         activeTab={activeTab}
         collapsed={sidebarCollapsed}
         mobileOpen={mobileOpen}
-        openTicketsCount={openTicketsCount}
         d1Connected={d1Connected}
         onSelectTab={onSelectTab}
         onCloseMobile={() => setMobileOpen(false)}

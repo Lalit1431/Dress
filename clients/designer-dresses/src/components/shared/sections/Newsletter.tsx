@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { CheckCircle2, ArrowRight } from "lucide-react";
 import { InstagramIcon } from "@/components/shared/ui/Icons";
-import { useBrand } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, usePackage } from "@/components/shared/providers/PlatformProvider";
 import { validateEmail } from "@/lib/validation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/shared/ui/Button";
@@ -11,6 +11,7 @@ import { EditorialReveal } from "@/components/shared/ui/MotionPrimitives";
 
 export function Newsletter() {
   const { brand } = useBrand();
+  const { isDemoMode } = usePackage();
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
@@ -57,11 +58,22 @@ export function Newsletter() {
                 aria-hidden="true"
               />
               <p className="font-display text-charcoal mt-2 text-lg">
-                Thank you for subscribing (Demonstration Preview)
+                {isDemoMode
+                  ? "Thank you for subscribing (Demonstration Preview)"
+                  : "Thank you for joining our circle"}
               </p>
               <p className="text-muted-text mt-1 text-xs">
-                <strong>{submittedEmail}</strong> passed frontend validation. Live mailing list
-                integration will be connected in the backend phase.
+                {isDemoMode ? (
+                  <>
+                    <strong>{submittedEmail}</strong> passed frontend validation. Live mailing list
+                    integration will be connected in the backend phase.
+                  </>
+                ) : (
+                  <>
+                    We have recorded <strong>{submittedEmail}</strong> for upcoming collection
+                    updates from {brand.businessName}.
+                  </>
+                )}
               </p>
               <button
                 type="button"
@@ -102,25 +114,27 @@ export function Newsletter() {
                 <p id="newsletter-error" className="mt-2 text-left text-xs text-red-700">
                   {error}
                 </p>
-              ) : (
+              ) : isDemoMode ? (
                 <p className="text-muted-text mt-2.5 text-[11px]">
                   Frontend demonstration validation — no external email subscription is sent.
                 </p>
-              )}
+              ) : null}
             </form>
           )}
 
-          <div className="mt-7 flex items-center justify-center">
-            <a
-              href={brand.social.instagramUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="editorial-link text-charcoal hover:text-burgundy text-xs font-medium tracking-[0.2em] uppercase"
-            >
-              <InstagramIcon className="text-burgundy h-4 w-4" />
-              <span>Follow {brand.social.instagramHandle}</span>
-            </a>
-          </div>
+          {brand.social.instagramUrl ? (
+            <div className="mt-7 flex items-center justify-center">
+              <a
+                href={brand.social.instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="editorial-link text-charcoal hover:text-burgundy text-xs font-medium tracking-[0.2em] uppercase"
+              >
+                <InstagramIcon className="text-burgundy h-4 w-4" />
+                <span>Follow {brand.social.instagramHandle || brand.businessName}</span>
+              </a>
+            </div>
+          ) : null}
         </EditorialReveal>
       </div>
     </section>

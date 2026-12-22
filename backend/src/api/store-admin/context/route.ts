@@ -3,7 +3,7 @@ import { buildGuardInputFromRequest, toServiceNextResponse } from "@/lib/auth/ht
 import { getStoreAdminContext } from "@/lib/store-admin/service";
 
 export async function GET(request: NextRequest) {
-  const { guardInput } = await buildGuardInputFromRequest(request);
-  const result = await getStoreAdminContext(guardInput);
+  const { bindings, guardInput } = await buildGuardInputFromRequest(request);
+  const result = await getStoreAdminContext(guardInput, { bucket: bindings.mediaBucket });
   return toServiceNextResponse(result);
 }

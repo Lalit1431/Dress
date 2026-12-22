@@ -25,4 +25,4 @@ Included theme presets (`THEME_PRESETS`):
 
 ## Multi-Industry Support
 
-`IndustryType` supports `"clothing"`, `"fashion-boutique"`, `"jewellery"`, `"footwear"`, `"cosmetics"`, `"handbags"`, `"gifts"`, and `"retail"`. Sample client configurations are included at `clients/demo-boutique/` and `clients/demo-jewellery/`.
+`IndustryType` supports `"clothing"`, `"fashion-boutique"`, `"jewellery"`, `"footwear"`, `"cosmetics"`, `"handbags"`, `"gifts"`, and `"retail"`. Sample client configurations are included at `clients/designer-dresses/` and `clients/demo-jewellery/`.

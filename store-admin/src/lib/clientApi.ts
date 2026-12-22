@@ -34,6 +34,8 @@ export function resolveApiUrl(pathOrUrl: string): string {
   return `${base}${normalizedPath}`;
 }
 
+const DEFAULT_API_TIMEOUT_MS = 15_000;
+
 export async function adminApiFetch<T = Record<string, unknown>>(
   url: string,
   options: RequestInit = {}
@@ -50,17 +52,54 @@ export async function adminApiFetch<T = Record<string, unknown>>(
     }
   }
 
-  const res = await fetch(resolveApiUrl(url), {
-    ...options,
-    method,
-    headers,
-    credentials: "include",
-  });
+  const controller = new AbortController();
+  let timedOut = false;
+  const externalSignal = options.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+  }
 
-  const data = (await res.json().catch(() => ({}))) as T;
-  return {
-    status: res.status,
-    ok: res.ok,
-    data,
-  };
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, DEFAULT_API_TIMEOUT_MS);
+
+  try {
+    const res = await fetch(resolveApiUrl(url), {
+      cache: "no-store",
+      ...options,
+      method,
+      headers,
+      signal: controller.signal,
+      credentials: "include",
+    });
+
+    const data = (await res.json().catch(() => ({}))) as T;
+    return {
+      status: res.status,
+      ok: res.ok,
+      data,
+    };
+  } catch (err) {
+    const message = timedOut
+      ? "Request timed out while waiting for the server. Please retry."
+      : err instanceof Error && err.message
+        ? err.message
+        : "Unable to connect to the server.";
+    return {
+      status: 0,
+      ok: false,
+      data: { error: message } as unknown as T,
+    };
+  } finally {
+    clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener("abort", onExternalAbort);
+    }
+  }
 }

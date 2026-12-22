@@ -49,3 +49,64 @@ export function buildHostOnlyCsrfCookie(csrfToken: string, maxAgeSeconds: number
 export function buildClearCsrfCookie(): string {
   return `${CSRF_COOKIE_NAME}=; Path=/; Max-Age=0; Secure; SameSite=Lax`;
 }
+
+// --- Customer Authentication Cookies (strictly isolated from admin cookies) ---
+export const CUSTOMER_SESSION_COOKIE_SECURE = "__Host-wb_cust_session";
+export const CUSTOMER_CSRF_COOKIE_SECURE = "__Host-wb_cust_csrf";
+export const CUSTOMER_SESSION_COOKIE_LOCAL = "wb_cust_session";
+export const CUSTOMER_CSRF_COOKIE_LOCAL = "wb_cust_csrf";
+
+export function isSecureRequestUrl(requestUrl: string): boolean {
+  try {
+    return new URL(requestUrl).protocol === "https:";
+  } catch {
+    return true;
+  }
+}
+
+export function extractCustomerSessionTokenFromHeaders(
+  headers: Headers,
+  isSecure: boolean
+): string | null {
+  const cookies = parseCookieHeader(headers.get("cookie"));
+  const cookieName = isSecure ? CUSTOMER_SESSION_COOKIE_SECURE : CUSTOMER_SESSION_COOKIE_LOCAL;
+  return cookies.get(cookieName) ?? null;
+}
+
+export function buildCustomerSessionSetCookie(
+  token: string,
+  maxAgeSeconds: number,
+  isSecure: boolean
+): string {
+  const safeMaxAge = Math.max(0, Math.floor(maxAgeSeconds));
+  if (isSecure) {
+    return `${CUSTOMER_SESSION_COOKIE_SECURE}=${encodeURIComponent(token)}; Path=/; Max-Age=${safeMaxAge}; HttpOnly; Secure; SameSite=Lax`;
+  }
+  return `${CUSTOMER_SESSION_COOKIE_LOCAL}=${encodeURIComponent(token)}; Path=/; Max-Age=${safeMaxAge}; HttpOnly; SameSite=Lax`;
+}
+
+export function buildClearCustomerSessionCookie(isSecure: boolean): string {
+  if (isSecure) {
+    return `${CUSTOMER_SESSION_COOKIE_SECURE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
+  }
+  return `${CUSTOMER_SESSION_COOKIE_LOCAL}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`;
+}
+
+export function buildCustomerCsrfSetCookie(
+  csrfToken: string,
+  maxAgeSeconds: number,
+  isSecure: boolean
+): string {
+  const safeMaxAge = Math.max(0, Math.floor(maxAgeSeconds));
+  if (isSecure) {
+    return `${CUSTOMER_CSRF_COOKIE_SECURE}=${encodeURIComponent(csrfToken)}; Path=/; Max-Age=${safeMaxAge}; Secure; SameSite=Lax`;
+  }
+  return `${CUSTOMER_CSRF_COOKIE_LOCAL}=${encodeURIComponent(csrfToken)}; Path=/; Max-Age=${safeMaxAge}; SameSite=Lax`;
+}
+
+export function buildClearCustomerCsrfCookie(isSecure: boolean): string {
+  if (isSecure) {
+    return `${CUSTOMER_CSRF_COOKIE_SECURE}=; Path=/; Max-Age=0; Secure; SameSite=Lax`;
+  }
+  return `${CUSTOMER_CSRF_COOKIE_LOCAL}=; Path=/; Max-Age=0; SameSite=Lax`;
+}

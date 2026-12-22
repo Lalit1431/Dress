@@ -149,7 +149,7 @@ function applyAllMigrations(sqlite: DatabaseSync) {
   }
 }
 
-test("All D1 migrations create all 30 tables and normalized package/role/permission seeds", async () => {
+test("All D1 migrations create all 24 application tables and normalized package/role/permission seeds", async () => {
   const { d1, rawDb } = createInMemoryD1();
   applyAllMigrations(rawDb);
   const db = createDb(d1);
@@ -163,13 +163,7 @@ test("All D1 migrations create all 30 tables and normalized package/role/permiss
   const expectedTables = [
     "audit_logs",
     "categories",
-    "change_request_commits",
-    "change_request_history",
-    "change_requests",
-    "client_requirement_revisions",
     "customers",
-    "deployment_batch_items",
-    "deployment_batches",
     "domains",
     "inventory",
     "memberships",
@@ -187,7 +181,7 @@ test("All D1 migrations create all 30 tables and normalized package/role/permiss
     "roles",
     "sessions",
     "subscriptions",
-    "tenant_private_documents",
+    "tenant_media_objects",
     "tenant_settings",
     "tenants",
     "users",
@@ -206,12 +200,16 @@ test("All D1 migrations create all 30 tables and normalized package/role/permiss
   const advancedEntitlements = await getPackageEntitlements(db, "advanced");
 
   assert.equal(basicEntitlements.has("whatsappEnquiry"), true);
+  assert.equal(basicEntitlements.has("adminDashboard"), true);
+  assert.equal(basicEntitlements.has("productManagement"), true);
+  assert.equal(basicEntitlements.has("websiteManagement"), true);
   assert.equal(basicEntitlements.has("wishlist"), false);
-  assert.equal(basicEntitlements.has("adminDashboard"), false);
+  assert.equal(basicEntitlements.has("paymentGateway"), false);
 
   assert.equal(premiumEntitlements.has("wishlist"), true);
   assert.equal(premiumEntitlements.has("gsapAnimations"), true);
-  assert.equal(premiumEntitlements.has("adminDashboard"), false);
+  assert.equal(premiumEntitlements.has("adminDashboard"), true);
+  assert.equal(premiumEntitlements.has("paymentGateway"), false);
 
   assert.equal(advancedEntitlements.has("adminDashboard"), true);
   assert.equal(advancedEntitlements.has("paymentGateway"), true);

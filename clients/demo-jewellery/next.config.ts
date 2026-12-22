@@ -1,8 +1,9 @@
 import type { NextConfig } from "next";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const projectRoot = path.dirname(fileURLToPath(import.meta.url));
+const projectRoot = fs.realpathSync(path.dirname(fileURLToPath(import.meta.url)));
 
 const nextConfig: NextConfig = {
   devIndicators: false,

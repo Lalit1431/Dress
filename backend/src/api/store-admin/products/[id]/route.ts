@@ -13,8 +13,10 @@ export async function PATCH(
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
   }
-  const { guardInput } = await buildGuardInputFromRequest(request);
-  const result = await updateAdminProduct(guardInput, id, payload);
+  const { bindings, guardInput } = await buildGuardInputFromRequest(request);
+  const result = await updateAdminProduct(guardInput, id, payload, {
+    bucket: bindings.mediaBucket,
+  });
   return toServiceNextResponse(result);
 }
 
@@ -23,7 +25,7 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const { guardInput } = await buildGuardInputFromRequest(request);
-  const result = await deleteAdminProduct(guardInput, id);
+  const { bindings, guardInput } = await buildGuardInputFromRequest(request);
+  const result = await deleteAdminProduct(guardInput, id, { bucket: bindings.mediaBucket });
   return toServiceNextResponse(result);
 }

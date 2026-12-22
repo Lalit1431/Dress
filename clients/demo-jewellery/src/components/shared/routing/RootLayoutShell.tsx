@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { useBrand, usePackage, usePlatform } from "@/components/shared/providers/PlatformProvider";
 import { FeatureGate } from "@/components/shared/FeatureGate";
@@ -43,14 +43,16 @@ export function RootLayoutShell({
   const { isDemoMode, packageType, demoTemplate, resolvedTemplate } = usePackage();
   const { brand, brandCustomization } = useBrand();
   const [device, setDevice] = useState<DemoViewportDevice>("desktop");
-  const [isEmbedded, setIsEmbedded] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const sp = new URLSearchParams(window.location.search);
-    setIsEmbedded(sp.get("embed") === "1");
-  }, [pathname]);
+  const isEmbedded = useSyncExternalStore(
+    () => () => {},
+    () => {
+      if (typeof window === "undefined") return false;
+      return new URLSearchParams(window.location.search).get("embed") === "1";
+    },
+    () => false
+  );
 
   const activeThemeId =
     brandCustomization?.presetId || brand.homepage.themeId || "burgundy-gold";

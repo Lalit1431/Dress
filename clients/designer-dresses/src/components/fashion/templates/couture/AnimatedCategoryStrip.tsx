@@ -1,32 +1,31 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { heroConfig } from "@/data/hero";
 import { usePlatform } from "@/components/shared/providers/PlatformProvider";
-import type { Product } from "@/types";
-
-function getCategoryCountLabel(products: Product[], slug: string): string | null {
-  const count = products.filter(
-    (p) => p.categorySlug === slug || (slug === "festive-wear" && p.occasion.includes("festive-moments"))
-  ).length;
-  if (count <= 0) return null;
-  return count === 1 ? "1 Style" : `${count} Styles`;
-}
+import { CategoryImageFrame } from "@/components/shared/ui/CategoryImageFrame";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 
 export function AnimatedCategoryStrip() {
-  const { source, categories, products } = usePlatform();
-  const stripItems =
-    source === "d1_tenant"
-      ? categories.slice(0, 6).map((c) => ({
-          slug: c.slug,
-          label: c.title.toUpperCase(),
-          href: `/collections/${c.slug}`,
-          image: c.image,
-        }))
-      : heroConfig.bottomCategories;
+  const { isDemoMode, categories } = usePlatform();
+
+  const stripItems = !isDemoMode
+    ? categories.slice(0, 6).map((c) => ({
+        slug: c.slug,
+        label: c.title.toUpperCase(),
+        href: buildCollectionHref(c.slug, { isDemoMode }),
+        image: c.image,
+        count: c.count,
+      }))
+    : heroConfig.bottomCategories.map((c) => ({
+        slug: c.slug,
+        label: c.label,
+        href: buildCollectionHref(c.slug, { isDemoMode: true }),
+        image: c.image,
+        count: undefined as number | undefined,
+      }));
 
   if (stripItems.length === 0) return null;
 
@@ -38,20 +37,25 @@ export function AnimatedCategoryStrip() {
       <div className="mx-auto max-w-[1440px] px-4 py-3.5 sm:px-6 lg:px-10 lg:py-4">
         <div className="no-scrollbar flex items-center gap-5 overflow-x-auto pb-1 lg:grid lg:grid-cols-6 lg:gap-4 lg:overflow-visible lg:pb-0">
           {stripItems.map((cat) => {
-            const countLabel = getCategoryCountLabel(products, cat.slug);
+            const countLabel =
+              typeof cat.count === "number" && cat.count > 0
+                ? cat.count === 1
+                  ? "1 Style"
+                  : `${cat.count} Styles`
+                : null;
             return (
               <Link
-                key={cat.label}
+                key={`${cat.slug}-${cat.label}`}
                 href={cat.href}
                 data-hero-category
                 className="group flex shrink-0 items-center gap-3 rounded-full border border-transparent py-1 pr-2 transition-colors hover:border-gold/35 hover:bg-white/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold will-change-transform"
               >
                 <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full border border-gold/40 bg-ivory-muted shadow-xs">
-                  <Image
+                  <CategoryImageFrame
                     src={cat.image}
                     alt={cat.label}
-                    fill
                     sizes="48px"
+                    iconClassName="h-4 w-4"
                     className="object-cover object-top transition-transform duration-500 ease-out group-hover:scale-110"
                   />
                 </div>

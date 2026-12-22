@@ -76,6 +76,35 @@ export function createMemoryR2(): MemoryR2Store {
       });
       return { key };
     },
+    async head(key: string) {
+      const item = objects.get(key);
+      if (!item) return null;
+      return {
+        key: item.key,
+        size: item.body.byteLength,
+        httpMetadata: { contentType: item.contentType },
+      };
+    },
+    async list(options?: { prefix?: string; cursor?: string; limit?: number }) {
+      const prefix = options?.prefix ?? "";
+      const limit = options?.limit ?? 1000;
+      const offset = options?.cursor ? Number(options.cursor) || 0 : 0;
+      const matched = Array.from(objects.values())
+        .filter((item) => item.key.startsWith(prefix))
+        .sort((a, b) => a.key.localeCompare(b.key));
+      const slice = matched.slice(offset, offset + limit);
+      const nextOffset = offset + slice.length;
+      const truncated = nextOffset < matched.length;
+      return {
+        objects: slice.map((item) => ({
+          key: item.key,
+          size: item.body.byteLength,
+          httpMetadata: { contentType: item.contentType },
+        })),
+        truncated,
+        ...(truncated ? { cursor: String(nextOffset) } : {}),
+      };
+    },
     async delete(key: string | string[]) {
       const keys = Array.isArray(key) ? key : [key];
       for (const k of keys) objects.delete(k);
@@ -110,8 +139,16 @@ export async function callStorefrontWorker(
   }
   let body: BodyInit | undefined;
   if (options.body !== undefined) {
-    headers.set("content-type", "application/json");
-    body = JSON.stringify(options.body);
+    if (
+      options.body instanceof Uint8Array ||
+      options.body instanceof ArrayBuffer ||
+      typeof options.body === "string"
+    ) {
+      body = options.body as BodyInit;
+    } else {
+      headers.set("content-type", "application/json");
+      body = JSON.stringify(options.body);
+    }
   }
 
   const req = new Request(`https://${host}${pathnameWithQuery}`, {

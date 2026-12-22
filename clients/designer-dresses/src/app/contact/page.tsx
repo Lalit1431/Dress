@@ -2,30 +2,41 @@
 
 import React, { useState } from "react";
 import { CheckCircle2, Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
-import { useBrand, usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, usePackage, usePlatform } from "@/components/shared/providers/PlatformProvider";
 import { buildGeneralWhatsAppUrl } from "@/lib/utils";
 import { InstagramIcon } from "@/components/shared/ui/Icons";
 
 export default function ContactPage() {
   const { brand } = useBrand();
-  const { source, isProductionMode } = usePlatform();
+  const { isDemoMode } = usePackage();
+  const { runtimeStatus } = usePlatform();
+  const isLoadingTenant = runtimeStatus === "loading";
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
-  
+  if (isLoadingTenant && !isDemoMode) {
+    return (
+      <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-12">
+        <div className="bg-ivory-muted h-72 w-full animate-pulse" />
+      </div>
+    );
+  }
 
-  const whatsappUrl = buildGeneralWhatsAppUrl(
-    message.trim()
-      ? `Hello ${brand.businessName}, my name is ${name || "a client"} (${phone || "N/A"}). ${message}`
-      : undefined,
-    {
-      brandName: brand.businessName,
-      whatsappDigits: brand.contact.whatsappDigits,
-      defaultMessage: brand.contact.whatsappDefaultMessage,
-    }
-  );
+  const hasWhatsapp = Boolean(brand.contact.whatsappDigits?.trim());
+  const whatsappUrl = hasWhatsapp
+    ? buildGeneralWhatsAppUrl(
+        message.trim()
+          ? `Hello ${brand.businessName}, my name is ${name || "a client"} (${phone || "N/A"}). ${message}`
+          : undefined,
+        {
+          brandName: brand.businessName,
+          whatsappDigits: brand.contact.whatsappDigits,
+          defaultMessage: brand.contact.whatsappDefaultMessage,
+        }
+      )
+    : null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,64 +65,80 @@ export default function ContactPage() {
             <div className="border border-gold/25 bg-white p-6">
               <h2 className="font-display text-xl text-charcoal">Direct Channels</h2>
               <dl className="mt-5 space-y-4 text-sm">
-                <div className="flex items-start gap-3">
-                  <Phone className="mt-0.5 h-4 w-4 shrink-0 text-burgundy" aria-hidden="true" />
-                  <div>
-                    <dt className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-text">
-                      Phone & WhatsApp
-                    </dt>
-                    <dd className="mt-0.5 text-charcoal">{brand.contact.whatsappNumber}</dd>
+                {(brand.contact.whatsappNumber || brand.contact.phoneNumber) ? (
+                  <div className="flex items-start gap-3">
+                    <Phone className="mt-0.5 h-4 w-4 shrink-0 text-burgundy" aria-hidden="true" />
+                    <div>
+                      <dt className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-text">
+                        Phone & WhatsApp
+                      </dt>
+                      <dd className="mt-0.5 text-charcoal">
+                        {brand.contact.whatsappNumber || brand.contact.phoneNumber}
+                      </dd>
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-start gap-3">
-                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-burgundy" aria-hidden="true" />
-                  <div>
-                    <dt className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-text">
-                      Email
-                    </dt>
-                    <dd className="mt-0.5 text-charcoal">{brand.contact.email}</dd>
+                ) : null}
+                {brand.contact.email ? (
+                  <div className="flex items-start gap-3">
+                    <Mail className="mt-0.5 h-4 w-4 shrink-0 text-burgundy" aria-hidden="true" />
+                    <div>
+                      <dt className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-text">
+                        Email
+                      </dt>
+                      <dd className="mt-0.5 text-charcoal">{brand.contact.email}</dd>
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-start gap-3">
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-burgundy" aria-hidden="true" />
-                  <div>
-                    <dt className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-text">
-                      Address
-                    </dt>
-                    <dd className="mt-0.5 text-charcoal">{brand.contact.address}</dd>
+                ) : null}
+                {brand.contact.address ? (
+                  <div className="flex items-start gap-3">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-burgundy" aria-hidden="true" />
+                    <div>
+                      <dt className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-text">
+                        Address
+                      </dt>
+                      <dd className="mt-0.5 text-charcoal">{brand.contact.address}</dd>
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-start gap-3">
-                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-burgundy" aria-hidden="true" />
-                  <div>
-                    <dt className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-text">
-                      Hours
-                    </dt>
-                    <dd className="mt-0.5 text-charcoal">{brand.contact.businessHours}</dd>
+                ) : null}
+                {brand.contact.businessHours ? (
+                  <div className="flex items-start gap-3">
+                    <Clock className="mt-0.5 h-4 w-4 shrink-0 text-burgundy" aria-hidden="true" />
+                    <div>
+                      <dt className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-text">
+                        Hours
+                      </dt>
+                      <dd className="mt-0.5 text-charcoal">{brand.contact.businessHours}</dd>
+                    </div>
                   </div>
-                </div>
+                ) : null}
               </dl>
 
-              <div className="mt-6 flex flex-wrap gap-3 border-t border-gold/20 pt-5">
-                <a
-                  href={whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 bg-burgundy px-5 py-2.5 text-xs font-medium uppercase tracking-[0.18em] text-ivory transition-colors hover:bg-deep-burgundy"
-                >
-                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                  <span>WhatsApp Now</span>
-                </a>
-                <a
-                  href={brand.social.instagramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 border border-charcoal/25 px-5 py-2.5 text-xs font-medium uppercase tracking-[0.18em] text-charcoal transition-colors hover:border-burgundy hover:text-burgundy"
-                >
-                  <InstagramIcon className="h-4 w-4" />
-                  <span>{brand.social.instagramHandle}</span>
-                </a>
-              </div>
+              {(whatsappUrl || brand.social.instagramUrl) && (
+                <div className="mt-6 flex flex-wrap gap-3 border-t border-gold/20 pt-5">
+                  {whatsappUrl ? (
+                    <a
+                      href={whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 bg-burgundy px-5 py-2.5 text-xs font-medium uppercase tracking-[0.18em] text-ivory transition-colors hover:bg-deep-burgundy"
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                      <span>WhatsApp Now</span>
+                    </a>
+                  ) : null}
+                  {brand.social.instagramUrl ? (
+                    <a
+                      href={brand.social.instagramUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 border border-charcoal/25 px-5 py-2.5 text-xs font-medium uppercase tracking-[0.18em] text-charcoal transition-colors hover:border-burgundy hover:text-burgundy"
+                    >
+                      <InstagramIcon className="h-4 w-4" />
+                      <span>{brand.social.instagramHandle || "Instagram"}</span>
+                    </a>
+                  ) : null}
+                </div>
+              )}
             </div>
           </div>
 
@@ -126,18 +153,23 @@ export default function ContactPage() {
                     Enquiry Ready for {brand.businessName}
                   </p>
                   <p className="mt-1 text-xs text-muted-text">
-                    Thank you, {name}. You can also send this message directly on WhatsApp for instant response.
+                    Thank you, {name}.
+                    {whatsappUrl
+                      ? " Click below to send this message directly on WhatsApp."
+                      : " We appreciate your interest."}
                   </p>
                   <div className="mt-5 flex flex-wrap justify-center gap-3">
-                    <a
-                      href={whatsappUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 bg-burgundy px-5 py-2.5 text-xs font-medium uppercase tracking-[0.18em] text-ivory"
-                    >
-                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                      <span>Send via WhatsApp</span>
-                    </a>
+                    {whatsappUrl ? (
+                      <a
+                        href={whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 bg-burgundy px-5 py-2.5 text-xs font-medium uppercase tracking-[0.18em] text-ivory"
+                      >
+                        <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                        <span>Send via WhatsApp</span>
+                      </a>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() => {
@@ -204,15 +236,17 @@ export default function ContactPage() {
                     >
                       Submit Enquiry
                     </button>
-                    <a
-                      href={whatsappUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 border border-charcoal/25 px-6 py-3 text-xs font-medium uppercase tracking-[0.18em] text-charcoal hover:border-burgundy hover:text-burgundy"
-                    >
-                      <MessageCircle className="h-4 w-4 text-burgundy" aria-hidden="true" />
-                      <span>Direct WhatsApp</span>
-                    </a>
+                    {whatsappUrl ? (
+                      <a
+                        href={whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 border border-charcoal/25 px-6 py-3 text-xs font-medium uppercase tracking-[0.18em] text-charcoal hover:border-burgundy hover:text-burgundy"
+                      >
+                        <MessageCircle className="h-4 w-4 text-burgundy" aria-hidden="true" />
+                        <span>Direct WhatsApp</span>
+                      </a>
+                    ) : null}
                   </div>
                 </form>
               )}

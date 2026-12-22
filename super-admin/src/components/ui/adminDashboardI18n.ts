@@ -17,18 +17,14 @@ export const ADMIN_DASHBOARD_I18N: Record<
       tenants: string;
       websites: string;
       domains: string;
-      change_requests: string;
-      templates: string;
       packages: string;
       features: string;
-      deployments: string;
       media: string;
       subscriptions: string;
       payments: string;
       invoices: string;
       users: string;
       roles: string;
-      tickets: string;
       analytics: string;
       db_explorer: string;
       audit: string;
@@ -102,18 +98,14 @@ export const ADMIN_DASHBOARD_I18N: Record<
       tenants: "Clients",
       websites: "Websites",
       domains: "Domains",
-      change_requests: "Change Requests",
-      templates: "Templates",
       packages: "Packages",
       features: "Feature Management",
-      deployments: "Deployments",
       media: "Media Library",
       subscriptions: "Subscriptions",
       payments: "Payments",
       invoices: "Invoices",
       users: "Users",
       roles: "Roles & Permissions",
-      tickets: "Support Tickets",
       analytics: "Analytics",
       db_explorer: "Database Explorer",
       audit: "Audit Logs",
@@ -144,7 +136,7 @@ export const ADMIN_DASHBOARD_I18N: Record<
         activeSubs: "Active Subscriptions",
         pendingPayments: "Pending Payments",
         newClientsMonth: "New Clients This Month",
-        openRequests: "Open Requests & CRs",
+        openRequests: "Verified Domains",
       },
       revenueTitle: "Revenue Overview",
       revenueSub: "Monthly recurring & settled revenue recorded in D1 (INR)",
@@ -186,18 +178,14 @@ export const ADMIN_DASHBOARD_I18N: Record<
       tenants: "क्लायंट्स",
       websites: "वेबसाइट्स",
       domains: "डोमेन",
-      change_requests: "बदल विनंत्या",
-      templates: "टेम्पलेट्स",
       packages: "पॅकेजेस",
       features: "फीचर व्यवस्थापन",
-      deployments: "डिप्लॉयमेंट्स",
       media: "मीडिया लायब्ररी",
       subscriptions: "सदस्यता",
       payments: "पेमेंट्स",
       invoices: "पावत्या",
       users: "वापरकर्ते",
       roles: "भूमिका व परवानग्या",
-      tickets: "सपोर्ट तिकिटे",
       analytics: "विश्लेषण",
       db_explorer: "डेटाबेस एक्सप्लोरर",
       audit: "ऑडिट नोंदी",
@@ -228,7 +216,7 @@ export const ADMIN_DASHBOARD_I18N: Record<
         activeSubs: "सक्रिय सदस्यता",
         pendingPayments: "प्रलंबित पेमेंट्स",
         newClientsMonth: "या महिन्यातील नवीन क्लायंट्स",
-        openRequests: "प्रलंबित विनंत्या व तिकिटे",
+        openRequests: "सत्यापित डोमेन",
       },
       revenueTitle: "महसूल आढावा",
       revenueSub: "D1 मध्ये नोंदवलेला मासिक महसूल (INR)",

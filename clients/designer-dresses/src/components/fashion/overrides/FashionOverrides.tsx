@@ -3,10 +3,12 @@
 import React from "react";
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
-import { useBrand } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, usePackage } from "@/components/shared/providers/PlatformProvider";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 
 export function FashionEditorialHeaderOverride() {
   const { brand } = useBrand();
+  const { isDemoMode } = usePackage();
   return (
     <header
       data-override-slot="Header"
@@ -18,7 +20,7 @@ export function FashionEditorialHeaderOverride() {
           {brand.logoTextTop}
         </Link>
         <nav aria-label="Override navigation" className="flex items-center gap-6 text-xs uppercase tracking-[0.18em]">
-          <Link href="/collections/all" className="hover:text-burgundy">
+          <Link href={buildCollectionHref("all", { isDemoMode })} className="hover:text-burgundy">
             Collections
           </Link>
           <Link href="/about" className="hover:text-burgundy">
@@ -35,6 +37,7 @@ export function FashionEditorialHeaderOverride() {
 
 export function FashionSignatureHeroOverride() {
   const { brand } = useBrand();
+  const { isDemoMode } = usePackage();
   return (
     <section
       data-override-slot="Hero"
@@ -53,7 +56,7 @@ export function FashionSignatureHeroOverride() {
         </p>
         <div className="mt-8">
           <Link
-            href="/collections/all"
+            href={buildCollectionHref("all", { isDemoMode })}
             className="bg-gold text-deep-burgundy inline-block px-7 py-3 text-xs font-semibold tracking-[0.2em] uppercase"
           >
             Explore Custom Showcase

@@ -17,10 +17,12 @@ import {
 import { InstagramIcon } from "@/components/shared/ui/Icons";
 import { primaryNavItems, megaMenuCategories } from "@/data/navigation";
 import { useStore } from "@/components/shared/providers/StoreProvider";
+import { useCustomerAuth } from "@/components/shared/providers/CustomerAuthProvider";
 import { useBrand, useFeatures, usePackage, usePlatform } from "@/components/shared/providers/PlatformProvider";
 import { MegaMenu } from "@/components/shared/layout/MegaMenu";
 import { OverrideSlotRenderer } from "@/lib/templates/component-registry";
 import { buildGeneralWhatsAppUrl, cn } from "@/lib/utils";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 
 export function Header() {
   const {
@@ -34,6 +36,7 @@ export function Header() {
   } = useStore();
   const { brand } = useBrand();
   const { hasFeature } = useFeatures();
+  const { customer, authenticated } = useCustomerAuth();
   const { isDemoMode, designVariant } = usePackage();
   const { source, categories } = usePlatform();
 
@@ -46,29 +49,37 @@ export function Header() {
   const canAccount = hasFeature("customerAuth") || canCart;
 
   const isDynamicCategoryNav =
-    (source === "d1_tenant" || brand.industry === "jewellery" || designVariant === "jewellery") &&
-    categories.length > 0;
+    !isDemoMode ||
+    ((source === "d1_tenant" || brand.industry === "jewellery" || designVariant === "jewellery") &&
+      categories.length > 0);
 
   const effectiveMegaCategories = useMemo(
     () =>
       isDynamicCategoryNav
-        ? categories.map((c) => ({ label: c.title, href: `/collections/${c.slug}` }))
+        ? categories.map((c) => ({
+            label: c.title,
+            href: buildCollectionHref(c.slug, { isDemoMode }),
+          }))
         : megaMenuCategories,
-    [isDynamicCategoryNav, categories]
+    [isDynamicCategoryNav, categories, isDemoMode]
   );
 
   const navItems = useMemo(() => {
     if (isDynamicCategoryNav) {
       const catNav = categories.slice(0, canMegaMenu ? 3 : 2).map((c) => ({
         label: c.title,
-        href: `/collections/${c.slug}`,
+        href: buildCollectionHref(c.slug, { isDemoMode }),
       }));
       return [
         { label: "Home", href: "/" },
         ...(canMegaMenu
-          ? [{ label: "New Arrivals", href: "/collections/new-arrivals" }]
+          ? [{ label: "New Arrivals", href: buildCollectionHref("new-arrivals", { isDemoMode }) }]
           : []),
-        { label: "Collections", href: "/collections/all", hasMegaMenu: canMegaMenu },
+        {
+          label: "Collections",
+          href: buildCollectionHref("all", { isDemoMode }),
+          hasMegaMenu: canMegaMenu && categories.length > 0,
+        },
         ...catNav,
         ...(canReseller ? [{ label: "Wholesale & Resellers", href: "/#wholesale" }] : []),
         { label: "About", href: "/about" },
@@ -79,9 +90,9 @@ export function Header() {
     if (!canMegaMenu && !canReseller) {
       return [
         { label: "Home", href: "/" },
-        { label: "Collections", href: "/collections/all" },
-        { label: "Lehengas", href: "/collections/lehengas" },
-        { label: "Sarees", href: "/collections/sarees" },
+        { label: "Collections", href: buildCollectionHref("all", { isDemoMode }) },
+        { label: "Lehengas", href: buildCollectionHref("lehengas", { isDemoMode }) },
+        { label: "Sarees", href: buildCollectionHref("sarees", { isDemoMode }) },
         { label: "About Us", href: "/about" },
         { label: "Contact", href: "/contact" },
       ];
@@ -93,7 +104,7 @@ export function Header() {
       { label: "About", href: "/about" },
       { label: "Contact", href: "/contact" },
     ];
-  }, [isDynamicCategoryNav, categories, canMegaMenu, canReseller]);
+  }, [isDynamicCategoryNav, categories, canMegaMenu, canReseller, isDemoMode]);
 
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMegaMenuOpen, setIsMegaMenuOpen] = useState(false);
@@ -119,11 +130,14 @@ export function Header() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isMobileMenuOpen]);
 
-  const generalWhatsappUrl = buildGeneralWhatsAppUrl(undefined, {
-    brandName: brand.businessName,
-    whatsappDigits: brand.contact.whatsappDigits,
-    defaultMessage: brand.contact.whatsappDefaultMessage,
-  });
+  const hasWhatsapp = Boolean(brand.contact.whatsappDigits?.trim());
+  const generalWhatsappUrl = hasWhatsapp
+    ? buildGeneralWhatsAppUrl(undefined, {
+        brandName: brand.businessName,
+        whatsappDigits: brand.contact.whatsappDigits,
+        defaultMessage: brand.contact.whatsappDefaultMessage,
+      })
+    : null;
 
   return (
     <OverrideSlotRenderer
@@ -166,7 +180,7 @@ export function Header() {
               </button>
             ) : (
               <Link
-                href="/collections/all"
+                href={buildCollectionHref("all", { isDemoMode })}
                 className="hidden text-[11px] font-medium tracking-[0.2em] uppercase text-charcoal hover:text-burgundy lg:inline-block"
               >
                 Catalogue
@@ -223,10 +237,15 @@ export function Header() {
               <button
                 type="button"
                 onClick={openAccountModal}
-                aria-label="Account"
-                className="text-charcoal hover:text-burgundy hidden h-10 w-10 cursor-pointer items-center justify-center transition-colors sm:inline-flex"
+                aria-label={authenticated && customer ? `Account (${customer.fullName})` : "Account"}
+                className="text-charcoal hover:text-burgundy hidden h-10 cursor-pointer items-center justify-center gap-1.5 px-2 transition-colors sm:inline-flex"
               >
                 <User className="h-[18px] w-[18px]" strokeWidth={1.6} />
+                {authenticated && customer ? (
+                  <span className="max-w-[96px] truncate text-[11px] font-medium tracking-[0.06em]">
+                    {customer.fullName.split(" ")[0]}
+                  </span>
+                ) : null}
               </button>
             ) : null}
 
@@ -279,7 +298,7 @@ export function Header() {
                   ) : null}
                 </AnimatePresence>
               </button>
-            ) : (
+            ) : generalWhatsappUrl ? (
               <a
                 href={generalWhatsappUrl}
                 target="_blank"
@@ -289,7 +308,7 @@ export function Header() {
                 <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">Enquire</span>
               </a>
-            )}
+            ) : null}
           </div>
         </div>
 
@@ -444,24 +463,28 @@ export function Header() {
               </div>
 
               <div className="border-gold/25 mt-8 space-y-3 border-t pt-5">
-                <a
-                  href={generalWhatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="bg-burgundy text-ivory hover:bg-deep-burgundy flex w-full items-center justify-center gap-2 px-4 py-3 text-[11px] font-medium tracking-[0.18em] uppercase transition-colors"
-                >
-                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                  <span>Shop on WhatsApp</span>
-                </a>
-                <a
-                  href={brand.social.instagramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="border-charcoal/25 text-charcoal hover:border-burgundy hover:text-burgundy flex w-full items-center justify-center gap-2 border px-4 py-2.5 text-[11px] font-medium tracking-[0.18em] uppercase transition-colors"
-                >
-                  <InstagramIcon className="h-4 w-4" />
-                  <span>{brand.social.instagramHandle}</span>
-                </a>
+                {generalWhatsappUrl ? (
+                  <a
+                    href={generalWhatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="bg-burgundy text-ivory hover:bg-deep-burgundy flex w-full items-center justify-center gap-2 px-4 py-3 text-[11px] font-medium tracking-[0.18em] uppercase transition-colors"
+                  >
+                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                    <span>Shop on WhatsApp</span>
+                  </a>
+                ) : null}
+                {brand.social.instagramUrl ? (
+                  <a
+                    href={brand.social.instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="border-charcoal/25 text-charcoal hover:border-burgundy hover:text-burgundy flex w-full items-center justify-center gap-2 border px-4 py-2.5 text-[11px] font-medium tracking-[0.18em] uppercase transition-colors"
+                  >
+                    <InstagramIcon className="h-4 w-4" />
+                    <span>{brand.social.instagramHandle || "Instagram"}</span>
+                  </a>
+                ) : null}
               </div>
             </motion.aside>
           </motion.div>

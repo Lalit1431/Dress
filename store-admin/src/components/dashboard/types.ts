@@ -3,6 +3,10 @@ export type StoreAdminTab =
   | "products"
   | "categories"
   | "inventory"
+  | "orders"
+  | "payments"
+  | "payment-settings"
+  | "customers"
   | "customization"
   | "staff";
 
@@ -10,43 +14,36 @@ export type DashboardLang = "en" | "mr";
 
 export type BusinessMode = "catalogue_only" | "catalogue_whatsapp" | "ecommerce";
 
-export interface PackageDisplayMeta {
-  label: string;
-  productLimit: number;
-  storageLimitLabel: string;
-  staffLimit: number;
-}
+export const UPGRADE_CONTACT_EMAIL = "webbharari@gmail.com";
 
-export const PACKAGE_DISPLAY_META: Record<string, PackageDisplayMeta> = {
-  basic: {
-    label: "Starter",
-    productLimit: 50,
-    storageLimitLabel: "500 MB",
-    staffLimit: 1,
-  },
-  premium: {
-    label: "Business",
-    productLimit: 250,
-    storageLimitLabel: "2 GB",
-    staffLimit: 2,
-  },
-  advanced: {
-    label: "Premium",
-    productLimit: 1000,
-    storageLimitLabel: "5 GB",
-    staffLimit: 10,
-  },
+export const PACKAGE_LABELS: Record<string, string> = {
+  basic: "Starter",
+  premium: "Business",
+  advanced: "Premium",
 };
 
-export function getPackageDisplayMeta(packageId?: string): PackageDisplayMeta {
-  return (
-    PACKAGE_DISPLAY_META[packageId ?? ""] ?? {
-      label: packageId ? packageId.charAt(0).toUpperCase() + packageId.slice(1) : "Starter",
-      productLimit: 50,
-      storageLimitLabel: "500 MB",
-      staffLimit: 1,
-    }
-  );
+export function getPackageLabel(packageId?: string | null, fallbackName?: string | null): string {
+  if (packageId && PACKAGE_LABELS[packageId]) {
+    return PACKAGE_LABELS[packageId];
+  }
+  if (fallbackName && fallbackName.trim()) {
+    return fallbackName;
+  }
+  return packageId ? packageId.charAt(0).toUpperCase() + packageId.slice(1) : "Starter";
+}
+
+export function formatStorageBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 MB";
+  if (bytes >= 1024 * 1024 * 1024) {
+    return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  }
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  if (bytes >= 1024) {
+    return `${Math.round(bytes / 1024)} KB`;
+  }
+  return `${bytes} B`;
 }
 
 export function getInitials(name?: string | null, fallback = "ST"): string {
@@ -65,6 +62,7 @@ export const DASHBOARD_COPY = {
     products: "Products",
     categories: "Categories",
     inventory: "Inventory",
+    customers: "Customers",
     customization: "Website Settings",
     staff: "Staff Management",
     overviewGroup: "Overview",
@@ -73,6 +71,8 @@ export const DASHBOARD_COPY = {
     storefrontGroup: "Storefront",
     accountGroup: "Account",
     orders: "Orders",
+    payments: "Payments & Refunds",
+    paymentSettings: "Payment Settings",
     signOut: "Sign Out",
     viewWebsite: "View Website",
     welcomePrefix: "Welcome back,",
@@ -96,6 +96,7 @@ export const DASHBOARD_COPY = {
     products: "उत्पादने",
     categories: "श्रेण्या",
     inventory: "इन्व्हेंटरी",
+    customers: "ग्राहक",
     customization: "वेबसाइट सेटिंग्ज",
     staff: "स्टाफ व्यवस्थापन",
     overviewGroup: "आढावा",
@@ -104,6 +105,8 @@ export const DASHBOARD_COPY = {
     storefrontGroup: "स्टोअरफ्रंट",
     accountGroup: "खाते",
     orders: "ऑर्डर्स",
+    payments: "पेमेंट्स आणि रिफंड्स",
+    paymentSettings: "पेमेंट सेटिंग्ज",
     signOut: "साइन आउट",
     viewWebsite: "वेबसाइट पहा",
     welcomePrefix: "पुन्हा स्वागत आहे,",

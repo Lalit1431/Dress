@@ -47,6 +47,9 @@ export async function GET(
       "bestSeller",
       "trending",
       "sort",
+      "fabric",
+      "size",
+      "color",
     ].filter((key) => sp.has(key));
 
     if (incompatible.length > 0) {
@@ -140,6 +143,9 @@ export async function GET(
     pageSize,
     category: sp.get("category"),
     q: sp.get("q"),
+    fabric: sp.get("fabric"),
+    size: sp.get("size"),
+    color: sp.get("color"),
     newArrival: parseBooleanFlag(sp.get("newArrival")),
     bestSeller: parseBooleanFlag(sp.get("bestSeller")),
     trending: parseBooleanFlag(sp.get("trending")),

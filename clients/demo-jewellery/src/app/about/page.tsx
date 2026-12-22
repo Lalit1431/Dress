@@ -9,7 +9,7 @@ import { buildGeneralWhatsAppUrl } from "@/lib/utils";
 
 export default function AboutPage() {
   const { brand } = useBrand();
-  const { source, isProductionMode } = usePlatform();
+  usePlatform();
 
   
   const whatsappUrl = buildGeneralWhatsAppUrl(undefined, {

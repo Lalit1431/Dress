@@ -3,7 +3,7 @@ import {
   TENANT_CACHE_KEYS,
   invalidateCacheKey,
 } from "@/lib/cache/tenant-cache";
-import { and, count, desc, eq, lt, or } from "drizzle-orm";
+import { and, count, desc, eq, lt, ne, or, sql } from "drizzle-orm";
 import { FEATURE_LABELS } from "@/config/features.config";
 import {
   auditLogs,
@@ -24,7 +24,9 @@ import {
   roles,
   sessions,
   subscriptions,
+  tenantMediaObjects,
   tenants,
+  tenantSettings,
   users,
 } from "@/db/schema";
 import { extractSessionTokenFromHeaders } from "@/lib/auth/cookies";
@@ -33,11 +35,23 @@ import { isSuperAdminMfaRequired, requirePlatformSuperAdmin, type AuthGuardInput
 import { recordAuditLog, revokeAllUserSessions } from "@/lib/auth/session";
 import { getHostConfigFromEnv, normalizeStrictHostname } from "@/lib/routing/host-classifier";
 import { validateHostScopedSession } from "@/db/tenant";
+import {
+  executeAtomicD1Run,
+  getTenantResourceUsage,
+  reconcileTenantStorage,
+} from "@/services/quotas/usage";
+import { getSuperAdminPaymentStatus } from "@/services/payments/config";
 import type { FeatureKey, PackageType } from "@/types/platform";
 import {
   createCustomHostnameAdapter,
   type CloudflareCustomHostnameAdapter,
 } from "./custom-hostnames";
+import {
+  assertProductionUrlAuthorizedForTenant,
+  resolveTenantWebsiteConfiguration,
+  saveTenantWebsiteConfigToSettings,
+  validateConfiguredWebsiteUrl,
+} from "./website-config";
 
 export interface SuperAdminResult {
   status: number;
@@ -152,6 +166,7 @@ export async function getSuperAdminOverview(guardInput: AuthGuardInput): Promise
     allSubs,
     allPackages,
     allPayments,
+    allSettings,
     recentLogs,
   ] = await Promise.all([
     guardInput.db.select().from(tenants).orderBy(desc(tenants.updatedAt)),
@@ -160,6 +175,7 @@ export async function getSuperAdminOverview(guardInput: AuthGuardInput): Promise
     guardInput.db.select().from(subscriptions),
     guardInput.db.select().from(packages),
     guardInput.db.select().from(payments).orderBy(desc(payments.createdAt)),
+    guardInput.db.select().from(tenantSettings),
     guardInput.db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(15),
   ]);
 
@@ -256,12 +272,17 @@ export async function getSuperAdminOverview(guardInput: AuthGuardInput): Promise
     arr.push(d);
     domainsByTenant.set(d.tenantId, arr);
   }
+  const settingsByTenant = new Map(allSettings.map((s) => [s.tenantId, s]));
   const recentWebsites = allTenants.slice(0, 10).map((t) => {
     const tenantDomains = domainsByTenant.get(t.id) ?? [];
     const primaryDom =
       tenantDomains.find((d) => d.isPrimary)?.hostname ??
       tenantDomains[0]?.hostname ??
-      `${t.slug} (no domain)`;
+      "No registered domain";
+    const websiteConfig = resolveTenantWebsiteConfiguration({
+      homepageJson: settingsByTenant.get(t.id)?.homepageJson,
+      tenantDomains,
+    });
     return {
       id: t.id,
       businessName: t.businessName,
@@ -272,6 +293,8 @@ export async function getSuperAdminOverview(guardInput: AuthGuardInput): Promise
       status: t.status,
       devStatus: t.devStatus,
       primaryDomain: primaryDom,
+      websiteUrl: websiteConfig.resolvedWebsiteUrl,
+      websiteConfigStatus: websiteConfig.status,
       updatedAt: t.updatedAt,
     };
   });
@@ -467,10 +490,11 @@ export async function listSuperAdminTenants(
     return { status: guard.status, body: { error: guard.message, code: guard.code } };
   }
 
-  const [allTenants, allDomains, allSubs] = await Promise.all([
+  const [allTenants, allDomains, allSubs, allSettings] = await Promise.all([
     guardInput.db.select().from(tenants).orderBy(desc(tenants.createdAt)),
     guardInput.db.select().from(domains),
     guardInput.db.select().from(subscriptions),
+    guardInput.db.select().from(tenantSettings),
   ]);
 
   const q = query.q?.trim().toLowerCase() ?? "";
@@ -497,16 +521,81 @@ export async function listSuperAdminTenants(
     domainsByTenant.set(d.tenantId, arr);
   }
   const subByTenant = new Map(allSubs.map((s) => [s.tenantId, s]));
+  const settingsByTenant = new Map(allSettings.map((s) => [s.tenantId, s]));
 
   return {
     status: 200,
     body: {
       ok: true,
-      items: filtered.map((t) => ({
-        ...t,
-        domains: domainsByTenant.get(t.id) ?? [],
-        subscription: subByTenant.get(t.id) ?? null,
-      })),
+      items: filtered.map((t) => {
+        const tenantDomains = domainsByTenant.get(t.id) ?? [];
+        const settingsRow = settingsByTenant.get(t.id);
+        return {
+          ...t,
+          domains: tenantDomains,
+          subscription: subByTenant.get(t.id) ?? null,
+          websiteConfig: resolveTenantWebsiteConfiguration({
+            homepageJson: settingsRow?.homepageJson,
+            tenantDomains,
+          }),
+        };
+      }),
+    },
+  };
+}
+
+export async function getSuperAdminTenantDetails(
+  guardInput: AuthGuardInput,
+  tenantId: string,
+  options?: { bucket?: R2Bucket }
+): Promise<SuperAdminResult> {
+  const guard = await requirePlatformSuperAdmin(guardInput);
+  if (!guard.ok) {
+    return { status: guard.status, body: { error: guard.message, code: guard.code } };
+  }
+
+  const tenant = (
+    await guardInput.db.select().from(tenants).where(eq(tenants.id, tenantId)).limit(1)
+  )[0];
+  if (!tenant) {
+    return { status: 404, body: { error: "Tenant not found." } };
+  }
+
+  const [tenantDomains, subRows, settingsRows, usage, paymentGatewayStatus] = await Promise.all([
+    guardInput.db.select().from(domains).where(eq(domains.tenantId, tenantId)),
+    guardInput.db.select().from(subscriptions).where(eq(subscriptions.tenantId, tenantId)).limit(1),
+    guardInput.db
+      .select()
+      .from(tenantSettings)
+      .where(eq(tenantSettings.tenantId, tenantId))
+      .limit(1),
+    getTenantResourceUsage({
+      db: guardInput.db,
+      tenantId,
+      bucket: options?.bucket,
+    }),
+    getSuperAdminPaymentStatus(guardInput.db, tenantId, tenant.packageId),
+  ]);
+
+  const settingsRow = settingsRows[0] ?? null;
+  const websiteConfig = resolveTenantWebsiteConfiguration({
+    homepageJson: settingsRow?.homepageJson,
+    tenantDomains,
+  });
+
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      tenant: {
+        ...tenant,
+        domains: tenantDomains,
+        subscription: subRows[0] ?? null,
+        websiteConfig,
+        paymentGatewayStatus,
+        usage,
+      },
+      usage,
     },
   };
 }
@@ -595,7 +684,8 @@ export async function createSuperAdminTenant(
 export async function updateSuperAdminTenant(
   guardInput: AuthGuardInput,
   tenantId: string,
-  payload: Record<string, unknown>
+  payload: Record<string, unknown>,
+  options?: { bucket?: R2Bucket }
 ): Promise<SuperAdminResult> {
   const guard = await requirePlatformSuperAdmin(guardInput);
   if (!guard.ok) {
@@ -617,6 +707,7 @@ export async function updateSuperAdminTenant(
     patch.industryType = payload.industryType.trim();
   }
 
+  let packageChanged = false;
   if (typeof payload.packageId === "string" && payload.packageId.trim()) {
     const pkgId = payload.packageId.trim();
     const pkgRow = (
@@ -625,6 +716,68 @@ export async function updateSuperAdminTenant(
     if (!pkgRow) {
       return { status: 400, body: { error: `Unknown package '${pkgId}'.` } };
     }
+
+    if (pkgId !== existing.packageId) {
+      const currentUsage = await getTenantResourceUsage({
+        db: guardInput.db,
+        tenantId,
+        bucket: options?.bucket,
+      });
+
+      const overQuotaResources: Array<{
+        resource: "products" | "staff" | "storage";
+        used: number;
+        newLimit: number;
+      }> = [];
+
+      if (
+        pkgRow.maxProducts !== null &&
+        pkgRow.maxProducts !== undefined &&
+        currentUsage.products.used > pkgRow.maxProducts
+      ) {
+        overQuotaResources.push({
+          resource: "products",
+          used: currentUsage.products.used,
+          newLimit: pkgRow.maxProducts,
+        });
+      }
+      if (currentUsage.staff.used > pkgRow.maxStaffUsers) {
+        overQuotaResources.push({
+          resource: "staff",
+          used: currentUsage.staff.used,
+          newLimit: pkgRow.maxStaffUsers,
+        });
+      }
+      const targetStorageBytes = Math.max(1, pkgRow.storageLimitMb) * 1024 * 1024;
+      if (currentUsage.storage.effectiveUsedBytes > targetStorageBytes) {
+        overQuotaResources.push({
+          resource: "storage",
+          used: currentUsage.storage.effectiveUsedBytes,
+          newLimit: targetStorageBytes,
+        });
+      }
+
+      if (overQuotaResources.length > 0 && payload.confirmOverQuotaDowngrade !== true) {
+        return {
+          status: 409,
+          body: {
+            error: `Downgrading to '${pkgRow.name}' places this tenant over quota on: ${overQuotaResources.map((r) => r.resource).join(", ")}. Confirm explicitly to downgrade without deleting existing data.`,
+            code: "DOWNGRADE_OVER_QUOTA_CONFIRMATION_REQUIRED",
+            overQuotaResources,
+            currentUsage,
+            targetPackage: {
+              id: pkgRow.id,
+              name: pkgRow.name,
+              maxProducts: pkgRow.maxProducts,
+              maxStaffUsers: pkgRow.maxStaffUsers,
+              storageLimitMb: pkgRow.storageLimitMb,
+            },
+          },
+        };
+      }
+      packageChanged = true;
+    }
+
     patch.packageId = pkgId;
     await guardInput.db
       .update(subscriptions)
@@ -657,19 +810,163 @@ export async function updateSuperAdminTenant(
       .where(eq(tenants.id, tenantId));
   }
 
-  await recordAuditLog(guardInput.db, {
-    actorUserId: guard.user.id,
-    tenantId,
-    scope: "platform",
-    action: "tenant.updated",
-    targetType: "tenant",
-    targetId: tenantId,
-    host: guard.trustedHostname,
-    metadata: patch,
+  const rawWebsiteCfg =
+    payload.websiteConfig &&
+    typeof payload.websiteConfig === "object" &&
+    !Array.isArray(payload.websiteConfig)
+      ? (payload.websiteConfig as Record<string, unknown>)
+      : null;
+
+  const hasDevUrlInput =
+    "devWebsiteUrl" in payload || Boolean(rawWebsiteCfg && "devWebsiteUrl" in rawWebsiteCfg);
+  const hasProdUrlInput =
+    "prodWebsiteUrl" in payload || Boolean(rawWebsiteCfg && "prodWebsiteUrl" in rawWebsiteCfg);
+
+  const [tenantDomains, settingsRows] = await Promise.all([
+    guardInput.db.select().from(domains).where(eq(domains.tenantId, tenantId)),
+    guardInput.db
+      .select()
+      .from(tenantSettings)
+      .where(eq(tenantSettings.tenantId, tenantId))
+      .limit(1),
+  ]);
+
+  if (hasDevUrlInput || hasProdUrlInput) {
+    const currentResolved = resolveTenantWebsiteConfiguration({
+      homepageJson: settingsRows[0]?.homepageJson,
+      tenantDomains,
+    });
+
+    const rawDev =
+      rawWebsiteCfg && "devWebsiteUrl" in rawWebsiteCfg
+        ? rawWebsiteCfg.devWebsiteUrl
+        : payload.devWebsiteUrl;
+    const rawProd =
+      rawWebsiteCfg && "prodWebsiteUrl" in rawWebsiteCfg
+        ? rawWebsiteCfg.prodWebsiteUrl
+        : payload.prodWebsiteUrl;
+
+    const nextDevCheck = hasDevUrlInput
+      ? validateConfiguredWebsiteUrl(rawDev, "development")
+      : { ok: true as const, url: currentResolved.devWebsiteUrl, hostname: null };
+    if (!nextDevCheck.ok) {
+      return { status: 400, body: { error: nextDevCheck.error } };
+    }
+
+    const nextProdCheck = hasProdUrlInput
+      ? validateConfiguredWebsiteUrl(rawProd, "production")
+      : { ok: true as const, url: currentResolved.prodWebsiteUrl, hostname: null };
+    if (!nextProdCheck.ok) {
+      return { status: 400, body: { error: nextProdCheck.error } };
+    }
+
+    if (hasProdUrlInput && nextProdCheck.url) {
+      const authCheck = await assertProductionUrlAuthorizedForTenant(
+        guardInput.db,
+        tenantId,
+        nextProdCheck,
+        tenantDomains
+      );
+      if (!authCheck.ok) {
+        return { status: 400, body: { error: authCheck.error } };
+      }
+    }
+
+    await saveTenantWebsiteConfigToSettings({
+      db: guardInput.db,
+      tenantId,
+      devWebsiteUrl: nextDevCheck.url,
+      prodWebsiteUrl: nextProdCheck.url,
+      actorUserId: guard.user.id,
+    });
+
+    await invalidateTenantPrefix(tenantId);
+
+    await recordAuditLog(guardInput.db, {
+      actorUserId: guard.user.id,
+      tenantId,
+      scope: "platform",
+      action: "tenant.website_config_updated",
+      targetType: "tenant_settings",
+      targetId: tenantId,
+      host: guard.trustedHostname,
+      metadata: {
+        devWebsiteUrl: nextDevCheck.url,
+        prodWebsiteUrl: nextProdCheck.url,
+      },
+    });
+  }
+
+  if (packageChanged || typeof patch.status === "string") {
+    await invalidateTenantPrefix(tenantId);
+    if (packageChanged) {
+      await invalidateCacheKey(TENANT_CACHE_KEYS.packageEntitlements(existing.packageId));
+      if (typeof patch.packageId === "string") {
+        await invalidateCacheKey(TENANT_CACHE_KEYS.packageEntitlements(patch.packageId));
+      }
+    }
+  }
+
+  if (Object.keys(patch).length > 0 || (!hasDevUrlInput && !hasProdUrlInput)) {
+    await recordAuditLog(guardInput.db, {
+      actorUserId: guard.user.id,
+      tenantId,
+      scope: "platform",
+      action: "tenant.updated",
+      targetType: "tenant",
+      targetId: tenantId,
+      host: guard.trustedHostname,
+      metadata: patch,
+    });
+  }
+
+  const [updatedTenantRows, refreshedDomains, refreshedSubRows, refreshedSettings, refreshedUsage] =
+    await Promise.all([
+      guardInput.db.select().from(tenants).where(eq(tenants.id, tenantId)).limit(1),
+      guardInput.db.select().from(domains).where(eq(domains.tenantId, tenantId)),
+      guardInput.db.select().from(subscriptions).where(eq(subscriptions.tenantId, tenantId)).limit(1),
+      guardInput.db
+        .select()
+        .from(tenantSettings)
+        .where(eq(tenantSettings.tenantId, tenantId))
+        .limit(1),
+      getTenantResourceUsage({
+        db: guardInput.db,
+        tenantId,
+        bucket: options?.bucket,
+      }),
+    ]);
+  const updated = updatedTenantRows[0];
+  const websiteConfig = resolveTenantWebsiteConfiguration({
+    homepageJson: refreshedSettings[0]?.homepageJson,
+    tenantDomains: refreshedDomains,
   });
 
-  const updated = (await guardInput.db.select().from(tenants).where(eq(tenants.id, tenantId)).limit(1))[0];
-  return { status: 200, body: { ok: true, tenant: updated } };
+  if (
+    hasDevUrlInput &&
+    rawWebsiteCfg === null &&
+    typeof payload.devWebsiteUrl === "string" &&
+    payload.devWebsiteUrl.trim() &&
+    !websiteConfig.devWebsiteUrl
+  ) {
+    return { status: 500, body: { error: "Website configuration did not persist to database." } };
+  }
+
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      tenant: {
+        ...updated,
+        domains: refreshedDomains,
+        subscription: refreshedSubRows[0] ?? null,
+        websiteConfig,
+        usage: refreshedUsage,
+      },
+      websiteConfig,
+      usage: refreshedUsage,
+    },
+  };
 }
 
 export async function listSuperAdminDomains(guardInput: AuthGuardInput): Promise<SuperAdminResult> {
@@ -1064,26 +1361,117 @@ export async function upsertSuperAdminMembership(
     userRow = (await guardInput.db.select().from(users).where(eq(users.id, newUserId)).limit(1))[0];
   }
 
-  // Keep Super Admin role cleanly separated from tenant store memberships unless explicitly allowed,
-  // and always keep `memberships.role_id` scoped strictly to tenant roles.
-  const membershipId = `mem_${generateSecureToken(10)}`;
-  await guardInput.db
-    .insert(memberships)
-    .values({
-      id: membershipId,
-      userId: userRow.id,
-      tenantId,
-      roleId,
-      status: status === "suspended" ? "suspended" : "active",
-      invitedByUserId: guard.user.id,
-    })
-    .onConflictDoUpdate({
-      target: [memberships.userId, memberships.tenantId],
-      set: {
+  const nextStatus = status === "suspended" ? "suspended" : "active";
+  const existingMem = (
+    await guardInput.db
+      .select()
+      .from(memberships)
+      .where(and(eq(memberships.userId, userRow.id), eq(memberships.tenantId, tenantId)))
+      .limit(1)
+  )[0];
+
+  if (
+    existingMem &&
+    existingMem.roleId === "store_owner" &&
+    (roleId !== "store_owner" || nextStatus === "suspended")
+  ) {
+    const ownerRows = await guardInput.db
+      .select({ n: count() })
+      .from(memberships)
+      .where(
+        and(
+          eq(memberships.tenantId, tenantId),
+          eq(memberships.roleId, "store_owner"),
+          eq(memberships.status, "active")
+        )
+      );
+    if (Number(ownerRows[0]?.n ?? 0) <= 1) {
+      return {
+        status: 409,
+        body: {
+          error: "Cannot demote or suspend the last Store Owner for this store.",
+          code: "LAST_OWNER_PROTECTED",
+        },
+      };
+    }
+  }
+
+  // Enforce atomic owner-inclusive staff quota across Super Admin & Store Admin membership creation
+  let membershipId = existingMem?.id ?? `mem_${generateSecureToken(10)}`;
+  if (existingMem) {
+    await guardInput.db
+      .update(memberships)
+      .set({
         roleId,
-        status: status === "suspended" ? "suspended" : "active",
-      },
-    });
+        status: nextStatus,
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(memberships.id, existingMem.id));
+  } else {
+    const nowIso = new Date().toISOString();
+    const insertedChanges = await executeAtomicD1Run(
+      guardInput.db,
+      `INSERT INTO memberships (
+        id, user_id, tenant_id, role_id, status, invited_by_user_id, created_at, updated_at
+      )
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?
+      WHERE NOT EXISTS (
+        SELECT 1 FROM memberships WHERE user_id = ? AND tenant_id = ?
+      ) AND (
+        SELECT COUNT(*)
+        FROM memberships m
+        INNER JOIN roles r ON m.role_id = r.id
+        WHERE m.tenant_id = ? AND r.scope = 'tenant'
+      ) < COALESCE(
+        (SELECT p.max_staff_users FROM tenants t INNER JOIN packages p ON t.package_id = p.id WHERE t.id = ?),
+        1
+      )`,
+      [
+        membershipId,
+        userRow.id,
+        tenantId,
+        roleId,
+        nextStatus,
+        guard.user.id,
+        nowIso,
+        nowIso,
+        userRow.id,
+        tenantId,
+        tenantId,
+        tenantId,
+      ]
+    );
+
+    if (insertedChanges === 0) {
+      const concurrentMem = (
+        await guardInput.db
+          .select({ id: memberships.id })
+          .from(memberships)
+          .where(and(eq(memberships.userId, userRow.id), eq(memberships.tenantId, tenantId)))
+          .limit(1)
+      )[0];
+      if (concurrentMem) {
+        membershipId = concurrentMem.id;
+        await guardInput.db
+          .update(memberships)
+          .set({ roleId, status: nextStatus, updatedAt: nowIso })
+          .where(eq(memberships.id, concurrentMem.id));
+      } else {
+        const usage = await getTenantResourceUsage({
+          db: guardInput.db,
+          tenantId,
+        });
+        return {
+          status: 403,
+          body: {
+            error: `Staff limit (${usage.staff.limit ?? 1}) reached for package '${tenant.packageId}' (${usage.staff.used} of ${usage.staff.limit ?? 1} used, ${usage.staff.remaining ?? 0} remaining).`,
+            code: "STAFF_QUOTA_EXCEEDED",
+            usage: usage.staff,
+          },
+        };
+      }
+    }
+  }
 
   await recordAuditLog(guardInput.db, {
     actorUserId: guard.user.id,
@@ -1093,10 +1481,10 @@ export async function upsertSuperAdminMembership(
     targetType: "membership",
     targetId: userRow.id,
     host: guard.trustedHostname,
-    metadata: { email, tenantId, roleId, status },
+    metadata: { email, tenantId, roleId, status: nextStatus },
   });
 
-  return { status: 200, body: { ok: true, userId: userRow.id, tenantId, roleId } };
+  return { status: 200, body: { ok: true, userId: userRow.id, tenantId, roleId, membershipId } };
 }
 
 export async function listSuperAdminPackages(guardInput: AuthGuardInput): Promise<SuperAdminResult> {
@@ -1105,10 +1493,40 @@ export async function listSuperAdminPackages(guardInput: AuthGuardInput): Promis
     return { status: guard.status, body: { error: guard.message, code: guard.code } };
   }
 
-  const [allPackages, allFeatures] = await Promise.all([
-    guardInput.db.select().from(packages),
-    guardInput.db.select().from(packageFeatures),
-  ]);
+  const nowIso = new Date().toISOString();
+  const [allPackages, allFeatures, activeTenants, productCounts, staffCounts, storageSums] =
+    await Promise.all([
+      guardInput.db.select().from(packages),
+      guardInput.db.select().from(packageFeatures),
+      guardInput.db
+        .select({
+          id: tenants.id,
+          businessName: tenants.businessName,
+          slug: tenants.slug,
+          packageId: tenants.packageId,
+          status: tenants.status,
+        })
+        .from(tenants)
+        .where(ne(tenants.status, "archived")),
+      guardInput.db
+        .select({ tenantId: products.tenantId, total: count() })
+        .from(products)
+        .groupBy(products.tenantId),
+      guardInput.db
+        .select({ tenantId: memberships.tenantId, total: count() })
+        .from(memberships)
+        .innerJoin(roles, eq(memberships.roleId, roles.id))
+        .where(eq(roles.scope, "tenant"))
+        .groupBy(memberships.tenantId),
+      guardInput.db
+        .select({
+          tenantId: tenantMediaObjects.tenantId,
+          usedBytes: sql<number>`COALESCE(SUM(CASE WHEN ${tenantMediaObjects.status} IN ('active', 'deleting', 'finalizing') THEN ${tenantMediaObjects.actualBytes} ELSE 0 END), 0)`,
+          reservedBytes: sql<number>`COALESCE(SUM(CASE WHEN ${tenantMediaObjects.status} = 'pending_upload' AND ${tenantMediaObjects.expiresAt} > ${nowIso} THEN ${tenantMediaObjects.reservedBytes} ELSE 0 END), 0)`,
+        })
+        .from(tenantMediaObjects)
+        .groupBy(tenantMediaObjects.tenantId),
+    ]);
 
   const featByPkg = new Map<string, string[]>();
   for (const f of allFeatures) {
@@ -1118,14 +1536,49 @@ export async function listSuperAdminPackages(guardInput: AuthGuardInput): Promis
     featByPkg.set(f.packageId, list);
   }
 
+  const prodMap = new Map(productCounts.map((r) => [r.tenantId, Number(r.total ?? 0)]));
+  const staffMap = new Map(staffCounts.map((r) => [r.tenantId, Number(r.total ?? 0)]));
+  const storageMap = new Map(
+    storageSums.map((r) => [r.tenantId, Number(r.usedBytes ?? 0) + Number(r.reservedBytes ?? 0)])
+  );
+
+  const tenantsByPkg = new Map<
+    string,
+    Array<{
+      tenantId: string;
+      businessName: string;
+      slug: string;
+      productsUsed: number;
+      staffUsed: number;
+      storageUsedBytes: number;
+    }>
+  >();
+  for (const t of activeTenants) {
+    const arr = tenantsByPkg.get(t.packageId) ?? [];
+    arr.push({
+      tenantId: t.id,
+      businessName: t.businessName,
+      slug: t.slug,
+      productsUsed: prodMap.get(t.id) ?? 0,
+      staffUsed: staffMap.get(t.id) ?? 0,
+      storageUsedBytes: storageMap.get(t.id) ?? 0,
+    });
+    tenantsByPkg.set(t.packageId, arr);
+  }
+
   return {
     status: 200,
     body: {
       ok: true,
-      items: allPackages.map((p) => ({
-        ...p,
-        enabledFeatures: featByPkg.get(p.id) ?? [],
-      })),
+      items: allPackages.map((p) => {
+        const tenantUsages = tenantsByPkg.get(p.id) ?? [];
+        return {
+          ...p,
+          enabledFeatures: featByPkg.get(p.id) ?? [],
+          affectedTenantCount: tenantUsages.length,
+          tenantUsages,
+        };
+      }),
       allFeatureKeys: Object.entries(FEATURE_LABELS).map(([key, label]) => ({
         key,
         label,
@@ -1152,42 +1605,100 @@ export async function updateSuperAdminPackage(
   }
 
   const patch: Record<string, unknown> = {};
-  if (typeof payload.oneTimePriceInr === "number") {
-    if (payload.oneTimePriceInr < 0) {
-      return { status: 400, body: { error: "oneTimePriceInr cannot be negative." } };
+  if (payload.oneTimePriceInr !== undefined) {
+    if (
+      typeof payload.oneTimePriceInr !== "number" ||
+      !Number.isFinite(payload.oneTimePriceInr) ||
+      !Number.isInteger(payload.oneTimePriceInr) ||
+      payload.oneTimePriceInr < 0 ||
+      payload.oneTimePriceInr > 10_000_000
+    ) {
+      return {
+        status: 400,
+        body: { error: "oneTimePriceInr must be an integer between 0 and 10,000,000." },
+      };
     }
-    patch.oneTimePriceInr = Math.round(payload.oneTimePriceInr);
+    patch.oneTimePriceInr = payload.oneTimePriceInr;
   }
-  if (typeof payload.monthlyPriceInr === "number") {
-    if (payload.monthlyPriceInr < 0) {
-      return { status: 400, body: { error: "monthlyPriceInr cannot be negative." } };
+  if (payload.monthlyPriceInr !== undefined) {
+    if (
+      typeof payload.monthlyPriceInr !== "number" ||
+      !Number.isFinite(payload.monthlyPriceInr) ||
+      !Number.isInteger(payload.monthlyPriceInr) ||
+      payload.monthlyPriceInr < 0 ||
+      payload.monthlyPriceInr > 10_000_000
+    ) {
+      return {
+        status: 400,
+        body: { error: "monthlyPriceInr must be an integer between 0 and 10,000,000." },
+      };
     }
-    patch.monthlyPriceInr = Math.round(payload.monthlyPriceInr);
+    patch.monthlyPriceInr = payload.monthlyPriceInr;
   }
-  if (payload.maxProducts === null || typeof payload.maxProducts === "number") {
-    if (typeof payload.maxProducts === "number" && payload.maxProducts <= 0) {
-      return { status: 400, body: { error: "maxProducts must be positive or null (unlimited)." } };
+  if (payload.maxProducts !== undefined) {
+    if (payload.maxProducts === null) {
+      patch.maxProducts = null;
+    } else if (
+      typeof payload.maxProducts !== "number" ||
+      !Number.isFinite(payload.maxProducts) ||
+      !Number.isInteger(payload.maxProducts) ||
+      payload.maxProducts <= 0 ||
+      payload.maxProducts > 1_000_000
+    ) {
+      return {
+        status: 400,
+        body: {
+          error: "maxProducts must be an integer between 1 and 1,000,000, or null (unlimited).",
+        },
+      };
+    } else {
+      patch.maxProducts = payload.maxProducts;
     }
-    patch.maxProducts =
-      payload.maxProducts === null ? null : Math.round(payload.maxProducts as number);
   }
-  if (typeof payload.maxStaffUsers === "number") {
-    if (payload.maxStaffUsers < 1) {
-      return { status: 400, body: { error: "maxStaffUsers must be at least 1." } };
+  if (payload.maxStaffUsers !== undefined) {
+    if (
+      typeof payload.maxStaffUsers !== "number" ||
+      !Number.isFinite(payload.maxStaffUsers) ||
+      !Number.isInteger(payload.maxStaffUsers) ||
+      payload.maxStaffUsers < 1 ||
+      payload.maxStaffUsers > 10_000
+    ) {
+      return {
+        status: 400,
+        body: { error: "maxStaffUsers must be an integer between 1 and 10,000." },
+      };
     }
-    patch.maxStaffUsers = Math.round(payload.maxStaffUsers);
+    patch.maxStaffUsers = payload.maxStaffUsers;
   }
-  if (typeof payload.storageLimitMb === "number") {
-    if (payload.storageLimitMb <= 0) {
-      return { status: 400, body: { error: "storageLimitMb must be positive." } };
+  if (payload.storageLimitMb !== undefined) {
+    if (
+      typeof payload.storageLimitMb !== "number" ||
+      !Number.isFinite(payload.storageLimitMb) ||
+      !Number.isInteger(payload.storageLimitMb) ||
+      payload.storageLimitMb <= 0 ||
+      payload.storageLimitMb > 10_485_760
+    ) {
+      return {
+        status: 400,
+        body: { error: "storageLimitMb must be an integer between 1 and 10,485,760 MB." },
+      };
     }
-    patch.storageLimitMb = Math.round(payload.storageLimitMb);
+    patch.storageLimitMb = payload.storageLimitMb;
   }
-  if (typeof payload.freeHostingMonths === "number") {
-    if (payload.freeHostingMonths < 0) {
-      return { status: 400, body: { error: "freeHostingMonths cannot be negative." } };
+  if (payload.freeHostingMonths !== undefined) {
+    if (
+      typeof payload.freeHostingMonths !== "number" ||
+      !Number.isFinite(payload.freeHostingMonths) ||
+      !Number.isInteger(payload.freeHostingMonths) ||
+      payload.freeHostingMonths < 0 ||
+      payload.freeHostingMonths > 120
+    ) {
+      return {
+        status: 400,
+        body: { error: "freeHostingMonths must be an integer between 0 and 120." },
+      };
     }
-    patch.freeHostingMonths = Math.round(payload.freeHostingMonths);
+    patch.freeHostingMonths = payload.freeHostingMonths;
   }
 
   let validatedFeatureKeys: FeatureKey[] | null = null;
@@ -1225,6 +1736,30 @@ export async function updateSuperAdminPackage(
     }
   }
 
+  await invalidateCacheKey(TENANT_CACHE_KEYS.packageEntitlements(packageId));
+
+  // Propagate updated package limits/entitlements to all affected tenants immediately
+  const affectedTenants = await guardInput.db
+    .select({ id: tenants.id, slug: tenants.slug })
+    .from(tenants)
+    .where(eq(tenants.packageId, packageId));
+  await Promise.all(affectedTenants.map((t) => invalidateTenantPrefix(t.id)));
+
+  const overQuotaTenants: Array<{ tenantId: string; slug: string; resources: string[] }> = [];
+  for (const t of affectedTenants) {
+    const usage = await getTenantResourceUsage({
+      db: guardInput.db,
+      tenantId: t.id,
+    });
+    const over: string[] = [];
+    if (usage.products.overQuota) over.push("products");
+    if (usage.staff.overQuota) over.push("staff");
+    if (usage.storage.overQuota) over.push("storage");
+    if (over.length > 0) {
+      overQuotaTenants.push({ tenantId: t.id, slug: t.slug, resources: over });
+    }
+  }
+
   await recordAuditLog(guardInput.db, {
     actorUserId: guard.user.id,
     scope: "platform",
@@ -1232,12 +1767,80 @@ export async function updateSuperAdminPackage(
     targetType: "package",
     targetId: packageId,
     host: guard.trustedHostname,
-    metadata: { ...patch, featureCount: validatedFeatureKeys?.length },
+    metadata: {
+      ...patch,
+      featureCount: validatedFeatureKeys?.length,
+      affectedTenantCount: affectedTenants.length,
+      overQuotaCount: overQuotaTenants.length,
+    },
   });
 
-  await invalidateCacheKey(TENANT_CACHE_KEYS.packageEntitlements(packageId));
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      packageId: packageId as PackageType,
+      affectedTenantCount: affectedTenants.length,
+      overQuotaTenants,
+    },
+  };
+}
 
-  return { status: 200, body: { ok: true, packageId: packageId as PackageType } };
+export async function reconcileSuperAdminTenantStorage(
+  guardInput: AuthGuardInput,
+  payload: Record<string, unknown>,
+  bucket?: R2Bucket
+): Promise<SuperAdminResult> {
+  const guard = await requirePlatformSuperAdmin(guardInput);
+  if (!guard.ok) {
+    return { status: guard.status, body: { error: guard.message, code: guard.code } };
+  }
+
+  const tenantId = typeof payload.tenantId === "string" ? payload.tenantId.trim() : "";
+  const dryRun = payload.dryRun === true;
+  const preserveExistingR2 = payload.purgeOrphaned !== true;
+  if (!tenantId) {
+    return { status: 400, body: { error: "Valid tenantId is required." } };
+  }
+
+  const existing = (
+    await guardInput.db.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, tenantId)).limit(1)
+  )[0];
+  if (!existing) {
+    return { status: 404, body: { error: "Tenant not found." } };
+  }
+
+  if (!bucket) {
+    return { status: 503, body: { error: "R2 media bucket binding is not configured." } };
+  }
+
+  const report = await reconcileTenantStorage({
+    db: guardInput.db,
+    bucket,
+    tenantId,
+    dryRun,
+    preserveExistingR2,
+  });
+
+  if (!dryRun) {
+    await recordAuditLog(guardInput.db, {
+      actorUserId: guard.user.id,
+      tenantId,
+      scope: "platform",
+      action: "media.storage_reconciled",
+      targetType: "tenant_media_objects",
+      targetId: tenantId,
+      host: guard.trustedHostname,
+      metadata: {
+        backfilledCount: report.backfilledKeys.length,
+        updatedSizeCount: report.updatedSizeKeys.length,
+        deletedOrphanCount: report.deletedOrphanedR2Keys.length,
+        clearedStaleCount: report.clearedStaleLedgerKeys.length,
+      },
+    });
+  }
+
+  return { status: 200, body: { ok: true, report } };
 }
 
 export async function listSuperAdminSubscriptions(

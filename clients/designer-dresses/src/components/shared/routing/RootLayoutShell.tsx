@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React from "react";
 import { usePathname } from "next/navigation";
-import { useBrand, usePackage, usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { usePlatform } from "@/components/shared/providers/PlatformProvider";
 import { FeatureGate } from "@/components/shared/FeatureGate";
 import { AnnouncementBar } from "@/components/shared/layout/AnnouncementBar";
 import { Header } from "@/components/shared/layout/Header";
@@ -23,42 +23,13 @@ import { isPlatformMarketingPath } from "@/lib/routing/platform-mode";
  * and their white/dark theme cleanly isolated from boutique headers, carts, and demo toolbars.
  */
 export function RootLayoutShell({
-  showDemoPanel,
   children,
 }: {
-  showDemoPanel: boolean;
+  showDemoPanel?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const { source, isProductionMode } = usePlatform();
-  const { isDemoMode, packageType, demoTemplate, resolvedTemplate } = usePackage();
-  const { brand, brandCustomization } = useBrand();
-  const [device, setDevice] = useState<DemoViewportDevice>("desktop");
-  const [isEmbedded, setIsEmbedded] = useState(false);
-  const iframeRef = useRef<HTMLIFrameElement>(null);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const sp = new URLSearchParams(window.location.search);
-    setIsEmbedded(sp.get("embed") === "1");
-  }, [pathname]);
-
-  const activeThemeId =
-    brandCustomization?.presetId || brand.homepage.themeId || "burgundy-gold";
-
-  useEffect(() => {
-    const win = iframeRef.current?.contentWindow;
-    if (!win || device === "desktop") return;
-    win.postMessage(
-      {
-        type: "ddo-demo-sync",
-        packageType,
-        themeId: activeThemeId,
-        demoTemplate,
-      },
-      window.location.origin
-    );
-  }, [device, packageType, activeThemeId, demoTemplate]);
 
   const isPlatformMarketing = isPlatformMarketingPath(pathname, {
     isTenantRuntime: source === "d1_tenant",

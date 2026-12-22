@@ -3,6 +3,7 @@
 import React from "react";
 import {
   Boxes,
+  CreditCard,
   FolderTree,
   Globe,
   LayoutDashboard,
@@ -167,22 +168,6 @@ export function StoreAdminSidebar({
                 <li>
                   <button
                     type="button"
-                    disabled={!allowedTabs.products}
-                    onClick={() => handleNav("products")}
-                    className={navButtonClass(activeTab === "products", allowedTabs.products)}
-                  >
-                    <span className="flex items-center gap-3">
-                      <Package className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      {!collapsed ? <span>{t.products}</span> : null}
-                    </span>
-                    {!collapsed && !allowedTabs.products ? (
-                      <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    ) : null}
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
                     disabled={!allowedTabs.categories}
                     onClick={() => handleNav("categories")}
                     className={navButtonClass(activeTab === "categories", allowedTabs.categories)}
@@ -192,6 +177,22 @@ export function StoreAdminSidebar({
                       {!collapsed ? <span>{t.categories}</span> : null}
                     </span>
                     {!collapsed && !allowedTabs.categories ? (
+                      <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    ) : null}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    disabled={!allowedTabs.products}
+                    onClick={() => handleNav("products")}
+                    className={navButtonClass(activeTab === "products", allowedTabs.products)}
+                  >
+                    <span className="flex items-center gap-3">
+                      <Package className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      {!collapsed ? <span>{t.products}</span> : null}
+                    </span>
+                    {!collapsed && !allowedTabs.products ? (
                       <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     ) : null}
                   </button>
@@ -219,27 +220,71 @@ export function StoreAdminSidebar({
               </ul>
             </div>
 
-            <div className={cn(!ordersEnabled && "opacity-50")}>
+            <div>
               {!collapsed ? (
                 <p className="mb-1 px-2 text-[11px] font-semibold uppercase leading-[16px] tracking-[0.3px] text-[#94A3B8]">
                   {t.salesGroup}
                 </p>
               ) : null}
-              <div className="flex items-center justify-between rounded-[8px] px-3 py-2 text-[13px] font-medium text-[#94A3B8]">
-                <span className="flex items-center gap-3">
-                  <ShoppingCart className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {!collapsed ? <span>{t.orders}</span> : null}
-                </span>
-                {!collapsed ? (
-                  ordersEnabled ? (
-                    <span className="rounded-full bg-[#F97316] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#0F172A]">
-                      {orderCount}
+              <ul className="flex flex-col gap-1">
+                <li>
+                  <button
+                    type="button"
+                    disabled={!allowedTabs.orders}
+                    onClick={() => handleNav("orders")}
+                    className={navButtonClass(activeTab === "orders", allowedTabs.orders)}
+                  >
+                    <span className="flex items-center gap-3">
+                      <ShoppingCart className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      {!collapsed ? <span>{t.orders}</span> : null}
                     </span>
-                  ) : (
-                    <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  )
-                ) : null}
-              </div>
+                    {!collapsed ? (
+                      allowedTabs.orders && ordersEnabled ? (
+                        <span className="rounded-full bg-[#F97316] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#0F172A]">
+                          {orderCount}
+                        </span>
+                      ) : !allowedTabs.orders ? (
+                        <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      ) : null
+                    ) : null}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    disabled={!allowedTabs.payments}
+                    onClick={() => handleNav("payments")}
+                    className={navButtonClass(activeTab === "payments", allowedTabs.payments)}
+                  >
+                    <span className="flex items-center gap-3">
+                      <CreditCard className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      {!collapsed ? <span>{t.payments}</span> : null}
+                    </span>
+                    {!collapsed && !allowedTabs.payments ? (
+                      <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    ) : null}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    disabled={!allowedTabs["payment-settings"]}
+                    onClick={() => handleNav("payment-settings")}
+                    className={navButtonClass(
+                      activeTab === "payment-settings",
+                      allowedTabs["payment-settings"]
+                    )}
+                  >
+                    <span className="flex items-center gap-3">
+                      <CreditCard className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      {!collapsed ? <span>{t.paymentSettings}</span> : null}
+                    </span>
+                    {!collapsed && !allowedTabs["payment-settings"] ? (
+                      <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    ) : null}
+                  </button>
+                </li>
+              </ul>
             </div>
 
             <div>
@@ -273,20 +318,40 @@ export function StoreAdminSidebar({
                   {t.accountGroup}
                 </p>
               ) : null}
-              <button
-                type="button"
-                disabled={!allowedTabs.staff}
-                onClick={() => handleNav("staff")}
-                className={navButtonClass(activeTab === "staff", allowedTabs.staff)}
-              >
-                <span className="flex items-center gap-3">
-                  <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {!collapsed ? <span>{t.staff}</span> : null}
-                </span>
-                {!collapsed && !allowedTabs.staff ? (
-                  <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                ) : null}
-              </button>
+              <ul className="flex flex-col gap-1">
+                <li>
+                  <button
+                    type="button"
+                    disabled={!allowedTabs.customers}
+                    onClick={() => handleNav("customers")}
+                    className={navButtonClass(activeTab === "customers", allowedTabs.customers)}
+                  >
+                    <span className="flex items-center gap-3">
+                      <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      {!collapsed ? <span>{t.customers}</span> : null}
+                    </span>
+                    {!collapsed && !allowedTabs.customers ? (
+                      <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    ) : null}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    disabled={!allowedTabs.staff}
+                    onClick={() => handleNav("staff")}
+                    className={navButtonClass(activeTab === "staff", allowedTabs.staff)}
+                  >
+                    <span className="flex items-center gap-3">
+                      <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      {!collapsed ? <span>{t.staff}</span> : null}
+                    </span>
+                    {!collapsed && !allowedTabs.staff ? (
+                      <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    ) : null}
+                  </button>
+                </li>
+              </ul>
             </div>
           </nav>
         </div>

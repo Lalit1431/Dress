@@ -162,17 +162,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const isOrderingRef = useRef(false);
 
   const cartItemsRef = useRef(cartItems);
-  cartItemsRef.current = cartItems;
   const wishlistIdsRef = useRef(wishlistIds);
-  wishlistIdsRef.current = wishlistIds;
   const productsRef = useRef(products);
-  productsRef.current = products;
   const unavailableIdsRef = useRef(unavailableIds);
-  unavailableIdsRef.current = unavailableIds;
   const hiddenPriceIdsRef = useRef(hiddenPriceIds);
-  hiddenPriceIdsRef.current = hiddenPriceIds;
   const priceNoticeRef = useRef(priceNoticeByKey);
-  priceNoticeRef.current = priceNoticeByKey;
+
+  useEffect(() => {
+    cartItemsRef.current = cartItems;
+    wishlistIdsRef.current = wishlistIds;
+    productsRef.current = products;
+    unavailableIdsRef.current = unavailableIds;
+    hiddenPriceIdsRef.current = hiddenPriceIds;
+    priceNoticeRef.current = priceNoticeByKey;
+  }, [cartItems, wishlistIds, products, unavailableIds, hiddenPriceIds, priceNoticeByKey]);
 
   const buildResultFromMaps = useCallback(
     (
@@ -849,6 +852,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       cartCount,
       cartSubtotal,
       hasHiddenPriceItems,
+      hasAllHiddenPriceItems,
       cartValidationByKey,
       hasBlockedCartItems,
       revalidationStatus,

@@ -8,7 +8,7 @@ import { InstagramIcon } from "@/components/shared/ui/Icons";
 
 export default function ContactPage() {
   const { brand } = useBrand();
-  const { source, isProductionMode } = usePlatform();
+  usePlatform();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");

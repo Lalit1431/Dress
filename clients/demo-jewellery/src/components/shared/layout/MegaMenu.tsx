@@ -1,12 +1,12 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { megaMenuCategories, megaMenuFeatured } from "@/data/navigation";
 import { useBrand, usePackage, usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { CategoryImageFrame } from "@/components/shared/ui/CategoryImageFrame";
 import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 
 interface MegaMenuProps {
@@ -21,8 +21,9 @@ export function MegaMenu({ isOpen, onClose }: MegaMenuProps) {
   const { designVariant, isDemoMode } = usePackage();
 
   const useDynamicCategories =
-    (source === "d1_tenant" || brand.industry === "jewellery" || designVariant === "jewellery") &&
-    categories.length > 0;
+    !isDemoMode ||
+    ((source === "d1_tenant" || brand.industry === "jewellery" || designVariant === "jewellery") &&
+      categories.length > 0);
 
   const categoryLinks = useDynamicCategories
     ? categories.map((c) => ({ label: c.title, href: buildCollectionHref(c.slug, { isDemoMode }) }))
@@ -97,10 +98,9 @@ export function MegaMenu({ isOpen, onClose }: MegaMenuProps) {
                     className="group block overflow-hidden"
                   >
                     <div className="bg-ivory-muted relative aspect-[4/3] w-full overflow-hidden">
-                      <Image
+                      <CategoryImageFrame
                         src={item.image}
                         alt={item.title}
-                        fill
                         sizes="(max-width: 1280px) 25vw, 320px"
                         className="object-cover object-top transition-transform duration-700 ease-out group-hover:scale-105"
                       />

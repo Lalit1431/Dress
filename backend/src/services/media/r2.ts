@@ -1,12 +1,33 @@
 import { and, eq } from "drizzle-orm";
 import type { AppDatabase } from "@/db";
-import { categories, productImages, products, tenants } from "@/db/schema";
+import { categories, productImages, products, tenantMediaObjects, tenants } from "@/db/schema";
 import { createTenantDb } from "@/db/tenant";
 import { assertActiveStorefrontSubscription } from "@/lib/storefront/public";
-import { generateSecureToken, signHmacToken, verifyHmacToken } from "@/lib/auth/crypto";
+import {
+  generateSecureToken,
+  sha256Base64Url,
+  signHmacToken,
+  verifyHmacToken,
+} from "@/lib/auth/crypto";
 import { requireStoreMember, type AuthGuardInput } from "@/lib/auth/guards";
 import { recordAuditLog } from "@/lib/auth/session";
+
+type TenantPermission =
+  | "store:products:read"
+  | "store:products:write"
+  | "store:categories:read"
+  | "store:categories:write"
+  | "store:settings:read"
+  | "store:settings:write";
 import { resolveManagedSecret } from "@/lib/auth/service";
+import {
+  checkTenantStorageAccountingCompleteness,
+  executeAtomicD1Run,
+  expireStaleMediaReservations,
+  formatStorageBytesForMessage,
+  getTenantReferencedMediaKeys,
+  getTenantResourceUsage,
+} from "@/services/quotas/usage";
 import {
   classifyHostAndRoute,
   type TenantHostResolver,
@@ -20,6 +41,8 @@ export const ALLOWED_IMAGE_MIME_TYPES = {
   "image/png": "png",
   "image/webp": "webp",
   "image/avif": "avif",
+  "image/x-icon": "ico",
+  "image/vnd.microsoft.icon": "ico",
 } as const;
 
 export type AllowedImageMimeType = keyof typeof ALLOWED_IMAGE_MIME_TYPES;
@@ -49,6 +72,27 @@ const ALLOWED_PRIVATE_DOC_KINDS = new Set<PrivateDocKind>([
 ]);
 
 const ALLOWED_FOLDERS = new Set<MediaFolder>(["products", "categories", "branding", "hero"]);
+
+function getRequiredMediaPermission(folder: string, mode: "read" | "write"): TenantPermission {
+  if (folder === "branding" || folder === "hero") {
+    return mode === "read" ? "store:settings:read" : "store:settings:write";
+  }
+  if (folder === "categories") {
+    return mode === "read" ? "store:categories:read" : "store:categories:write";
+  }
+  return mode === "read" ? "store:products:read" : "store:products:write";
+}
+
+function matchesMediaReference(candidate: unknown, targetKey: string): boolean {
+  if (typeof candidate !== "string" || !candidate) return false;
+  if (candidate === targetKey) return true;
+  try {
+    const parsed = new URL(candidate, "https://placeholder.local");
+    return parsed.searchParams.get("key") === targetKey;
+  } catch {
+    return false;
+  }
+}
 
 export function isAllowedPrivateDocMimeType(mime: string): mime is PrivateDocMimeType {
   return Object.prototype.hasOwnProperty.call(PRIVATE_DOC_MIME_TYPES, mime);
@@ -108,9 +152,11 @@ export async function computeSha256Hex(bytes: Uint8Array): Promise<string> {
 }
 
 export interface MediaUploadGrantPayload {
+  ledgerId: string;
   tenantId: string;
   r2Key: string;
   contentType: AllowedImageMimeType;
+  reservedBytes: number;
   maxBytes: number;
   exp: number;
 }
@@ -201,6 +247,17 @@ export function inspectImageMagicBytes(
     return ftyp && (brand === "avif" || brand === "avis" || brand === "mif1");
   }
 
+  if (declaredMime === "image/x-icon" || declaredMime === "image/vnd.microsoft.icon") {
+    const imageCount = bytes[4] | (bytes[5] << 8);
+    return (
+      bytes[0] === 0x00 &&
+      bytes[1] === 0x00 &&
+      bytes[2] === 0x01 &&
+      bytes[3] === 0x00 &&
+      imageCount >= 1
+    );
+  }
+
   return false;
 }
 
@@ -210,13 +267,13 @@ export async function issueSignedTenantUploadGrant(
     folder: unknown;
     contentType: unknown;
     sizeBytes: unknown;
+    bucket?: R2Bucket;
     signingSecret?: string;
     nowMs?: number;
   }
 ) {
   const folder = typeof params.folder === "string" ? params.folder.trim() : "";
-  const requiredPerm =
-    folder === "branding" || folder === "hero" ? "store:settings:write" : "store:products:write";
+  const requiredPerm = getRequiredMediaPermission(folder, "write");
 
   const member = await requireStoreMember(guardInput, requiredPerm);
   if (!member.ok) {
@@ -227,7 +284,7 @@ export async function issueSignedTenantUploadGrant(
   if (!isAllowedMimeType(contentType)) {
     return {
       status: 400,
-      body: { error: "Unsupported image format. Allowed: JPEG, PNG, WebP, AVIF." },
+      body: { error: "Unsupported image format. Allowed: JPEG, PNG, WebP, AVIF, ICO." },
     };
   }
 
@@ -238,8 +295,31 @@ export async function issueSignedTenantUploadGrant(
       body: { error: `File size must be between 1 byte and ${MAX_MEDIA_UPLOAD_BYTES} bytes.` },
     };
   }
+  const cleanSizeBytes = Math.round(sizeBytes);
 
   const nowMs = params.nowMs ?? Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+
+  // Expire untouched pending reservations and recover abandoned finalizing uploads older than 10 min
+  await expireStaleMediaReservations(guardInput.db, member.tenant.id, nowIso, params.bucket);
+
+  const completeness = await checkTenantStorageAccountingCompleteness({
+    db: guardInput.db,
+    tenantId: member.tenant.id,
+    bucket: params.bucket,
+  });
+  if (!completeness.complete) {
+    return {
+      status: 409,
+      body: {
+        error:
+          "Existing store media accounting is incomplete. Please contact WebBharari support to reconcile media storage before uploading new files.",
+        code: "STORAGE_ACCOUNTING_INCOMPLETE",
+        unaccountedCount: completeness.unaccountedKeys.length,
+      },
+    };
+  }
+
   const keyResult = buildTenantMediaKey({
     tenantId: member.tenant.id,
     folder,
@@ -256,15 +336,82 @@ export async function issueSignedTenantUploadGrant(
     "dev_only_media_upload_hmac_signing_key!"
   );
 
+  const ledgerId = `med_${generateSecureToken(10)}`;
+  const expMs = nowMs + 5 * 60 * 1000;
+  const expiresAtIso = new Date(expMs).toISOString();
+
   const grantPayload: MediaUploadGrantPayload = {
+    ledgerId,
     tenantId: member.tenant.id,
     r2Key: keyResult.r2Key,
     contentType,
-    maxBytes: MAX_MEDIA_UPLOAD_BYTES,
-    exp: nowMs + 5 * 60 * 1000, // 5 minute signed upload window
+    reservedBytes: cleanSizeBytes,
+    maxBytes: cleanSizeBytes,
+    exp: expMs,
   };
 
   const token = await signHmacToken(JSON.stringify(grantPayload), signingSecret);
+  const grantTokenHash = await sha256Base64Url(token);
+
+  // Atomically reserve storage quota inside SQLite/D1 against authoritative packages.storage_limit_mb
+  const reservedChanges = await executeAtomicD1Run(
+    guardInput.db,
+    `INSERT INTO tenant_media_objects (
+      id, tenant_id, r2_key, folder, content_type,
+      reserved_bytes, actual_bytes, status, grant_token_hash, expires_at, created_at, updated_at
+    )
+    SELECT ?, ?, ?, ?, ?, ?, 0, 'pending_upload', ?, ?, ?, ?
+    WHERE (
+      SELECT COALESCE(SUM(
+        CASE
+          WHEN status IN ('active', 'deleting') THEN actual_bytes
+          WHEN status = 'finalizing' THEN CASE WHEN actual_bytes > 0 THEN actual_bytes ELSE reserved_bytes END
+          WHEN status = 'pending_upload' AND expires_at > ? THEN reserved_bytes
+          ELSE 0
+        END
+      ), 0)
+      FROM tenant_media_objects
+      WHERE tenant_id = ?
+    ) + ? <= (
+      SELECT COALESCE(p.storage_limit_mb, 500) * 1048576
+      FROM tenants t
+      INNER JOIN packages p ON t.package_id = p.id
+      WHERE t.id = ?
+    )`,
+    [
+      ledgerId,
+      member.tenant.id,
+      keyResult.r2Key,
+      folder,
+      contentType,
+      cleanSizeBytes,
+      grantTokenHash,
+      expiresAtIso,
+      nowIso,
+      nowIso,
+      nowIso,
+      member.tenant.id,
+      cleanSizeBytes,
+      member.tenant.id,
+    ]
+  );
+
+  if (reservedChanges === 0) {
+    const usage = await getTenantResourceUsage({
+      db: guardInput.db,
+      tenantId: member.tenant.id,
+      nowIso,
+    });
+    return {
+      status: 403,
+      body: {
+        error: `Storage quota reached (${formatStorageBytesForMessage(usage.storage.effectiveUsedBytes)} of ${formatStorageBytesForMessage(usage.storage.limitBytes)} used, ${formatStorageBytesForMessage(usage.storage.remainingBytes)} remaining). Delete unused media or upgrade your plan.`,
+        code: "STORAGE_QUOTA_EXCEEDED",
+        usage: usage.storage,
+        requestedBytes: cleanSizeBytes,
+      },
+    };
+  }
 
   return {
     status: 200,
@@ -273,7 +420,8 @@ export async function issueSignedTenantUploadGrant(
       uploadUrl: `/api/media/upload?token=${encodeURIComponent(token)}`,
       uploadToken: token,
       r2Key: keyResult.r2Key,
-      expiresAt: new Date(grantPayload.exp).toISOString(),
+      reservedBytes: cleanSizeBytes,
+      expiresAt: expiresAtIso,
     },
   };
 }
@@ -313,20 +461,16 @@ export async function verifyAndStoreTenantMediaUpload(
   }
 
   const nowMs = params.nowMs ?? Date.now();
-  if (grant.exp <= nowMs) {
-    return { status: 403, body: { error: "Signed upload token has expired." } };
-  }
-
+  const nowIso = new Date(nowMs).toISOString();
   const folder = grant.r2Key.split("/")[2] ?? "";
-  const requiredPerm =
-    folder === "branding" || folder === "hero" ? "store:settings:write" : "store:products:write";
+  const requiredPerm = getRequiredMediaPermission(folder, "write");
 
   const member = await requireStoreMember(guardInput, requiredPerm);
   if (!member.ok) {
     return { status: member.status, body: { error: member.message, code: member.code } };
   }
 
-  // Strict cross-tenant grant rejection
+  // Strict cross-tenant grant rejection BEFORE ledger claim
   if (grant.tenantId !== member.tenant.id || !assertTenantOwnedR2Key(member.tenant.id, grant.r2Key)) {
     await recordAuditLog(guardInput.db, {
       actorUserId: member.user.id,
@@ -340,25 +484,243 @@ export async function verifyAndStoreTenantMediaUpload(
     return { status: 403, body: { error: "Cross-tenant media write forbidden." } };
   }
 
+  const grantTokenHash = await sha256Base64Url(token);
+
+  if (grant.exp <= nowMs) {
+    // Only release reservation if still untouched pending_upload
+    if (grant.ledgerId) {
+      await executeAtomicD1Run(
+        guardInput.db,
+        `UPDATE tenant_media_objects
+         SET status = 'expired', reserved_bytes = 0, updated_at = ?
+         WHERE id = ? AND tenant_id = ? AND status = 'pending_upload' AND expires_at <= ?`,
+        [nowIso, grant.ledgerId, member.tenant.id, nowIso]
+      );
+    }
+    return { status: 403, body: { error: "Signed upload token has expired.", code: "UPLOAD_GRANT_EXPIRED" } };
+  }
+
+  if (!grant.ledgerId) {
+    return { status: 403, body: { error: "Legacy upload grant without reservation ledger is no longer accepted." } };
+  }
+
+  // Atomically claim the pending reservation -> 'finalizing' (prevents concurrent/duplicate replay and protects from expiry sweeper while R2 put runs)
+  const claimed = await executeAtomicD1Run(
+    guardInput.db,
+    `UPDATE tenant_media_objects
+     SET status = 'finalizing', updated_at = ?
+     WHERE id = ? AND tenant_id = ? AND status = 'pending_upload' AND expires_at > ? AND grant_token_hash = ?`,
+    [nowIso, grant.ledgerId, member.tenant.id, nowIso, grantTokenHash]
+  );
+
+  if (claimed === 0) {
+    const existingRow = (
+      await guardInput.db
+        .select({ status: tenantMediaObjects.status, expiresAt: tenantMediaObjects.expiresAt })
+        .from(tenantMediaObjects)
+        .where(
+          and(
+            eq(tenantMediaObjects.id, grant.ledgerId),
+            eq(tenantMediaObjects.tenantId, member.tenant.id)
+          )
+        )
+        .limit(1)
+    )[0];
+
+    if (!existingRow) {
+      return { status: 403, body: { error: "Upload reservation not found.", code: "UPLOAD_GRANT_INVALID" } };
+    }
+    if (existingRow.status === "active" || existingRow.status === "finalizing") {
+      return {
+        status: 409,
+        body: {
+          error: "Upload grant has already been used or is currently finalizing.",
+          code: "UPLOAD_GRANT_REPLAYED",
+        },
+      };
+    }
+    if (existingRow.status === "expired" || (existingRow.expiresAt && existingRow.expiresAt <= nowIso)) {
+      return {
+        status: 403,
+        body: { error: "Signed upload token has expired.", code: "UPLOAD_GRANT_EXPIRED" },
+      };
+    }
+    return { status: 403, body: { error: "Upload grant is no longer valid.", code: "UPLOAD_GRANT_INVALID" } };
+  }
+
+  // Validate payload size strictly against reservedBytes
+  const reservedLimit = Math.min(grant.reservedBytes ?? grant.maxBytes, MAX_MEDIA_UPLOAD_BYTES);
+  if (params.bytes.byteLength === 0 || params.bytes.byteLength > reservedLimit) {
+    await executeAtomicD1Run(
+      guardInput.db,
+      `UPDATE tenant_media_objects
+       SET status = 'failed', reserved_bytes = 0, updated_at = ?
+       WHERE id = ? AND tenant_id = ? AND status = 'finalizing'`,
+      [nowIso, grant.ledgerId, member.tenant.id]
+    );
+    return {
+      status: 400,
+      body: {
+        error:
+          params.bytes.byteLength === 0
+            ? "Uploaded file cannot be empty."
+            : `Uploaded size (${params.bytes.byteLength} bytes) exceeds reserved grant (${reservedLimit} bytes).`,
+        code: "UPLOAD_SIZE_MISMATCH",
+      },
+    };
+  }
+
   if (
     params.declaredContentType &&
     params.declaredContentType.split(";")[0].trim().toLowerCase() !== grant.contentType
   ) {
+    await executeAtomicD1Run(
+      guardInput.db,
+      `UPDATE tenant_media_objects
+       SET status = 'pending_upload', updated_at = ?
+       WHERE id = ? AND tenant_id = ? AND status = 'finalizing' AND expires_at > ?`,
+      [nowIso, grant.ledgerId, member.tenant.id, nowIso]
+    );
     return { status: 400, body: { error: "Content-Type does not match signed upload grant." } };
   }
 
-  if (params.bytes.byteLength === 0 || params.bytes.byteLength > grant.maxBytes) {
-    return { status: 400, body: { error: "File exceeds maximum allowed size." } };
-  }
-
   if (!inspectImageMagicBytes(params.bytes, grant.contentType)) {
+    // Restore pending_upload so legitimate same-grant retry with valid image bytes remains possible until expiry
+    await executeAtomicD1Run(
+      guardInput.db,
+      `UPDATE tenant_media_objects
+       SET status = 'pending_upload', updated_at = ?
+       WHERE id = ? AND tenant_id = ? AND status = 'finalizing' AND expires_at > ?`,
+      [nowIso, grant.ledgerId, member.tenant.id, nowIso]
+    );
     return { status: 400, body: { error: "Uploaded binary content does not match declared image format." } };
   }
 
-  await params.bucket.put(grant.r2Key, params.bytes, {
-    httpMetadata: { contentType: grant.contentType },
-    customMetadata: { tenantId: member.tenant.id },
-  });
+  // Re-verify live package storage limit immediately prior to R2 write in case tenant package was downgraded while upload grant was pending
+  const downgradeQuotaOk = await executeAtomicD1Run(
+    guardInput.db,
+    `UPDATE tenant_media_objects
+     SET updated_at = ?
+     WHERE id = ? AND tenant_id = ? AND status = 'finalizing'
+       AND (
+         SELECT COALESCE(SUM(
+           CASE
+             WHEN id = ? THEN 0
+             WHEN status IN ('active', 'deleting') THEN actual_bytes
+             WHEN status = 'finalizing' THEN CASE WHEN actual_bytes > 0 THEN actual_bytes ELSE reserved_bytes END
+             WHEN status = 'pending_upload' AND expires_at > ? THEN reserved_bytes
+             ELSE 0
+           END
+         ), 0)
+         FROM tenant_media_objects
+         WHERE tenant_id = ?
+       ) + ? <= (
+         SELECT COALESCE(p.storage_limit_mb, 500) * 1048576
+         FROM tenants t
+         INNER JOIN packages p ON t.package_id = p.id
+         WHERE t.id = ?
+       )`,
+    [
+      nowIso,
+      grant.ledgerId,
+      member.tenant.id,
+      grant.ledgerId,
+      nowIso,
+      member.tenant.id,
+      params.bytes.byteLength,
+      member.tenant.id,
+    ]
+  );
+
+  if (downgradeQuotaOk === 0) {
+    await executeAtomicD1Run(
+      guardInput.db,
+      `UPDATE tenant_media_objects
+       SET status = 'failed', reserved_bytes = 0, updated_at = ?
+       WHERE id = ? AND tenant_id = ? AND status = 'finalizing'`,
+      [nowIso, grant.ledgerId, member.tenant.id]
+    );
+    const usage = await getTenantResourceUsage({
+      db: guardInput.db,
+      tenantId: member.tenant.id,
+      nowIso,
+    });
+    return {
+      status: 403,
+      body: {
+        error: `Upload exceeds your current plan's storage limit (${formatStorageBytesForMessage(usage.storage.limitBytes)}). Delete unused media or upgrade your plan.`,
+        code: "STORAGE_QUOTA_EXCEEDED",
+        usage: usage.storage,
+      },
+    };
+  }
+
+  // Write bytes to R2 while ledger row is held in 'finalizing'
+  try {
+    await params.bucket.put(grant.r2Key, params.bytes, {
+      httpMetadata: { contentType: grant.contentType },
+      customMetadata: { tenantId: member.tenant.id },
+    });
+  } catch {
+    // Check if R2 write actually landed before erroring so ledger stays truthful
+    let headSize: number | null = null;
+    try {
+      const maybeHead = (params.bucket as unknown as { head?: (k: string) => Promise<{ size?: number } | null> }).head;
+      if (typeof maybeHead === "function") {
+        const headObj = await maybeHead.call(params.bucket, grant.r2Key);
+        if (headObj) headSize = Number(headObj.size ?? params.bytes.byteLength);
+      }
+    } catch {
+      headSize = null;
+    }
+
+    if (headSize !== null) {
+      await executeAtomicD1Run(
+        guardInput.db,
+        `UPDATE tenant_media_objects
+         SET status = 'active', actual_bytes = ?, reserved_bytes = 0, uploaded_at = ?, updated_at = ?
+         WHERE id = ? AND tenant_id = ?`,
+        [headSize, nowIso, nowIso, grant.ledgerId, member.tenant.id]
+      );
+    } else {
+      await executeAtomicD1Run(
+        guardInput.db,
+        `UPDATE tenant_media_objects
+         SET status = 'failed', reserved_bytes = 0, updated_at = ?
+         WHERE id = ? AND tenant_id = ? AND status = 'finalizing'`,
+        [nowIso, grant.ledgerId, member.tenant.id]
+      );
+    }
+    return { status: 502, body: { error: "Failed to persist media object to R2 storage." } };
+  }
+
+  // Finalize D1 ledger row to 'active' with actual uploaded bytes; compensate R2 if D1 write fails
+  try {
+    const finalized = await executeAtomicD1Run(
+      guardInput.db,
+      `UPDATE tenant_media_objects
+       SET status = 'active', actual_bytes = ?, reserved_bytes = 0, uploaded_at = ?, updated_at = ?
+       WHERE id = ? AND tenant_id = ? AND status = 'finalizing'`,
+      [params.bytes.byteLength, nowIso, nowIso, grant.ledgerId, member.tenant.id]
+    );
+    if (finalized === 0) {
+      throw new Error("Could not finalize media ledger row.");
+    }
+  } catch {
+    try {
+      await params.bucket.delete(grant.r2Key);
+    } catch {
+      // Reconciliation will clean up if both D1 and compensating R2 delete fail
+    }
+    await executeAtomicD1Run(
+      guardInput.db,
+      `UPDATE tenant_media_objects
+       SET status = 'failed', reserved_bytes = 0, updated_at = ?
+       WHERE id = ? AND tenant_id = ?`,
+      [nowIso, grant.ledgerId, member.tenant.id]
+    ).catch(() => 0);
+    return { status: 500, body: { error: "Failed to finalize storage ledger after upload." } };
+  }
 
   await recordAuditLog(guardInput.db, {
     actorUserId: member.user.id,
@@ -389,7 +751,11 @@ export async function readTenantScopedMediaObject(
     bucket: R2Bucket;
   }
 ) {
-  const member = await requireStoreMember(guardInput, "store:products:read");
+  const folder = params.r2Key.split("/")[2] ?? "";
+  const member = await requireStoreMember(
+    guardInput,
+    getRequiredMediaPermission(folder, "read")
+  );
   if (!member.ok) {
     return { status: member.status, error: member.message, object: null };
   }
@@ -427,8 +793,7 @@ export async function deleteTenantScopedMediaObject(
   }
 ) {
   const folder = params.r2Key.split("/")[2] ?? "";
-  const requiredPerm =
-    folder === "branding" || folder === "hero" ? "store:settings:write" : "store:products:write";
+  const requiredPerm = getRequiredMediaPermission(folder, "write");
 
   const member = await requireStoreMember(guardInput, requiredPerm);
   if (!member.ok) {
@@ -451,10 +816,103 @@ export async function deleteTenantScopedMediaObject(
     };
   }
 
-  if (typeof (params.bucket as { delete?: (key: string) => Promise<void> }).delete === "function") {
-    await params.bucket.delete(params.r2Key);
+  const tenantDb = createTenantDb(guardInput.db, member.tenant.id);
+  const [tenantCategories, settingsRow, matchingProductImages, allReferencedKeys] = await Promise.all([
+    tenantDb.listCategories(false),
+    tenantDb.getSettings(),
+    guardInput.db
+      .select({ id: productImages.id, productId: productImages.productId })
+      .from(productImages)
+      .where(
+        and(
+          eq(productImages.tenantId, member.tenant.id),
+          eq(productImages.r2Key, params.r2Key)
+        )
+      ),
+    getTenantReferencedMediaKeys(guardInput.db, member.tenant.id),
+  ]);
+
+  const referencedInCategories = tenantCategories.some((cat) =>
+    matchesMediaReference(cat.imageUrl, params.r2Key)
+  );
+  const referencedInSettings = (() => {
+    if (!settingsRow) return false;
+    try {
+      const brand = JSON.parse(settingsRow.brandJson) as Record<string, unknown>;
+      const homepage = JSON.parse(settingsRow.homepageJson) as Record<string, unknown>;
+      const seo = JSON.parse(settingsRow.seoJson) as Record<string, unknown>;
+      return (
+        matchesMediaReference(brand.logoR2Key, params.r2Key) ||
+        matchesMediaReference(brand.logoUrl, params.r2Key) ||
+        matchesMediaReference(brand.faviconR2Key, params.r2Key) ||
+        matchesMediaReference(brand.faviconUrl, params.r2Key) ||
+        matchesMediaReference(seo.ogImageUrl, params.r2Key) ||
+        matchesMediaReference(homepage.heroImage, params.r2Key)
+      );
+    } catch {
+      return false;
+    }
+  })();
+
+  const isSharedProductRef =
+    folder === "products" ? matchingProductImages.length > 1 : matchingProductImages.length > 0;
+  const isReferencedOutsideSingleProduct =
+    folder !== "products" && allReferencedKeys.has(params.r2Key);
+
+  if (
+    referencedInCategories ||
+    referencedInSettings ||
+    isSharedProductRef ||
+    isReferencedOutsideSingleProduct
+  ) {
+    return {
+      status: 409 as const,
+      body: {
+        error: "Shared or referenced media object cannot be deleted while in use.",
+        code: "MEDIA_IN_USE",
+      },
+    };
   }
-  await member.tenantDb.deleteProductImageByR2Key(params.r2Key);
+
+  const nowIso = new Date().toISOString();
+  // Mark 'deleting' so storage quota stays reserved until R2 delete is confirmed
+  await guardInput.db
+    .update(tenantMediaObjects)
+    .set({ status: "deleting", updatedAt: nowIso })
+    .where(
+      and(
+        eq(tenantMediaObjects.tenantId, member.tenant.id),
+        eq(tenantMediaObjects.r2Key, params.r2Key)
+      )
+    );
+
+  if (typeof (params.bucket as { delete?: (key: string) => Promise<void> }).delete === "function") {
+    try {
+      await params.bucket.delete(params.r2Key);
+    } catch {
+      return {
+        status: 502 as const,
+        body: {
+          error: "Failed to delete media object from R2 storage. Quota was not released.",
+          code: "R2_DELETE_FAILED",
+        },
+      };
+    }
+  }
+
+  // Release D1 ledger quota ONLY after confirmed R2 deletion
+  await guardInput.db
+    .delete(tenantMediaObjects)
+    .where(
+      and(
+        eq(tenantMediaObjects.tenantId, member.tenant.id),
+        eq(tenantMediaObjects.r2Key, params.r2Key)
+      )
+    );
+
+  if (folder === "products" && matchingProductImages.length > 0) {
+    await member.tenantDb.deleteProductImageByR2Key(params.r2Key);
+  }
 
   await recordAuditLog(guardInput.db, {
     actorUserId: member.user.id,
@@ -562,17 +1020,6 @@ export async function readPublicStorefrontMediaObject(params: {
     tenantDb.getSettings(),
   ]);
 
-  const matchesMediaReference = (candidate: unknown, targetKey: string): boolean => {
-    if (typeof candidate !== "string" || !candidate) return false;
-    if (candidate === targetKey) return true;
-    try {
-      const parsed = new URL(candidate, "https://placeholder.local");
-      return parsed.searchParams.get("key") === targetKey;
-    } catch {
-      return false;
-    }
-  };
-
   const isLinkedImage = activeImageRows.length > 0;
   const isLinkedCategory = tenantCategories.some((cat) =>
     matchesMediaReference(cat.imageUrl, params.r2Key)
@@ -586,6 +1033,7 @@ export async function readPublicStorefrontMediaObject(params: {
       return (
         matchesMediaReference(brand.logoR2Key, params.r2Key) ||
         matchesMediaReference(brand.logoUrl, params.r2Key) ||
+        matchesMediaReference(brand.faviconR2Key, params.r2Key) ||
         matchesMediaReference(brand.faviconUrl, params.r2Key) ||
         matchesMediaReference(seo.ogImageUrl, params.r2Key) ||
         matchesMediaReference(homepage.heroImage, params.r2Key)

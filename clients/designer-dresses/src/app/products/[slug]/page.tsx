@@ -4,6 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { activeClientConfig } from "@/config/active-client";
+import { APP_CONFIG } from "@/config/app.config";
+import { LegacyRouteRedirect } from "@/components/shared/LegacyRouteRedirect";
 import {
   assertStorefrontFeature,
   getStorefrontForCurrentRequest,
@@ -21,13 +23,7 @@ function resolveProductData(
 ) {
   const direct = getStorefrontProductBySlug(storefront, slug);
   if (direct) {
-    return { product: direct, isDemoJewellery: false };
-  }
-  if (storefront.mode === "demo") {
-    const fallback = demoJewelleryProducts.find((p) => p.slug === slug);
-    if (fallback) {
-      return { product: fallback, isDemoJewellery: true };
-    }
+    return { product: direct };
   }
   return null;
 }
@@ -37,6 +33,9 @@ export async function generateMetadata({
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
+  if (APP_CONFIG.mode === "production") {
+    return { title: "Product" };
+  }
   const { slug } = await params;
   const storefront = await getStorefrontForCurrentRequest();
   if (!storefront) {
@@ -58,6 +57,9 @@ export async function generateMetadata({
 
 async function ProductContent({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  if (APP_CONFIG.mode === "production") {
+    return <LegacyRouteRedirect targetBase="/products" slug={slug} />;
+  }
   const storefront = await getStorefrontForCurrentRequest();
   if (!storefront) {
     notFound();
@@ -72,9 +74,8 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
   if (!resolved) {
     notFound();
   }
-  const { product, isDemoJewellery } = resolved;
-  const relatedPool = isDemoJewellery ? demoJewelleryProducts : storefront.products;
-  const related = relatedPool.filter((p) => p.id !== product.id).slice(0, 4);
+  const { product } = resolved;
+  const related = storefront.products.filter((p) => p.id !== product.id).slice(0, 4);
 
   return (
     <>

@@ -9,7 +9,6 @@
     "dev:superadmin": "npm --prefix super-admin run dev",
     "dev:storeadmin": "npm --prefix store-admin run dev",
     "dev:jewellery": "npm --prefix clients/demo-jewellery run dev",
-    "dev:boutique": "npm --prefix clients/demo-boutique run dev",
     "dev:designer-dresses": "npm --prefix clients/designer-dresses run dev",
     "build:all": "node scripts/orchestrate.mjs build:all",
     "typecheck:all": "node scripts/orchestrate.mjs typecheck:all",
@@ -28,6 +27,9 @@
     "test:auth": "tsx --tsconfig backend/tsconfig.json --test tests/auth/*.test.ts",
     "test:storefront": "tsx --tsconfig backend/tsconfig.json --test tests/storefront/*.test.ts",
     "test:entitlements": "tsx --tsconfig backend/tsconfig.json --test tests/entitlements/*.test.ts",
+    "test:variants": "tsx --tsconfig store-admin/tsconfig.json --test tests/variants/variants.test.ts && tsx --tsconfig backend/tsconfig.json --test tests/variants/bulk-import-variants.test.ts",
+    "test:customer-auth": "tsx --tsconfig backend/tsconfig.json --test tests/customer-auth/*.test.ts",
+    "test:payments": "tsx --tsconfig backend/tsconfig.json --test tests/payments/*.test.ts",
     "test:tenant": "tsx --test tests/storefront-tenant.test.ts",
     "test:admin": "tsx --test tests/store-admin.test.ts",
     "test:superadmin": "tsx --test tests/super-admin.test.ts",
@@ -38,6 +40,8 @@
     "test:h2": "tsx --test tests/hybrid-template-h2.test.ts",
     "db:generate": "npm --prefix backend run db:generate",
     "db:migrate:local": "npm --prefix backend run db:migrate:local",
+    "client:clone": "tsx --tsconfig backend/tsconfig.json scripts/clone-client.ts",
+    "test:clone": "tsx --tsconfig backend/tsconfig.json --test tests/scripts/clone-client.test.ts",
     "format": "prettier --write ."
   },
   "dependencies": {

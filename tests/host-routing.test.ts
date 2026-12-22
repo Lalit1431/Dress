@@ -390,18 +390,17 @@ test("D1 lookupTenantDomainOutcome never leaks tenant PII for unverified or susp
 test("Backend-first host classifier & Worker entry strip spoofed headers, block /internal probes, and fail closed on unknown hosts", async () => {
   const resolveTenantByHost = createMockTenantResolver();
 
-  // 1. Spoofed internal routing headers are stripped cleanly
-  const stripped = stripUntrustedRoutingHeaders(
-    new Headers({
-      host: "localhost:8787",
-      "x-forwarded-host": "evil-tenant.com",
-      "x-tenant-id": "tenant_b",
-      "x-resolved-tenant-id": "tenant_b",
-    })
-  );
-  assert.equal(stripped.get("x-resolved-tenant-id"), null);
-  assert.equal(stripped.get("x-tenant-id"), null);
-  assert.equal(stripped.get("x-forwarded-host"), null);
+  // 1. Spoofed internal routing headers are stripped cleanly and spoof headers are detected
+  const probeHeaders = new Headers({
+    host: "localhost:8787",
+    "x-forwarded-host": "evil-tenant.com",
+    "x-tenant-id": "tenant_b",
+    "x-resolved-tenant-id": "tenant_b",
+  });
+  const detectedSpoofs = stripUntrustedRoutingHeaders(probeHeaders);
+  assert.equal(probeHeaders.get("x-resolved-tenant-id"), null);
+  assert.equal(probeHeaders.get("x-tenant-id"), null);
+  assert.equal(detectedSpoofs.includes("x-forwarded-host"), true);
 
   // 2. Direct external request to /internal/platform-admin is rejected
   const internalProbe = await classifyHostAndRoute({

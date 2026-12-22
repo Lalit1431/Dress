@@ -9,7 +9,6 @@ import {
   Database,
   Globe,
   IndianRupee,
-  LifeBuoy,
   Link as LinkIcon,
   Package,
   Repeat,
@@ -25,9 +24,14 @@ import {
 } from "lucide-react";
 import { adminApiFetch } from "@/components/shared/store-admin/clientApi";
 import { APP_CONFIG } from "@/config/app.config";
-import { buildTenantOriginUrl } from "@/lib/routing/tenant-url";
 import { formatINR } from "@/lib/utils";
+import { ClientDetailsView, type TenantWebsiteConfig } from "./ClientDetailsView";
 import { ClientOnboardingWizard } from "./ClientOnboardingWizard";
+import {
+  FeatureManagementMatrix,
+  HIDDEN_LEGACY_DESIGN_FEATURE_KEYS,
+} from "./FeatureManagementMatrix";
+import { PackageEditModal, type EditablePackageItem } from "./PackageEditModal";
 import { SuperAdminAuthPortal } from "./SuperAdminAuthPortal";
 import { ADMIN_DASHBOARD_I18N, type AdminDashboardLang } from "./ui/adminDashboardI18n";
 import { AdminLayout } from "./ui/AdminLayout";
@@ -73,8 +77,9 @@ interface WebsiteSummaryItem {
   packageName: string;
   status: string;
   devStatus: string;
-  templateId: string;
   primaryDomain: string;
+  websiteUrl?: string | null;
+  websiteConfigStatus?: string;
   updatedAt: string;
 }
 
@@ -86,7 +91,6 @@ interface TenantItem {
   packageId: string;
   status: string;
   devStatus?: string;
-  templateId?: string | null;
   updatedAt?: string;
   domains: Array<{
     id: string;
@@ -94,6 +98,7 @@ interface TenantItem {
     verificationStatus: string;
     domainType?: string;
   }>;
+  websiteConfig?: TenantWebsiteConfig;
 }
 
 interface DomainItem {
@@ -116,14 +121,8 @@ interface GlobalUserItem {
   memberships: Array<{ tenantName: string; roleId: string; status: string }>;
 }
 
-interface PackageItem {
-  id: string;
-  name: string;
-  oneTimePriceInr: number;
-  monthlyPriceInr: number;
-  maxProducts: number | null;
-  maxStaffUsers: number;
-  enabledFeatures: string[];
+interface PackageItem extends EditablePackageItem {
+  freeHostingMonths?: number;
 }
 
 interface SubscriptionItem {
@@ -259,17 +258,20 @@ interface OperationsSnapshot {
   };
 }
 
-interface TicketItem {
-  id: string;
-  crCode: string;
-  tenantId: string;
-  tenantName?: string;
-  title: string;
-  description: string;
-  source: string;
-  priority: string;
-  status: string;
-  createdAt: string;
+const PACKAGE_DISPLAY_NAMES: Record<string, string> = {
+  basic: "Starter",
+  premium: "Business",
+  advanced: "Premium",
+};
+
+function formatPackageDisplayName(packageId?: string | null, fallbackName?: string | null): string {
+  if (packageId && PACKAGE_DISPLAY_NAMES[packageId]) {
+    return PACKAGE_DISPLAY_NAMES[packageId];
+  }
+  if (fallbackName && fallbackName.trim()) {
+    return fallbackName;
+  }
+  return packageId || "Starter";
 }
 
 const CHART_PALETTE = ["#102544", "#FF7900", "#16A34A", "#64748B", "#E06A00", "#1E3557"];
@@ -318,6 +320,7 @@ export function SuperAdminApp({
 } = {}) {
   const [ctx, setCtx] = useState<SuperContext | null>(null);
   const [loading, setLoading] = useState(true);
+  const [contextError, setContextError] = useState<string | null>(null);
   const [tab, setTab] = useState<SuperAdminTab>("overview");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [lang, setLang] = useState<AdminDashboardLang>("en");
@@ -330,11 +333,9 @@ export function SuperAdminApp({
   const [tenantsList, setTenantsList] = useState<TenantItem[]>([]);
   const [tenantQuery, setTenantQuery] = useState("");
   const [tenantStatusFilter, setTenantStatusFilter] = useState("");
-  const [newBusinessName, setNewBusinessName] = useState("");
+  const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
   const [showOnboardingWizard, setShowOnboardingWizard] = useState(false);
   const [wizardKey, setWizardKey] = useState(0);
-  const [newIndustry, setNewIndustry] = useState("clothing");
-  const [newPkgId, setNewPkgId] = useState("basic");
 
   // Domains state
   const [domainsList, setDomainsList] = useState<DomainItem[]>([]);
@@ -352,6 +353,9 @@ export function SuperAdminApp({
   // Packages & Features state
   const [packagesList, setPackagesList] = useState<PackageItem[]>([]);
   const [featureCatalog, setFeatureCatalog] = useState<Array<{ key: string; label: string }>>([]);
+  const [packagesLoading, setPackagesLoading] = useState(false);
+  const [packagesError, setPackagesError] = useState<string | null>(null);
+  const [editingPackage, setEditingPackage] = useState<PackageItem | null>(null);
 
   // Subscriptions & Settings state
   const [subsList, setSubsList] = useState<SubscriptionItem[]>([]);
@@ -368,9 +372,8 @@ export function SuperAdminApp({
   const [auditPage, setAuditPage] = useState(1);
   const [auditTotalPages, setAuditTotalPages] = useState(1);
 
-  // Operations snapshot & Tickets state
+  // Operations snapshot
   const [ops, setOps] = useState<OperationsSnapshot>({});
-  const [ticketsList, setTicketsList] = useState<TicketItem[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -411,8 +414,17 @@ export function SuperAdminApp({
   };
 
   const fetchContext = useCallback(async (isCancelled: () => boolean = () => false) => {
-    const res = await adminApiFetch<SuperContext>("/api/super-admin/context");
+    setContextError(null);
+    const res = await adminApiFetch<SuperContext & { error?: string }>("/api/super-admin/context");
     if (isCancelled()) return;
+    if (!res.ok && (res.status === 0 || res.status >= 500)) {
+      setContextError(
+        res.data?.error ||
+          "Unable to reach WebBharari backend API. Please verify the server is running and retry."
+      );
+      setLoading(false);
+      return;
+    }
     setCtx(
       res.ok
         ? res.data
@@ -441,7 +453,7 @@ export function SuperAdminApp({
         }
       }
 
-      if (activeTab === "tenants" || activeTab === "websites" || activeTab === "change_requests") {
+      if (activeTab === "tenants" || activeTab === "websites") {
         const qs = new URLSearchParams({
           ...(tenantQuery.trim() && activeTab === "tenants" ? { q: tenantQuery.trim() } : {}),
           ...(tenantStatusFilter && activeTab === "tenants" ? { status: tenantStatusFilter } : {}),
@@ -474,13 +486,21 @@ export function SuperAdminApp({
           if (!assignTenantId && tRes.data.items[0]) setAssignTenantId(tRes.data.items[0].id);
         }
       } else if (activeTab === "packages" || activeTab === "features") {
+        setPackagesLoading(true);
+        setPackagesError(null);
         const res = await adminApiFetch<{
           items?: PackageItem[];
           allFeatureKeys?: Array<{ key: string; label: string }>;
+          error?: string;
         }>("/api/super-admin/packages");
-        if (!isCancelled() && res.ok) {
-          setPackagesList(res.data.items ?? []);
-          setFeatureCatalog(res.data.allFeatureKeys ?? []);
+        if (!isCancelled()) {
+          if (res.ok) {
+            setPackagesList(res.data.items ?? []);
+            setFeatureCatalog(res.data.allFeatureKeys ?? []);
+          } else {
+            setPackagesError(res.data?.error || `Failed to load packages (HTTP ${res.status}).`);
+          }
+          setPackagesLoading(false);
         }
       } else if (activeTab === "subscriptions" || activeTab === "invoices") {
         const [sRes, opRes] = await Promise.all([
@@ -576,15 +596,6 @@ export function SuperAdminApp({
 
   const notifications = useMemo<AdminNavNotification[]>(() => {
     const items: AdminNavNotification[] = [];
-    if ((stats.urgentChangeRequestsCount ?? 0) > 0) {
-      items.push({
-        id: "notif-urgent-cr",
-        title: `${stats.urgentChangeRequestsCount} urgent/high priority request(s)`,
-        subtitle: "Open client change requests needing triage",
-        tone: "error",
-        targetTab: "change_requests",
-      });
-    }
     if ((stats.pendingPaymentsCount ?? 0) > 0 || (stats.pastDueSubscriptions ?? 0) > 0) {
       items.push({
         id: "notif-billing",
@@ -605,7 +616,6 @@ export function SuperAdminApp({
     }
     return items;
   }, [
-    stats.urgentChangeRequestsCount,
     stats.pendingPaymentsCount,
     stats.pastDueSubscriptions,
     stats.pendingDomains,
@@ -635,7 +645,7 @@ export function SuperAdminApp({
         results.push({
           id: `web-${w.id}`,
           label: w.businessName,
-          subtitle: `${w.primaryDomain} · ${w.packageName}`,
+          subtitle: `${w.primaryDomain} · ${formatPackageDisplayName(w.packageId, w.packageName)}`,
           targetTab: "tenants",
           tenantId: w.id,
         });
@@ -648,6 +658,29 @@ export function SuperAdminApp({
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-6 text-sm font-medium text-[#64748B]">
         Initializing Platform Control Plane...
+      </div>
+    );
+  }
+
+  if (contextError && !ctx?.authenticated) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-6">
+        <div className="w-full max-w-md rounded-lg border border-[#FECACA] bg-white p-6 text-center shadow-sm">
+          <p className="text-[15px] font-semibold text-[#102544]">
+            Platform Control Plane Unavailable
+          </p>
+          <p className="mt-2 text-[13px] text-[#64748B]">{contextError}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              void fetchContext();
+            }}
+            className="mt-4 inline-flex cursor-pointer items-center justify-center rounded bg-[#FF7900] px-4 py-2 text-[13px] font-semibold text-[#102544] transition-colors hover:bg-[#E06A00]"
+          >
+            Retry Connection
+          </button>
+        </div>
       </div>
     );
   }
@@ -667,7 +700,9 @@ export function SuperAdminApp({
     );
   }
 
-  const openWorkspace = (_tenantId: string) => {
+  const openWorkspace = (tenantId: string) => {
+    setSelectedTenantId(tenantId);
+    setShowOnboardingWizard(false);
     setTab("tenants");
   };
 
@@ -734,15 +769,35 @@ export function SuperAdminApp({
     {
       key: "package",
       header: "Package",
-      render: (row) => <span className="font-medium">{row.packageName}</span>,
+      render: (row) => (
+        <span className="font-medium">
+          {formatPackageDisplayName(row.packageId, row.packageName)}
+        </span>
+      ),
     },
     {
       key: "domain",
-      header: "Domain",
+      header: "Website URL & Domain",
       render: (row) => (
-        <span className="font-mono text-[12px] text-[#64748B] dark:text-[#94A3B8]">
-          {row.primaryDomain}
-        </span>
+        <div className="flex flex-col gap-0.5 font-mono text-[12px]">
+          {row.websiteUrl ? (
+            <a
+              href={row.websiteUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[#2563EB] hover:underline dark:text-[#60A5FA]"
+            >
+              {row.websiteUrl}
+            </a>
+          ) : (
+            <span className="font-sans text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+              Not configured
+            </span>
+          )}
+          <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+            {row.primaryDomain}
+          </span>
+        </div>
       ),
     },
     {
@@ -790,7 +845,6 @@ export function SuperAdminApp({
       activeTab={tab}
       user={ctx.user}
       mfaRequired={ctx.mfaRequired}
-      openTicketsCount={stats.openChangeRequestsCount ?? 0}
       d1Connected={ops.systemHealth?.d1Connected ?? true}
       notifications={notifications}
       searchQuery={globalSearch}
@@ -809,6 +863,9 @@ export function SuperAdminApp({
       onToggleLang={handleToggleLang}
       onToggleTheme={handleToggleTheme}
       onSelectTab={(nextTab) => {
+        if (nextTab !== "tenants") {
+          setSelectedTenantId(null);
+        }
         setTab(nextTab);
       }}
       onLogout={handleLogout}
@@ -839,10 +896,10 @@ export function SuperAdminApp({
               </button>
               <button
                 type="button"
-                onClick={() => setTab("change_requests")}
+                onClick={() => setTab("websites")}
                 className={secondaryBtnClass}
               >
-                <span>{copy.nav.change_requests}</span>
+                <span>{copy.nav.websites}</span>
               </button>
             </div>
           </section>
@@ -917,12 +974,12 @@ export function SuperAdminApp({
             />
             <KPICard
               label={copy.overview.kpi.openRequests}
-              value={stats.openChangeRequestsCount ?? 0}
-              badgeText={`${stats.urgentChangeRequestsCount ?? 0} high/urgent`}
-              badgeTone={(stats.urgentChangeRequestsCount ?? 0) > 0 ? "error" : "neutral"}
-              sublabel="Open client change requests in queue"
-              icon={LifeBuoy}
-              onClick={() => setTab("tickets")}
+              value={`${stats.verifiedDomains ?? 0} / ${stats.totalDomains ?? 0}`}
+              badgeText={`${stats.pendingDomains ?? 0} pending`}
+              badgeTone={(stats.pendingDomains ?? 0) > 0 ? "warning" : "success"}
+              sublabel="Verified custom & platform domains"
+              icon={LinkIcon}
+              onClick={() => setTab("domains")}
             />
           </section>
 
@@ -1080,7 +1137,7 @@ export function SuperAdminApp({
                     <div key={pkg.packageId}>
                       <div className="mb-1 flex justify-between text-[12px] font-medium">
                         <span className="text-[#102544] dark:text-[#F8FAFC]">
-                          {pkg.packageName} ({formatINR(pkg.monthlyPriceInr)}/mo)
+                          {formatPackageDisplayName(pkg.packageId, pkg.packageName)} ({formatINR(pkg.monthlyPriceInr)}/mo)
                         </span>
                         <span className="text-[#64748B] tabular-nums dark:text-[#94A3B8]">
                           {pkg.clientCount} client(s)
@@ -1229,6 +1286,15 @@ export function SuperAdminApp({
             await loadTabData("tenants");
           }}
         />
+      ) : tab === "tenants" && selectedTenantId ? (
+        <ClientDetailsView
+          tenantId={selectedTenantId}
+          onBack={() => setSelectedTenantId(null)}
+          onTenantUpdated={async () => {
+            await loadTabData("tenants");
+          }}
+          onBanner={setBannerMsg}
+        />
       ) : tab === "tenants" ? (
         <div className="space-y-6">
           <DataTable
@@ -1272,42 +1338,52 @@ export function SuperAdminApp({
                 key: "name",
                 header: "Client",
                 render: (t) => (
-                  <div>
-                    <p className="font-semibold">{t.businessName}</p>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTenantId(t.id)}
+                    className="group cursor-pointer text-left"
+                  >
+                    <p className="font-semibold text-[#102544] group-hover:text-[#FF7900] dark:text-[#F8FAFC]">
+                      {t.businessName}
+                    </p>
                     <p className="font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8]">
                       {t.slug} · {t.industryType}
                     </p>
-                  </div>
+                  </button>
                 ),
               },
               {
                 key: "domains",
-                header: "Domains",
-                render: (t) => (
-                  <div className="flex flex-col gap-0.5 font-mono text-[12px]">
-                    {t.domains.length > 0 ? (
-                      t.domains.map((d) => {
-                        const url = buildTenantOriginUrl(d.hostname, "", {
-                          tenantSlug: t.slug,
-                          domainType: d.domainType,
-                        });
-                        return (
-                          <a
-                            key={d.id}
-                            href={url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[#2563EB] hover:underline dark:text-[#60A5FA]"
-                          >
-                            {url}
-                          </a>
-                        );
-                      })
-                    ) : (
-                      <span className="text-[#64748B] dark:text-[#94A3B8]">No domain</span>
-                    )}
-                  </div>
-                ),
+                header: "Website & Domains",
+                render: (t) => {
+                  const activeUrl = t.websiteConfig?.resolvedWebsiteUrl;
+                  return (
+                    <div className="flex flex-col gap-0.5 font-mono text-[12px]">
+                      {activeUrl ? (
+                        <a
+                          href={activeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-semibold text-[#2563EB] hover:underline dark:text-[#60A5FA]"
+                        >
+                          {activeUrl}
+                        </a>
+                      ) : (
+                        <span className="font-sans text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                          Website not configured
+                        </span>
+                      )}
+                      {t.domains.map((d) => (
+                        <span
+                          key={d.id}
+                          className="text-[11px] text-[#64748B] dark:text-[#94A3B8]"
+                        >
+                          {d.hostname} ({d.verificationStatus})
+                        </span>
+                      ))}
+                    </div>
+                  );
+                },
               },
               {
                 key: "package",
@@ -1317,10 +1393,54 @@ export function SuperAdminApp({
                     aria-label={`Package for ${t.businessName}`}
                     value={t.packageId}
                     onChange={async (e) => {
-                      await adminApiFetch(`/api/super-admin/tenants/${t.id}`, {
+                      const nextPkgId = e.target.value;
+                      const res = await adminApiFetch<{
+                        ok?: boolean;
+                        error?: string;
+                        code?: string;
+                        overQuotaResources?: Array<{
+                          resource: string;
+                          used: number;
+                          newLimit: number;
+                        }>;
+                      }>(`/api/super-admin/tenants/${t.id}`, {
                         method: "PATCH",
-                        body: JSON.stringify({ packageId: e.target.value }),
+                        body: JSON.stringify({ packageId: nextPkgId }),
                       });
+                      if (
+                        res.status === 409 &&
+                        res.data?.code === "DOWNGRADE_OVER_QUOTA_CONFIRMATION_REQUIRED"
+                      ) {
+                        const summary = (res.data.overQuotaResources ?? [])
+                          .map((r) => `${r.resource} (${r.used}/${r.newLimit})`)
+                          .join(", ");
+                        if (
+                          typeof window !== "undefined" &&
+                          window.confirm(
+                            `Downgrading ${t.businessName} exceeds limits on: ${summary}. Existing data will stay intact and new additions will be blocked. Confirm downgrade?`
+                          )
+                        ) {
+                          const confirmRes = await adminApiFetch<{ error?: string }>(
+                            `/api/super-admin/tenants/${t.id}`,
+                            {
+                              method: "PATCH",
+                              body: JSON.stringify({
+                                packageId: nextPkgId,
+                                confirmOverQuotaDowngrade: true,
+                              }),
+                            }
+                          );
+                          if (!confirmRes.ok) {
+                            setBannerMsg(
+                              confirmRes.data?.error ?? "Package downgrade failed."
+                            );
+                          } else {
+                            setBannerMsg(`Updated package for ${t.businessName}.`);
+                          }
+                        }
+                      } else if (!res.ok) {
+                        setBannerMsg(res.data?.error ?? "Failed to update package.");
+                      }
                       await loadTabData("tenants");
                     }}
                     className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-[12px] dark:border-[#1E3557] dark:bg-[#0B1220]"
@@ -1342,6 +1462,13 @@ export function SuperAdminApp({
                 align: "right",
                 render: (t) => (
                   <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTenantId(t.id)}
+                      className={secondaryBtnClass}
+                    >
+                      Details
+                    </button>
                     <button
                       type="button"
                       onClick={async () => {
@@ -1379,7 +1506,7 @@ export function SuperAdminApp({
       {tab === "websites" ? (
         <DataTable
           title="Tenant Websites"
-          subtitle="All multi-tenant storefronts, active templates, deployment states and verified domains"
+          subtitle="Configured client websites, live storefront URLs, release states and verified domains"
           columns={[
             {
               key: "site",
@@ -1388,33 +1515,59 @@ export function SuperAdminApp({
                 <div>
                   <p className="font-semibold">{t.businessName}</p>
                   <p className="font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                    {t.templateId ?? "default"} · {t.industryType}
+                    {t.slug} · {t.industryType}
                   </p>
                 </div>
               ),
             },
             {
+              key: "websiteUrl",
+              header: "Storefront URL",
+              render: (t) => {
+                const activeUrl = t.websiteConfig?.resolvedWebsiteUrl;
+                return activeUrl ? (
+                  <a
+                    href={activeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono text-[12px] font-semibold text-[#2563EB] hover:underline dark:text-[#60A5FA]"
+                  >
+                    {activeUrl}
+                  </a>
+                ) : (
+                  <StatusBadge label="Not Configured" tone="neutral" showDot={false} />
+                );
+              },
+            },
+            {
               key: "domain",
-              header: "Domains",
+              header: "Registered Domains",
               render: (t) => (
                 <div className="flex flex-col gap-0.5 font-mono text-[12px]">
-                  {t.domains.length > 0
-                    ? t.domains.map((d) => (
-                        <span key={d.id}>
-                          {buildTenantOriginUrl(d.hostname, "", {
-                            tenantSlug: t.slug,
-                            domainType: d.domainType,
-                          })}
-                        </span>
-                      ))
-                    : `${t.slug} (unmapped)`}
+                  {t.domains.length > 0 ? (
+                    t.domains.map((d) => (
+                      <span key={d.id} className="text-[#64748B] dark:text-[#94A3B8]">
+                        {d.hostname} ({d.verificationStatus})
+                      </span>
+                    ))
+                  ) : (
+                    <span className="font-sans text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                      No domains registered
+                    </span>
+                  )}
                 </div>
               ),
             },
             {
               key: "pkg",
               header: "Package",
-              render: (t) => <StatusBadge label={t.packageId} tone="navy" showDot={false} />,
+              render: (t) => (
+                <StatusBadge
+                  label={formatPackageDisplayName(t.packageId)}
+                  tone="navy"
+                  showDot={false}
+                />
+              ),
             },
             {
               key: "devStatus",
@@ -1431,44 +1584,38 @@ export function SuperAdminApp({
               header: "Manage",
               align: "right",
               render: (t) => {
-                const verifiedDomain = t.domains.find(
-                  (d) => d.verificationStatus === "verified"
-                );
-                const canOpenLive = t.status === "active" && Boolean(verifiedDomain);
-                const liveHref = verifiedDomain
-                  ? buildTenantOriginUrl(verifiedDomain.hostname, "", {
-                      tenantSlug: t.slug,
-                      domainType: verifiedDomain.domainType,
-                    })
-                  : null;
+                const configuredWebsiteUrl = t.websiteConfig?.resolvedWebsiteUrl ?? null;
                 return (
                   <div className="flex flex-wrap justify-end gap-1.5">
-                    <a
-                      href={`/admin/preview/${encodeURIComponent(t.id)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={accentBtnClass}
-                    >
-                      Preview Website
-                    </a>
-                    {canOpenLive && liveHref ? (
-                      <a
-                        href={liveHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={secondaryBtnClass}
-                      >
-                        Open Live Website
-                      </a>
-                    ) : null}
-                    <a
-                      href="/store-admin"
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedTenantId(t.id);
+                        setTab("tenants");
+                      }}
                       className={secondaryBtnClass}
                     >
-                      Open Store Admin
-                    </a>
+                      Configure URL
+                    </button>
+                    {configuredWebsiteUrl ? (
+                      <a
+                        href={configuredWebsiteUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={accentBtnClass}
+                      >
+                        Open Website
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled
+                        title="Configure a Website URL in Client Details first"
+                        className={accentBtnClass}
+                      >
+                        Open Website
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -1637,100 +1784,103 @@ export function SuperAdminApp({
 
       {/* PACKAGES */}
       {tab === "packages" ? (
-        <div className="grid gap-4 lg:grid-cols-3">
-          {packagesList.map((pkg) => (
-            <article key={pkg.id} className={panelClass}>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="font-mono text-[11px] font-semibold uppercase text-[#E06A00]">
-                    {pkg.id}
-                  </p>
-                  <h2 className="text-[18px] font-semibold text-[#102544] dark:text-[#F8FAFC]">
-                    {pkg.name}
-                  </h2>
+        <div className="space-y-4">
+          <div className="grid gap-4 lg:grid-cols-3">
+            {packagesList.map((pkg) => (
+              <article key={pkg.id} className={panelClass}>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-mono text-[11px] font-semibold uppercase text-[#E06A00]">
+                      Plan Tier
+                    </p>
+                    <h2 className="text-[18px] font-semibold text-[#102544] dark:text-[#F8FAFC]">
+                      {formatPackageDisplayName(pkg.id, pkg.name)}
+                    </h2>
+                  </div>
+                  <Package className="h-5 w-5 text-[#FF7900]" aria-hidden="true" />
                 </div>
-                <Package className="h-5 w-5 text-[#FF7900]" aria-hidden="true" />
-              </div>
-              <div className="mt-4 space-y-1 border-y border-[#E2E8F0] py-3 text-[13px] dark:border-[#1E3557]">
-                <p>
-                  Setup Fee: <strong className="tabular-nums">{formatINR(pkg.oneTimePriceInr)}</strong>
-                </p>
-                <p>
-                  Monthly Fee: <strong className="tabular-nums">{formatINR(pkg.monthlyPriceInr)}/mo</strong>
-                </p>
-                <p className="text-[#64748B] dark:text-[#94A3B8]">
-                  Quotas: {pkg.maxProducts ?? "Unlimited"} products · {pkg.maxStaffUsers} staff user(s)
-                </p>
-              </div>
-              <p className="mt-3 text-[12px] text-[#64748B] dark:text-[#94A3B8]">
-                {pkg.enabledFeatures.length} enabled entitlement(s)
-              </p>
-              <button
-                type="button"
-                onClick={() => setTab("features")}
-                className={`${secondaryBtnClass} mt-3 w-full`}
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Configure Package Entitlements</span>
-              </button>
-            </article>
-          ))}
+                <div className="mt-4 space-y-1 border-y border-[#E2E8F0] py-3 text-[13px] dark:border-[#1E3557]">
+                  <p>
+                    Setup Fee:{" "}
+                    <strong className="tabular-nums">{formatINR(pkg.oneTimePriceInr)}</strong>
+                  </p>
+                  <p>
+                    Monthly Fee:{" "}
+                    <strong className="tabular-nums">{formatINR(pkg.monthlyPriceInr)}/mo</strong>
+                    {typeof pkg.freeHostingMonths === "number"
+                      ? ` · ${pkg.freeHostingMonths} mo free`
+                      : ""}
+                  </p>
+                  <p className="text-[#64748B] dark:text-[#94A3B8]">
+                    Quotas: {pkg.maxProducts ?? "Unlimited"} products · {pkg.maxStaffUsers} staff
+                    user(s)
+                    {pkg.storageLimitMb
+                      ? ` · ${pkg.storageLimitMb >= 1024 ? `${(pkg.storageLimitMb / 1024).toFixed(pkg.storageLimitMb % 1024 === 0 ? 0 : 1)} GB` : `${pkg.storageLimitMb} MB`} storage`
+                      : ""}
+                  </p>
+                </div>
+                <div className="mt-3 flex items-center justify-between text-[12px] text-[#64748B] dark:text-[#94A3B8]">
+                  <span>
+                    {
+                      pkg.enabledFeatures.filter((k) => !HIDDEN_LEGACY_DESIGN_FEATURE_KEYS.has(k))
+                        .length
+                    }{" "}
+                    business capability entitlement(s)
+                  </span>
+                  {typeof pkg.affectedTenantCount === "number" ? (
+                    <span className="font-mono text-[11px]">
+                      {pkg.affectedTenantCount} tenant(s)
+                    </span>
+                  ) : null}
+                </div>
+                <div className="mt-3 flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingPackage(pkg)}
+                    className={`${primaryBtnClass} w-full`}
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Edit Limits &amp; Pricing</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTab("features")}
+                    className={`${secondaryBtnClass} w-full`}
+                  >
+                    <span>Configure Feature Matrix</span>
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          <PackageEditModal
+            open={Boolean(editingPackage)}
+            pkg={editingPackage}
+            packageDisplayName={
+              editingPackage ? formatPackageDisplayName(editingPackage.id, editingPackage.name) : ""
+            }
+            onClose={() => setEditingPackage(null)}
+            onSaved={async (msg) => {
+              setBannerMsg(msg);
+              await loadTabData("packages", () => false);
+            }}
+          />
         </div>
       ) : null}
 
       {/* FEATURE MANAGEMENT */}
       {tab === "features" ? (
-        <div className="space-y-4">
-          {packagesList.map((pkg) => (
-            <section key={pkg.id} className={panelClass}>
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3 dark:border-[#1E3557]">
-                <div>
-                  <h2 className="text-[16px] font-semibold text-[#102544] dark:text-[#F8FAFC]">
-                    {pkg.name} ({pkg.id})
-                  </h2>
-                  <p className="text-[12px] text-[#64748B] dark:text-[#94A3B8]">
-                    Server-enforced feature flags stored in D1 package_features
-                  </p>
-                </div>
-                <StatusBadge
-                  label={`${pkg.enabledFeatures.length} / ${featureCatalog.length} enabled`}
-                  tone="accent"
-                />
-              </div>
-              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                {featureCatalog.map((f) => {
-                  const checked = pkg.enabledFeatures.includes(f.key);
-                  return (
-                    <label
-                      key={f.key}
-                      className="flex cursor-pointer items-center gap-2.5 rounded border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[13px] hover:border-[#FF7900] dark:border-[#1E3557] dark:bg-[#0B1220]"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={async (e) => {
-                          const nextFeatures = e.target.checked
-                            ? [...pkg.enabledFeatures, f.key]
-                            : pkg.enabledFeatures.filter((k) => k !== f.key);
-                          await adminApiFetch("/api/super-admin/packages", {
-                            method: "PUT",
-                            body: JSON.stringify({
-                              packageId: pkg.id,
-                              enabledFeatures: nextFeatures,
-                            }),
-                          });
-                          await loadTabData("features");
-                        }}
-                        className="rounded border-[#CBD5E1] text-[#FF7900] focus:ring-[#FF7900]"
-                      />
-                      <span>{f.label}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-        </div>
+        <FeatureManagementMatrix
+          packages={packagesList}
+          backendFeatureCatalog={featureCatalog}
+          loading={packagesLoading}
+          loadError={packagesError}
+          onReload={async () => {
+            await loadTabData("features", () => false);
+          }}
+          onSuccessNotice={(msg) => setBannerMsg(msg)}
+        />
       ) : null}
 
       {/* MEDIA LIBRARY */}
@@ -2117,7 +2267,7 @@ export function SuperAdminApp({
                 {(overview.subscriptionDistribution ?? []).map((p, idx) => (
                   <div key={p.packageId} className="space-y-1">
                     <div className="flex justify-between text-[13px]">
-                      <span>{p.packageName}</span>
+                      <span>{formatPackageDisplayName(p.packageId, p.packageName)}</span>
                       <span className="font-medium tabular-nums">
                         {p.clientCount} ({p.pct}%)
                       </span>

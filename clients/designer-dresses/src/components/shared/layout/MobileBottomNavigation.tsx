@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, LayoutGrid, Heart, ShoppingBag, User, Info, Phone, MessageCircle } from "lucide-react";
 import { useStore } from "@/components/shared/providers/StoreProvider";
-import { useBrand, useFeatures } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, useFeatures, usePackage } from "@/components/shared/providers/PlatformProvider";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import { buildGeneralWhatsAppUrl, cn } from "@/lib/utils";
 
 export function MobileBottomNavigation() {
@@ -14,16 +15,20 @@ export function MobileBottomNavigation() {
     useStore();
   const { brand } = useBrand();
   const { hasFeature } = useFeatures();
+  const { isDemoMode } = usePackage();
 
   const canCart = hasFeature("shoppingCart");
   const canWishlist = hasFeature("wishlist");
   const canAccount = hasFeature("customerAuth") || canCart;
+  const hasWhatsapp = Boolean(brand.contact.whatsappDigits?.trim());
 
-  const whatsappUrl = buildGeneralWhatsAppUrl(undefined, {
-    brandName: brand.businessName,
-    whatsappDigits: brand.contact.whatsappDigits,
-    defaultMessage: brand.contact.whatsappDefaultMessage,
-  });
+  const whatsappUrl = hasWhatsapp
+    ? buildGeneralWhatsAppUrl(undefined, {
+        brandName: brand.businessName,
+        whatsappDigits: brand.contact.whatsappDigits,
+        defaultMessage: brand.contact.whatsappDefaultMessage,
+      })
+    : null;
 
   return (
     <nav
@@ -43,7 +48,7 @@ export function MobileBottomNavigation() {
         </Link>
 
         <Link
-          href="/collections/all"
+          href={buildCollectionHref("all", { isDemoMode })}
           className={cn(
             "flex flex-col items-center justify-center gap-1 py-1 text-[10px] tracking-[0.12em] uppercase",
             pathname.startsWith("/collections") ? "text-burgundy font-semibold" : "text-charcoal/75"
@@ -120,7 +125,7 @@ export function MobileBottomNavigation() {
             <User className="h-[18px] w-[18px]" strokeWidth={1.6} />
             <span>Account</span>
           </button>
-        ) : (
+        ) : whatsappUrl ? (
           <a
             href={whatsappUrl}
             target="_blank"
@@ -130,6 +135,17 @@ export function MobileBottomNavigation() {
             <MessageCircle className="h-[18px] w-[18px]" strokeWidth={1.6} />
             <span>WhatsApp</span>
           </a>
+        ) : (
+          <Link
+            href="/about"
+            className={cn(
+              "flex flex-col items-center justify-center gap-1 py-1 text-[10px] tracking-[0.12em] uppercase",
+              pathname === "/about" ? "text-burgundy font-semibold" : "text-charcoal/75"
+            )}
+          >
+            <Info className="h-[18px] w-[18px]" strokeWidth={1.6} />
+            <span>About</span>
+          </Link>
         )}
       </div>
     </nav>

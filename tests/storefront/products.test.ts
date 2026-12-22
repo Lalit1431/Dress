@@ -153,3 +153,78 @@ test("SF-PROD-004: Hides prices when businessMode is catalogue_only", async () =
     ctx.close();
   }
 });
+
+test("SF-PROD-005: Supports fabric/size/color filters, returns active facets, and includes public variants", async () => {
+  const ctx = await setupStorefrontTestContext();
+  try {
+    const allRes = await callStorefrontWorker(ctx.env, "/api/v1/storefront/alpha-jewels/products");
+    assert.equal(allRes.status, 200);
+    const allBody = (await allRes.json()) as {
+      items: Array<{
+        slug: string;
+        variants?: Array<{ sku: string; size: string; colorName: string; inStock: boolean; availableQuantity: number }>;
+      }>;
+      facets?: { fabrics: string[]; sizes: string[]; colors: string[] };
+    };
+    assert.ok(allBody.facets, "Expected facets in public products response");
+    assert.ok(allBody.facets.fabrics.includes("22K Gold"));
+    assert.ok(!allBody.facets.fabrics.includes("Kanjivaram Silk"), "Cross-tenant fabric leaked into facets");
+    assert.ok(!allBody.facets.fabrics.includes("Silver"), "Inactive-category fabric leaked into facets");
+    assert.ok(allBody.facets.sizes.includes("18 inch"));
+    assert.ok(allBody.facets.colors.includes("Antique Gold"));
+    assert.ok(!allBody.facets.colors.includes("Maroon"), "Cross-tenant color leaked into facets");
+
+    const nath = allBody.items.find((i) => i.slug === "peshwai-pearl-nath");
+    assert.ok(nath && Array.isArray(nath.variants) && nath.variants.length === 2);
+    assert.equal(JSON.stringify(nath).includes("reservedQuantity"), false);
+
+    const byFabric = await callStorefrontWorker(
+      ctx.env,
+      "/api/v1/storefront/alpha-jewels/products?fabric=22k%20gold"
+    );
+    const byFabricBody = (await byFabric.json()) as { items: Array<{ slug: string }> };
+    assert.deepEqual(
+      byFabricBody.items.map((i) => i.slug),
+      ["kolhapuri-thushi-set"]
+    );
+
+    const bySize = await callStorefrontWorker(
+      ctx.env,
+      "/api/v1/storefront/alpha-jewels/products?size=18%20inch"
+    );
+    const bySizeBody = (await bySize.json()) as { items: Array<{ slug: string }> };
+    assert.deepEqual(
+      bySizeBody.items.map((i) => i.slug),
+      ["kolhapuri-thushi-set"]
+    );
+
+    const byColor = await callStorefrontWorker(
+      ctx.env,
+      "/api/v1/storefront/alpha-jewels/products?color=Gold"
+    );
+    const byColorBody = (await byColor.json()) as { items: Array<{ slug: string }> };
+    assert.deepEqual(
+      byColorBody.items.map((i) => i.slug),
+      ["peshwai-pearl-nath"]
+    );
+  } finally {
+    ctx.close();
+  }
+});
+
+test("SF-PROD-006: Batch ids lookup rejects fabric, size, and color incompatible filters", async () => {
+  const ctx = await setupStorefrontTestContext();
+  try {
+    for (const param of ["fabric=Silk", "size=M", "color=Red"]) {
+      const res = await callStorefrontWorker(
+        ctx.env,
+        `/api/v1/storefront/alpha-jewels/products?ids=prod_alpha_nath&${param}`
+      );
+      assert.equal(res.status, 400);
+      const body = (await res.json()) as { code: string };
+      assert.equal(body.code, "INCOMPATIBLE_BATCH_PARAMS");
+    }
+  } finally {
+    ctx.close();
+  }
+});

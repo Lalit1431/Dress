@@ -1,25 +1,51 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Boxes,
+  FileText,
+  Globe,
+  Loader2,
   LogOut,
+  Phone,
   Plus,
-  Search,
+  Save,
+  ShieldCheck,
+  Store,
   Trash2,
   Upload,
+  UserPlus,
+  Users,
 } from "lucide-react";
-import { cn, formatINR } from "@/lib/utils";
+import type { TenantResourceUsageContract } from "@shared/contracts/api";
+import { cn } from "@/lib/utils";
 import { adminApiFetch, setInMemoryCsrfToken, uploadTenantMedia } from "./clientApi";
+import { CategoriesManagement } from "./categories/CategoriesManagement";
+import { PlatformLogo } from "./PlatformLogo";
 import { StoreAdminAuthScreen } from "./StoreAdminAuthScreen";
+import { QuotaBanner } from "./dashboard/QuotaBanner";
 import { StoreAdminHeader } from "./dashboard/StoreAdminHeader";
 import { StoreAdminSidebar } from "./dashboard/StoreAdminSidebar";
 import { StoreDashboardOverview } from "./dashboard/StoreDashboardOverview";
+import { CustomersManagement } from "./customers/CustomersManagement";
+import { OrdersManagement } from "./orders/OrdersManagement";
+import { PaymentsManagement } from "./payments/PaymentsManagement";
+import { PaymentSettingsPanel } from "./payments/PaymentSettingsPanel";
 import {
-  getPackageDisplayMeta,
+  DASHBOARD_COPY,
+  formatStorageBytes,
+  getPackageLabel,
   type BusinessMode,
   type DashboardLang,
   type StoreAdminTab,
 } from "./dashboard/types";
+import { ProductsManagement } from "./products/ProductsManagement";
+import {
+  resolveAdminImagePreviewUrl,
+  type AdminCategoryItem,
+  type AdminProductItem,
+} from "./products/types";
+import { adminTheme } from "./ui/admin-theme";
 
 interface StoreSummaryOption {
   tenantId: string;
@@ -34,6 +60,10 @@ interface AdminContextPayload {
   needsStoreSelection?: boolean;
   accessMode: "platform_store_admin" | "tenant_custom_domain";
   trustedHostname?: string | null;
+  websiteUrl?: string | null;
+  websiteConfigStatus?: "custom_domain_verified" | "configured" | "partial" | "not_configured";
+  websiteStatusMessage?: string | null;
+  websiteDomainLabel?: string | null;
   user?: { id: string; email: string; fullName: string };
   tenant?: {
     id: string;
@@ -43,6 +73,9 @@ interface AdminContextPayload {
     packageId: string;
     businessMode?: BusinessMode;
     status: string;
+    primaryDomain?: string | null;
+    websiteUrl?: string | null;
+    websiteConfigStatus?: "custom_domain_verified" | "configured" | "partial" | "not_configured";
   };
   role?: { id: string; name: string; isConfigurable: boolean };
   permissions?: string[];
@@ -52,39 +85,13 @@ interface AdminContextPayload {
     productCount: number;
     activeProductCount: number;
     categoryCount: number;
+    staffCount?: number;
+    storageUsedBytes?: number;
     lowStockCount: number;
     outOfStockCount: number;
     orderCount: number;
   };
-}
-
-interface AdminProductItem {
-  id: string;
-  categoryId: string;
-  slug: string;
-  code: string;
-  name: string;
-  priceInr: number;
-  originalPriceInr: number | null;
-  shortDescription: string;
-  fabric: string;
-  isActive: boolean;
-  isNewArrival: boolean;
-  isBestSeller: boolean;
-  isTrending: boolean;
-  sizes: string[];
-  colors: Array<{ name: string; hex: string }>;
-  images: Array<{ id: string; r2Key: string; url: string; altText: string }>;
-  totalStock: number;
-}
-
-interface AdminCategoryItem {
-  id: string;
-  slug: string;
-  title: string;
-  subtitle: string;
-  imageUrl: string;
-  isActive: boolean;
+  usage?: TenantResourceUsageContract;
 }
 
 interface AdminInventoryItem {
@@ -117,6 +124,7 @@ export function StoreAdminApp({
 }) {
   const [ctx, setCtx] = useState<AdminContextPayload | null>(null);
   const [loadingCtx, setLoadingCtx] = useState(true);
+  const [ctxError, setCtxError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<StoreAdminTab>("overview");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -139,6 +147,8 @@ export function StoreAdminApp({
   const [prodPage, setProdPage] = useState(1);
   const [prodTotalPages, setProdTotalPages] = useState(1);
   const [prodSearch, setProdSearch] = useState("");
+  const [prodCategoryFilter, setProdCategoryFilter] = useState("");
+  const [prodStatusFilter, setProdStatusFilter] = useState<"" | "active" | "hidden">("");
 
   const [categories, setCategories] = useState<AdminCategoryItem[]>([]);
   const [inventoryItems, setInventoryItems] = useState<AdminInventoryItem[]>([]);
@@ -147,51 +157,38 @@ export function StoreAdminApp({
     Array<{ id: string; description: string }>
   >([]);
 
-  // Product Form
-  const [editingProdId, setEditingProdId] = useState<string | null>(null);
-  const [prodName, setProdName] = useState("");
-  const [prodCode, setProdCode] = useState("");
-  const [prodCategoryId, setProdCategoryId] = useState("");
-  const [prodPrice, setProdPrice] = useState("24900");
-  const [prodOriginalPrice, setProdOriginalPrice] = useState("");
-  const [prodDescription, setProdDescription] = useState("");
-  const [prodSizes, setProdSizes] = useState("S, M, L");
-  const [prodColorName, setProdColorName] = useState("Royal Burgundy");
-  const [prodColorHex, setProdColorHex] = useState("#651C32");
-  const [prodStock, setProdStock] = useState("10");
-  const [prodImages, setProdImages] = useState<Array<{ r2Key: string; url: string }>>([]);
-
-  // Category Form
-  const [editingCatId, setEditingCatId] = useState<string | null>(null);
-  const [catTitle, setCatTitle] = useState("");
-  const [catSubtitle, setCatSubtitle] = useState("");
-
   // Inventory Form & Draft Quantities
   const [invProductId, setInvProductId] = useState("");
   const [invSku, setInvSku] = useState("");
-  const [invSize, setInvSize] = useState("Free Size");
-  const [invColorName, setInvColorName] = useState("Gold");
-  const [invQuantity, setInvQuantity] = useState("5");
+  const [invSize, setInvSize] = useState("");
+  const [invColorName, setInvColorName] = useState("");
+  const [invQuantity, setInvQuantity] = useState("0");
   const [invDraftQty, setInvDraftQty] = useState<Record<string, string>>({});
 
-  // Customization Form
+  // Website Settings Form (business & content settings only; frontend design is independently managed)
   const [custBusinessName, setCustBusinessName] = useState("");
   const [custTagline, setCustTagline] = useState("");
+  const [custDescription, setCustDescription] = useState("");
   const [custLogoUrl, setCustLogoUrl] = useState("");
   const [custLogoR2Key, setCustLogoR2Key] = useState("");
-  const [custPrimaryColor, setCustPrimaryColor] = useState("#651C32");
-  const [custAccentColor, setCustAccentColor] = useState("#C5A46D");
-  const [custBgColor, setCustBgColor] = useState("#F9F5EF");
-  const [custDisplayFont, setCustDisplayFont] = useState("Playfair Display");
-  const [custDesignVariant, setCustDesignVariant] = useState<"basic" | "premium" | "jewellery">("premium");
-  const [custJewelleryStyleMode, setCustJewelleryStyleMode] = useState<"both" | "luxury" | "fashion">("both");
+  const [custFaviconUrl, setCustFaviconUrl] = useState("");
+  const [custFaviconR2Key, setCustFaviconR2Key] = useState("");
+  const [custFaviconUploading, setCustFaviconUploading] = useState(false);
+  const [custFaviconError, setCustFaviconError] = useState<string | null>(null);
+  const [custFaviconNote, setCustFaviconNote] = useState<string | null>(null);
+  const [custFaviconPreviewBroken, setCustFaviconPreviewBroken] = useState(false);
+  const [custSubTab, setCustSubTab] = useState<"identity" | "homepage" | "contact" | "seo">("identity");
   const [custBannerHeadline, setCustBannerHeadline] = useState("");
   const [custWhatsapp, setCustWhatsapp] = useState("");
   const [custEmail, setCustEmail] = useState("");
   const [custPhone, setCustPhone] = useState("");
   const [custAddress, setCustAddress] = useState("");
+  const [custInstagramUrl, setCustInstagramUrl] = useState("");
+  const [custSeoTitle, setCustSeoTitle] = useState("");
   const [custSeoDesc, setCustSeoDesc] = useState("");
   const [custShippingNote, setCustShippingNote] = useState("");
+  const custExistingBasicHeroRef = useRef<Record<string, unknown>>({});
+  const custExistingSocialRef = useRef<Record<string, unknown>>({});
 
   // Staff Invite Form
   const [inviteEmail, setInviteEmail] = useState("");
@@ -204,12 +201,20 @@ export function StoreAdminApp({
 
   const fetchAndApplyContext = useCallback(
     async (isCancelled: () => boolean = () => false) => {
-      const res = await adminApiFetch<AdminContextPayload>("/api/store-admin/context");
+      const res = await adminApiFetch<AdminContextPayload & { error?: string }>(
+        "/api/store-admin/context"
+      );
       if (isCancelled()) return;
       if (res.ok) {
         setCtx(res.data);
-      } else {
+        setCtxError(null);
+      } else if (res.status === 401 || res.status === 403 || res.status === 0) {
         setCtx({ authenticated: false, accessMode: initialAccessMode });
+        setCtxError(null);
+      } else {
+        setCtxError(
+          res.data?.error ?? `Failed to refresh store quota & context (HTTP ${res.status}).`
+        );
       }
       setLoadingCtx(false);
     },
@@ -280,6 +285,8 @@ export function StoreAdminApp({
           page: String(prodPage),
           pageSize: "10",
           ...(prodSearch.trim() ? { q: prodSearch.trim() } : {}),
+          ...(prodCategoryFilter ? { categoryId: prodCategoryFilter } : {}),
+          ...(prodStatusFilter ? { status: prodStatusFilter } : {}),
         });
         const [pRes, cRes] = await Promise.all([
           adminApiFetch<{ items?: AdminProductItem[]; total?: number; totalPages?: number }>(
@@ -295,9 +302,6 @@ export function StoreAdminApp({
         }
         if (cRes.ok && cRes.data.items) {
           setCategories(cRes.data.items);
-          if (!prodCategoryId && cRes.data.items[0]) {
-            setProdCategoryId(cRes.data.items[0].id);
-          }
         }
       } else if (tab === "categories" && enabledFeatures.has("categoryManagement")) {
         const cRes = await adminApiFetch<{ items?: AdminCategoryItem[] }>("/api/store-admin/categories");
@@ -326,23 +330,26 @@ export function StoreAdminApp({
             brand: {
               businessName?: string;
               tagline?: string;
+              description?: string;
               logoUrl?: string;
               logoR2Key?: string;
-              colors?: { primary?: string; accent?: string; background?: string };
-              typography?: { displayFont?: string };
+              faviconUrl?: string;
+              faviconR2Key?: string;
             };
             homepage: {
-              designVariant?: "basic" | "premium" | "jewellery";
-              jewelleryTemplate?: { styleMode?: "both" | "luxury" | "fashion" };
-              basicHero?: { headline?: string };
+              basicHero?: Record<string, unknown> & { headline?: string };
             };
             contact: {
               whatsappNumber?: string;
+              whatsapp?: string;
               email?: string;
               phoneNumber?: string;
+              mobile?: string;
               address?: string;
+              instagramUrl?: string;
+              social?: Record<string, unknown> & { instagramUrl?: string };
             };
-            seo?: { description?: string };
+            seo?: { title?: string; description?: string };
             policies: { shippingNote?: string };
           };
         }>("/api/store-admin/customization");
@@ -350,28 +357,27 @@ export function StoreAdminApp({
           const c = res.data.customization;
           setCustBusinessName(c.brand.businessName ?? "");
           setCustTagline(c.brand.tagline ?? "");
+          setCustDescription(c.brand.description ?? "");
           setCustLogoUrl(c.brand.logoUrl ?? "");
           setCustLogoR2Key(c.brand.logoR2Key ?? "");
-          setCustPrimaryColor(c.brand.colors?.primary ?? "#651C32");
-          setCustAccentColor(c.brand.colors?.accent ?? "#C5A46D");
-          setCustBgColor(c.brand.colors?.background ?? "#F9F5EF");
-          setCustDisplayFont(c.brand.typography?.displayFont ?? "Playfair Display");
-          setCustDesignVariant(
-            c.homepage.designVariant === "basic" ||
-              c.homepage.designVariant === "jewellery" ||
-              c.homepage.designVariant === "premium"
-              ? c.homepage.designVariant
-              : "premium"
+          setCustFaviconUrl(c.brand.faviconUrl ?? "");
+          setCustFaviconR2Key(c.brand.faviconR2Key ?? "");
+          setCustFaviconError(null);
+          setCustFaviconNote(null);
+          setCustFaviconPreviewBroken(false);
+          custExistingBasicHeroRef.current = c.homepage.basicHero ?? {};
+          setCustBannerHeadline(
+            typeof c.homepage.basicHero?.headline === "string" ? c.homepage.basicHero.headline : ""
           );
-          const styleMode = c.homepage.jewelleryTemplate?.styleMode;
-          setCustJewelleryStyleMode(
-            styleMode === "luxury" || styleMode === "fashion" ? styleMode : "both"
-          );
-          setCustBannerHeadline(c.homepage.basicHero?.headline ?? "");
-          setCustWhatsapp(c.contact.whatsappNumber ?? "");
+          setCustWhatsapp(c.contact.whatsappNumber ?? c.contact.whatsapp ?? "");
           setCustEmail(c.contact.email ?? "");
-          setCustPhone(c.contact.phoneNumber ?? "");
+          setCustPhone(c.contact.phoneNumber ?? c.contact.mobile ?? "");
           setCustAddress(c.contact.address ?? "");
+          custExistingSocialRef.current = c.contact.social ?? {};
+          setCustInstagramUrl(
+            c.contact.social?.instagramUrl ?? c.contact.instagramUrl ?? ""
+          );
+          setCustSeoTitle(c.seo?.title ?? "");
           setCustSeoDesc(c.seo?.description ?? "");
           setCustShippingNote(c.policies.shippingNote ?? "");
         }
@@ -387,7 +393,15 @@ export function StoreAdminApp({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ctx?.authenticated, ctx?.needsStoreSelection, ctx?.tenant?.id, prodPage, prodSearch]
+    [
+      ctx?.authenticated,
+      ctx?.needsStoreSelection,
+      ctx?.tenant?.id,
+      prodPage,
+      prodSearch,
+      prodCategoryFilter,
+      prodStatusFilter,
+    ]
   );
 
   useEffect(() => {
@@ -517,71 +531,14 @@ export function StoreAdminApp({
     setCtx({ authenticated: false, accessMode: initialAccessMode });
   };
 
-  const handleSaveProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const parsedOriginalPrice = prodOriginalPrice.trim()
-      ? Number(prodOriginalPrice.trim())
-      : null;
-    const payload = {
-      name: prodName,
-      code: prodCode,
-      categoryId: prodCategoryId,
-      priceInr: Number(prodPrice),
-      originalPriceInr:
-        parsedOriginalPrice !== null && Number.isFinite(parsedOriginalPrice)
-          ? parsedOriginalPrice
-          : null,
-      shortDescription: prodDescription,
-      sizes: prodSizes.split(",").map((s) => s.trim()).filter(Boolean),
-      colors: [{ name: prodColorName, hex: prodColorHex }],
-      initialStock: Number(prodStock),
-      images: prodImages,
-    };
-    const res = editingProdId
-      ? await adminApiFetch(`/api/store-admin/products/${editingProdId}`, {
-          method: "PATCH",
-          body: JSON.stringify(payload),
-        })
-      : await adminApiFetch("/api/store-admin/products", {
-          method: "POST",
-          body: JSON.stringify(payload),
-        });
-    setStatusMessage(
-      res.ok ? (editingProdId ? "Product updated." : "Product created.") : String((res.data as { error?: string }).error)
-    );
-    if (res.ok) {
-      setEditingProdId(null);
-      setProdName("");
-      setProdCode("");
-      setProdOriginalPrice("");
-      setProdDescription("");
-      setProdImages([]);
-      await loadTabData("products");
-    }
-  };
-
-  const handleProductFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const uploaded = await uploadTenantMedia("products", file);
-    if (!uploaded.ok || !uploaded.r2Key || !uploaded.publicUrl) {
-      setStatusMessage(uploaded.error ?? "Image upload failed.");
-      return;
-    }
-    setProdImages((prev) => [...prev, { r2Key: uploaded.r2Key!, url: uploaded.publicUrl! }]);
-  };
-
-  const handleRemoveImage = async (idx: number, r2Key: string) => {
-    if (r2Key.startsWith("tenants/")) {
-      await adminApiFetch(`/api/media/object?key=${encodeURIComponent(r2Key)}`, { method: "DELETE" });
-    }
-    setProdImages((prev) => prev.filter((_, i) => i !== idx));
-  };
-
   if (loadingCtx) {
     return (
-      <div className="mx-auto max-w-5xl px-6 py-16 text-center text-sm text-muted-text">
-        Loading Store Admin workspace...
+      <div className="flex min-h-[100dvh] w-full flex-col items-center justify-center gap-3 bg-[#F8FAFC] px-6 text-[#0F172A] dark:bg-[#0B1120] dark:text-[#F8FAFC]">
+        <PlatformLogo variant="icon" alt="WebBharari" className="h-10 w-10 rounded-[8px]" />
+        <div className="flex items-center gap-2 text-[14px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+          <Loader2 className="h-4 w-4 animate-spin text-[#F97316]" aria-hidden="true" />
+          <span>Loading Store Admin workspace...</span>
+        </div>
       </div>
     );
   }
@@ -616,41 +573,58 @@ export function StoreAdminApp({
 
   if (ctx.needsStoreSelection || !ctx.tenant) {
     return (
-      <section className="mx-auto max-w-3xl px-6 py-16">
-        <div className="border border-gold/30 bg-white p-8">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-burgundy">
-                Shared Store Portal
-              </p>
-              <h1 className="mt-1 font-display text-2xl text-charcoal">Select a Store to Manage</h1>
-              <p className="mt-1 text-xs text-muted-text">Signed in as {ctx.user?.email}</p>
+      <div className="flex min-h-[100dvh] w-full items-center justify-center bg-[#F8FAFC] p-4 sm:p-6 dark:bg-[#0B1120]">
+        <section className={`${adminTheme.cardPadded} w-full max-w-3xl shadow-sm`}>
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-5 dark:border-[#1E293B]">
+            <div className="flex items-center gap-3">
+              <PlatformLogo variant="icon" alt="WebBharari" className="h-10 w-10 rounded-[8px]" />
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#F97316]">
+                  WebBharari Store Admin
+                </p>
+                <h1 className="text-[22px] font-bold leading-[28px] tracking-[-0.3px] text-[#0F172A] dark:text-[#F8FAFC]">
+                  Select a Store to Manage
+                </h1>
+                <p className={adminTheme.mutedText}>Signed in as {ctx.user?.email}</p>
+              </div>
             </div>
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex cursor-pointer items-center gap-1.5 border border-gold/40 px-3 py-1.5 text-xs"
+              className={adminTheme.secondaryButton}
             >
-              <LogOut className="h-3.5 w-3.5" /> Logout
+              <LogOut className="h-4 w-4 text-[#64748B] dark:text-[#94A3B8]" aria-hidden="true" />
+              <span>Logout</span>
             </button>
           </div>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
-            {(ctx.stores ?? []).map((st) => (
-              <button
-                key={st.tenantId}
-                type="button"
-                onClick={() => handleSelectStore(st.tenantId)}
-                className="flex cursor-pointer flex-col items-start border border-gold/35 bg-ivory p-5 text-left transition-colors hover:border-burgundy"
-              >
-                <span className="font-display text-lg text-charcoal">{st.businessName}</span>
-                <span className="mt-1 text-xs uppercase tracking-wider text-burgundy">
-                  Package: {st.packageId} · Role: {st.roleId}
-                </span>
-              </button>
-            ))}
+            {(ctx.stores ?? []).map((st) => {
+              const pkgLabel = getPackageLabel(st.packageId);
+              return (
+                <button
+                  key={st.tenantId}
+                  type="button"
+                  onClick={() => handleSelectStore(st.tenantId)}
+                  className={`${adminTheme.subSurface} group flex cursor-pointer flex-col items-start gap-2 p-5 text-left transition-colors hover:border-[#F97316]`}
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#0F172A] text-[#F97316] dark:bg-[#1E293B]">
+                      <Store className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span className={adminTheme.badgeAccent}>{pkgLabel} Plan</span>
+                  </div>
+                  <span className="text-[16px] font-semibold text-[#0F172A] group-hover:text-[#EA580C] dark:text-[#F8FAFC]">
+                    {st.businessName}
+                  </span>
+                  <span className="text-[12px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+                    Role: {st.roleId.replace(/_/g, " ")}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
     );
   }
 
@@ -659,27 +633,35 @@ export function StoreAdminApp({
     products: enabledFeatures.has("productManagement") && permissions.has("store:products:read"),
     categories: enabledFeatures.has("categoryManagement") && permissions.has("store:categories:read"),
     inventory: enabledFeatures.has("inventoryManagement") && permissions.has("store:inventory:read"),
+    orders: enabledFeatures.has("orderManagement") && permissions.has("store:orders:read"),
+    payments: enabledFeatures.has("paymentGateway") && permissions.has("store:orders:read"),
+    "payment-settings": permissions.has("store:settings:read"),
+    customers: permissions.has("store:customers:read"),
     customization: enabledFeatures.has("websiteManagement") && permissions.has("store:settings:read"),
     staff: enabledFeatures.has("adminDashboard") && permissions.has("store:memberships:manage"),
   };
 
-  const packageMeta = getPackageDisplayMeta(ctx.tenant.packageId);
+  const packageLabel = getPackageLabel(ctx.tenant.packageId, ctx.usage?.packageName);
+  const storageUsage = ctx.usage?.storage ?? null;
+  const storageUploadBlocked = Boolean(
+    storageUsage && (storageUsage.limitReached || !storageUsage.accountingComplete)
+  );
+  const staffUsage = ctx.usage?.staff ?? null;
+  const ownerMembershipCount = staffList.filter((m) => m.roleId === "store_owner").length;
   const businessMode: BusinessMode = ctx.tenant.businessMode ?? "catalogue_whatsapp";
   const orderManagementEnabled =
     businessMode === "ecommerce" && enabledFeatures.has("orderManagement");
   const salesAnalyticsEnabled =
     businessMode === "ecommerce" && enabledFeatures.has("salesAnalytics");
+  const websiteUrl = ctx.websiteUrl ?? ctx.tenant.websiteUrl ?? null;
+  const websiteStatusMessage = websiteUrl
+    ? null
+    : ctx.websiteStatusMessage || "Website not configured. Contact WebBharari support.";
   const domainLabel =
-    ctx.accessMode === "tenant_custom_domain" && ctx.trustedHostname
-      ? ctx.trustedHostname
-      : `${ctx.tenant.slug}.webbharari.in`;
-  const websiteUrl =
-    typeof window !== "undefined" &&
-    (window.location.hostname === "localhost" ||
-      window.location.hostname === "127.0.0.1" ||
-      window.location.hostname.endsWith(".localhost"))
-      ? `http://${ctx.tenant.slug}.localhost:3000`
-      : `https://${domainLabel}`;
+    ctx.websiteDomainLabel ||
+    ctx.tenant.primaryDomain ||
+    (ctx.accessMode === "tenant_custom_domain" && ctx.trustedHostname ? ctx.trustedHostname : null) ||
+    "Website not configured";
 
   const toggleTheme = () => {
     if (typeof document !== "undefined") {
@@ -715,8 +697,9 @@ export function StoreAdminApp({
           onToggleSidebarCollapse={() => setSidebarCollapsed((prev) => !prev)}
           onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
           businessName={ctx.tenant.businessName}
-          planLabel={packageMeta.label}
+          planLabel={packageLabel}
           websiteUrl={websiteUrl}
+          websiteStatusMessage={websiteStatusMessage}
           userFullName={ctx.user?.fullName || ctx.user?.email || "Store Owner"}
           roleName={ctx.role?.name || "Store Member"}
           showStoreSwitcher={
@@ -727,14 +710,26 @@ export function StoreAdminApp({
           onSelectStore={handleSelectStore}
         />
 
-        <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-4 p-4 lg:p-6">
+        <main className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-5 p-4 sm:p-5 lg:p-6">
+          {ctxError ? (
+            <div className={adminTheme.alertError} role="alert">
+              {ctxError}
+            </div>
+          ) : null}
+
+          {!websiteUrl && websiteStatusMessage ? (
+            <div className={adminTheme.alertInfo} role="status">
+              {websiteStatusMessage}
+            </div>
+          ) : null}
+
           {statusMessage ? (
-            <div className="flex items-center justify-between rounded-[8px] border border-[#F97316]/30 bg-[#FFEDD5] px-4 py-2.5 text-[13px] text-[#0F172A]">
+            <div className={`${adminTheme.alertInfo} flex items-center justify-between gap-3`}>
               <span>{statusMessage}</span>
               <button
                 type="button"
                 onClick={() => setStatusMessage(null)}
-                className="cursor-pointer font-medium underline"
+                className="cursor-pointer font-semibold text-[#EA580C] underline hover:text-[#0F172A] dark:hover:text-[#F8FAFC]"
               >
                 Dismiss
               </button>
@@ -750,7 +745,6 @@ export function StoreAdminApp({
                 businessMode={businessMode}
                 tenantStatus={ctx.tenant.status}
                 domainLabel={domainLabel}
-                websiteUrl={websiteUrl}
                 summary={
                   ctx.summary ?? {
                     productCount: 0,
@@ -762,9 +756,9 @@ export function StoreAdminApp({
                   }
                 }
                 inventoryItems={inventoryItems}
-                staffCount={allowedTabs.staff ? staffList.length : null}
-                canAddProduct={allowedTabs.products && permissions.has("store:products:write")}
-                canAddCategory={allowedTabs.categories && permissions.has("store:categories:write")}
+                usage={ctx.usage ?? null}
+                usageLoading={loadingCtx}
+                usageError={ctxError}
                 canManageInventory={allowedTabs.inventory}
                 salesAnalyticsEnabled={salesAnalyticsEnabled}
                 orderManagementEnabled={orderManagementEnabled}
@@ -773,342 +767,79 @@ export function StoreAdminApp({
             ) : null}
 
             {activeTab === "products" ? (
-              <div className="space-y-6">
-                {permissions.has("store:products:write") ? (
-                  <form onSubmit={handleSaveProduct} className="grid gap-3 border border-gold/25 bg-white p-6 sm:grid-cols-3">
-                    <h2 className="sm:col-span-3 font-display text-lg text-charcoal">
-                      {editingProdId ? "Edit Product" : "Add Product"}
-                    </h2>
-                    <input
-                      required
-                      value={prodName}
-                      onChange={(e) => setProdName(e.target.value)}
-                      placeholder="Product Name"
-                      className="border border-gold/40 px-3 py-2 text-xs"
-                    />
-                    <input
-                      required
-                      value={prodCode}
-                      onChange={(e) => setProdCode(e.target.value)}
-                      placeholder="SKU Code"
-                      className="border border-gold/40 px-3 py-2 text-xs"
-                    />
-                    <select
-                      value={prodCategoryId}
-                      onChange={(e) => setProdCategoryId(e.target.value)}
-                      className="border border-gold/40 px-3 py-2 text-xs"
-                    >
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.title}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      type="number"
-                      required
-                      value={prodPrice}
-                      onChange={(e) => setProdPrice(e.target.value)}
-                      placeholder="Price (INR)"
-                      className="border border-gold/40 px-3 py-2 text-xs"
-                    />
-                    <input
-                      type="number"
-                      value={prodOriginalPrice}
-                      onChange={(e) => setProdOriginalPrice(e.target.value)}
-                      placeholder="Original Price (INR, optional)"
-                      className="border border-gold/40 px-3 py-2 text-xs"
-                    />
-                    <input
-                      value={prodDescription}
-                      onChange={(e) => setProdDescription(e.target.value)}
-                      placeholder="Short Description"
-                      className="border border-gold/40 px-3 py-2 text-xs"
-                    />
-                    <input
-                      value={prodSizes}
-                      onChange={(e) => setProdSizes(e.target.value)}
-                      placeholder="Sizes (comma separated)"
-                      className="border border-gold/40 px-3 py-2 text-xs"
-                    />
-                    <div className="flex gap-2">
-                      <input
-                        value={prodColorName}
-                        onChange={(e) => setProdColorName(e.target.value)}
-                        placeholder="Colour"
-                        className="w-full border border-gold/40 px-3 py-2 text-xs"
-                      />
-                      <input
-                        type="color"
-                        aria-label="Product colour hex"
-                        value={prodColorHex}
-                        onChange={(e) => setProdColorHex(e.target.value)}
-                        className="h-9 w-12 border border-gold/40"
-                      />
-                    </div>
-                    {!editingProdId ? (
-                      <input
-                        type="number"
-                        value={prodStock}
-                        onChange={(e) => setProdStock(e.target.value)}
-                        placeholder="Initial Stock"
-                        className="border border-gold/40 px-3 py-2 text-xs"
-                      />
-                    ) : null}
-                    <label className="sm:col-span-2 flex cursor-pointer items-center gap-2 border border-dashed border-gold/50 px-3 py-2 text-xs">
-                      <Upload className="h-4 w-4 text-burgundy" />
-                      <span>Upload R2 Image (JPEG/PNG/WebP/AVIF)</span>
-                      <input type="file" accept="image/*" onChange={handleProductFileUpload} className="hidden" />
-                    </label>
-                    {prodImages.length > 0 ? (
-                      <div className="sm:col-span-3 flex flex-wrap gap-3">
-                        {prodImages.map((img, idx) => (
-                          <div key={img.r2Key} className="flex items-center gap-2 border border-gold/30 p-1.5 text-xs">
-                            <span className="max-w-[140px] truncate">{img.r2Key}</span>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveImage(idx, img.r2Key)}
-                              aria-label="Delete image"
-                              className="cursor-pointer text-red-700"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    ) : null}
-                    <div className="sm:col-span-3 flex gap-2">
-                      <button
-                        type="submit"
-                        className="inline-flex cursor-pointer items-center gap-1.5 bg-burgundy px-4 py-2 text-xs uppercase tracking-wider text-ivory"
-                      >
-                        <Plus className="h-3.5 w-3.5" /> {editingProdId ? "Update Product" : "Create Product"}
-                      </button>
-                      {editingProdId ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingProdId(null);
-                            setProdName("");
-                            setProdCode("");
-                            setProdOriginalPrice("");
-                            setProdDescription("");
-                            setProdImages([]);
-                          }}
-                          className="cursor-pointer border border-gold/40 px-4 py-2 text-xs uppercase tracking-wider text-charcoal"
-                        >
-                          Cancel Edit
-                        </button>
-                      ) : null}
-                    </div>
-                  </form>
-                ) : null}
-
-                <div className="border border-gold/25 bg-white p-6">
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 border border-gold/40 px-3 py-1.5">
-                      <Search className="h-3.5 w-3.5 text-muted-text" />
-                      <input
-                        value={prodSearch}
-                        onChange={(e) => {
-                          setProdSearch(e.target.value);
-                          setProdPage(1);
-                        }}
-                        placeholder="Search products or SKU..."
-                        className="text-xs outline-none"
-                      />
-                    </div>
-                    <p className="text-xs text-muted-text">
-                      Showing page {prodPage} of {prodTotalPages} ({prodTotal} total)
-                    </p>
-                  </div>
-
-                  <div className="divide-y divide-gold/20">
-                    {products.map((p) => (
-                      <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs">
-                        <div>
-                          <p className="font-medium text-charcoal">
-                            {p.name} ({p.code})
-                          </p>
-                          <p className="text-muted-text">
-                            {formatINR(p.priceInr)} · Stock: {p.totalStock} · {p.isActive ? "Visible" : "Hidden"}
-                          </p>
-                        </div>
-                        {permissions.has("store:products:write") ? (
-                          <div className="flex gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingProdId(p.id);
-                                setProdName(p.name);
-                                setProdCode(p.code);
-                                setProdCategoryId(p.categoryId);
-                                setProdPrice(String(p.priceInr));
-                                setProdOriginalPrice(
-                                  p.originalPriceInr !== null ? String(p.originalPriceInr) : ""
-                                );
-                                setProdDescription(p.shortDescription ?? "");
-                                setProdSizes(p.sizes.join(", ") || "Free Size");
-                                setProdColorName(p.colors[0]?.name ?? "Gold");
-                                setProdColorHex(p.colors[0]?.hex ?? "#C5A059");
-                                setProdImages(
-                                  p.images.map((img) => ({ r2Key: img.r2Key, url: img.url }))
-                                );
-                              }}
-                              className="cursor-pointer border border-gold/40 px-2.5 py-1"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await adminApiFetch(`/api/store-admin/products/${p.id}`, {
-                                  method: "PATCH",
-                                  body: JSON.stringify({ isActive: !p.isActive }),
-                                });
-                                await loadTabData("products");
-                              }}
-                              className="cursor-pointer border border-gold/40 px-2.5 py-1"
-                            >
-                              {p.isActive ? "Hide" : "Publish"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await adminApiFetch(`/api/store-admin/products/${p.id}`, { method: "DELETE" });
-                                await loadTabData("products");
-                              }}
-                              className="cursor-pointer border border-red-200 px-2.5 py-1 text-red-700"
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        ) : null}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
+              <ProductsManagement
+                lang={lang}
+                tenantId={ctx.tenant.id}
+                tenantSlug={ctx.tenant.slug}
+                canWrite={permissions.has("store:products:write")}
+                canCreateCategory={
+                  enabledFeatures.has("categoryManagement") &&
+                  permissions.has("store:categories:write")
+                }
+                maxProducts={ctx.usage?.products.limit ?? null}
+                totalStoreProducts={ctx.usage?.products.used ?? ctx.summary?.productCount ?? prodTotal}
+                productUsage={ctx.usage?.products ?? null}
+                storageUsage={storageUsage}
+                products={products}
+                categories={categories}
+                total={prodTotal}
+                page={prodPage}
+                totalPages={prodTotalPages}
+                search={prodSearch}
+                categoryFilter={prodCategoryFilter}
+                statusFilter={prodStatusFilter}
+                onSearchChange={setProdSearch}
+                onCategoryFilterChange={setProdCategoryFilter}
+                onStatusFilterChange={setProdStatusFilter}
+                onPageChange={setProdPage}
+                onCategoriesRefresh={async () => {
+                  const cRes = await adminApiFetch<{ items?: AdminCategoryItem[] }>(
+                    "/api/store-admin/categories"
+                  );
+                  if (cRes.ok && Array.isArray(cRes.data.items)) {
+                    setCategories(cRes.data.items);
+                    return cRes.data.items;
+                  }
+                  return undefined;
+                }}
+                onRefresh={async () => {
+                  await Promise.all([loadTabData("products"), fetchAndApplyContext()]);
+                }}
+                onStatusNotice={setStatusMessage}
+              />
             ) : null}
 
             {activeTab === "categories" ? (
-              <div className="space-y-4 border border-gold/25 bg-white p-6">
-                {permissions.has("store:categories:write") ? (
-                  <form
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      const res = editingCatId
-                        ? await adminApiFetch(`/api/store-admin/categories/${editingCatId}`, {
-                            method: "PATCH",
-                            body: JSON.stringify({ title: catTitle, subtitle: catSubtitle }),
-                          })
-                        : await adminApiFetch("/api/store-admin/categories", {
-                            method: "POST",
-                            body: JSON.stringify({ title: catTitle, subtitle: catSubtitle }),
-                          });
-                      setStatusMessage(
-                        res.ok
-                          ? editingCatId
-                            ? "Category updated."
-                            : "Category created."
-                          : "Failed to save category."
-                      );
-                      if (res.ok) {
-                        setEditingCatId(null);
-                        setCatTitle("");
-                        setCatSubtitle("");
-                        await loadTabData("categories");
-                      }
-                    }}
-                    className="flex flex-wrap gap-3"
-                  >
-                    <input
-                      required
-                      value={catTitle}
-                      onChange={(e) => setCatTitle(e.target.value)}
-                      placeholder="Category Title"
-                      className="border border-gold/40 px-3 py-2 text-xs"
-                    />
-                    <input
-                      value={catSubtitle}
-                      onChange={(e) => setCatSubtitle(e.target.value)}
-                      placeholder="Subtitle"
-                      className="border border-gold/40 px-3 py-2 text-xs"
-                    />
-                    <button type="submit" className="cursor-pointer bg-burgundy px-4 py-2 text-xs uppercase text-ivory">
-                      {editingCatId ? "Update Category" : "Add Category"}
-                    </button>
-                    {editingCatId ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingCatId(null);
-                          setCatTitle("");
-                          setCatSubtitle("");
-                        }}
-                        className="cursor-pointer border border-gold/40 px-3 py-2 text-xs uppercase text-charcoal"
-                      >
-                        Cancel
-                      </button>
-                    ) : null}
-                  </form>
-                ) : null}
-                <ul className="divide-y divide-gold/20 text-xs">
-                  {categories.map((c) => (
-                    <li key={c.id} className="flex items-center justify-between gap-3 py-2.5">
-                      <span>
-                        <strong>{c.title}</strong> ({c.slug}) · {c.isActive ? "Active" : "Hidden"}
-                      </span>
-                      {permissions.has("store:categories:write") ? (
-                        <div className="flex gap-3">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingCatId(c.id);
-                              setCatTitle(c.title);
-                              setCatSubtitle(c.subtitle ?? "");
-                            }}
-                            className="cursor-pointer text-charcoal underline"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await adminApiFetch(`/api/store-admin/categories/${c.id}`, {
-                                method: "PATCH",
-                                body: JSON.stringify({ isActive: !c.isActive }),
-                              });
-                              await loadTabData("categories");
-                            }}
-                            className="cursor-pointer text-burgundy"
-                          >
-                            {c.isActive ? "Hide" : "Activate"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const res = await adminApiFetch<{ error?: string }>(`/api/store-admin/categories/${c.id}`, {
-                                method: "DELETE",
-                              });
-                              if (!res.ok) setStatusMessage(res.data.error ?? "Delete blocked.");
-                              await loadTabData("categories");
-                            }}
-                            className="cursor-pointer text-red-700"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <CategoriesManagement
+                lang={lang}
+                canWrite={permissions.has("store:categories:write")}
+                categories={categories}
+                storageUsage={storageUsage}
+                onRefresh={async () => {
+                  await Promise.all([loadTabData("categories"), fetchAndApplyContext()]);
+                }}
+                onStatusNotice={setStatusMessage}
+              />
             ) : null}
 
             {activeTab === "inventory" ? (
-              <div className="space-y-6 border border-gold/25 bg-white p-6">
-                <h2 className="font-display text-lg text-charcoal">SKU Inventory</h2>
+              <div className="space-y-4">
+                <div className={`${adminTheme.cardPadded} flex flex-wrap items-center justify-between gap-4`}>
+                  <div>
+                    <h2 className={adminTheme.pageHeading}>
+                      {DASHBOARD_COPY[lang].inventory}
+                    </h2>
+                    <p className={`${adminTheme.mutedText} mt-1`}>
+                      {lang === "mr"
+                        ? "स्टॉक पातळी, प्रकार आणि SKU उपलब्धता व्यवस्थापित करा."
+                        : "Track stock levels and manage product variant SKUs."}
+                    </p>
+                  </div>
+                  <span className={adminTheme.badgeNeutral}>
+                    {inventoryItems.length} {lang === "mr" ? "SKU नोंदी" : "SKU rows"}
+                  </span>
+                </div>
+
                 {permissions.has("store:inventory:write") && products.length > 0 ? (
                   <form
                     onSubmit={async (e) => {
@@ -1128,332 +859,823 @@ export function StoreAdminApp({
                       );
                       if (res.ok) {
                         setInvSku("");
-                        await loadTabData("inventory");
+                        setInvSize("");
+                        setInvColorName("");
+                        setInvQuantity("0");
+                        await Promise.all([loadTabData("inventory"), fetchAndApplyContext()]);
                       }
                     }}
-                    className="grid gap-3 border border-gold/25 bg-ivory/40 p-4 sm:grid-cols-5"
+                    className={`${adminTheme.cardPadded} grid gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end`}
                   >
-                    <select
-                      value={invProductId || products[0]?.id || ""}
-                      onChange={(e) => setInvProductId(e.target.value)}
-                      className="border border-gold/40 bg-white px-3 py-2 text-xs"
-                    >
-                      {products.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      required
-                      value={invSku}
-                      onChange={(e) => setInvSku(e.target.value)}
-                      placeholder="New SKU Code"
-                      className="border border-gold/40 bg-white px-3 py-2 text-xs"
-                    />
-                    <input
-                      value={invSize}
-                      onChange={(e) => setInvSize(e.target.value)}
-                      placeholder="Size (e.g. Free Size)"
-                      className="border border-gold/40 bg-white px-3 py-2 text-xs"
-                    />
-                    <input
-                      value={invColorName}
-                      onChange={(e) => setInvColorName(e.target.value)}
-                      placeholder="Colour (e.g. Gold)"
-                      className="border border-gold/40 bg-white px-3 py-2 text-xs"
-                    />
-                    <div className="flex gap-2">
-                      <input
-                        type="number"
-                        min={0}
-                        required
-                        value={invQuantity}
-                        onChange={(e) => setInvQuantity(e.target.value)}
-                        placeholder="Qty"
-                        className="w-20 border border-gold/40 bg-white px-3 py-2 text-xs"
-                      />
-                      <button
-                        type="submit"
-                        className="cursor-pointer bg-burgundy px-3 py-2 text-xs uppercase text-ivory"
+                    <div>
+                      <label className={adminTheme.label}>Product</label>
+                      <select
+                        value={invProductId || products[0]?.id || ""}
+                        onChange={(e) => setInvProductId(e.target.value)}
+                        className={adminTheme.select}
                       >
-                        Add SKU
+                        {products.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={adminTheme.label}>
+                        SKU Code <span className="text-[#DC2626]">*</span>
+                      </label>
+                      <input
+                        required
+                        value={invSku}
+                        onChange={(e) => setInvSku(e.target.value)}
+                        placeholder="e.g. SKU-VAR-01"
+                        className={adminTheme.input}
+                      />
+                    </div>
+                    <div>
+                      <label className={adminTheme.label}>Size / Variant</label>
+                      <input
+                        value={invSize}
+                        onChange={(e) => setInvSize(e.target.value)}
+                        placeholder="e.g. Standard"
+                        className={adminTheme.input}
+                      />
+                    </div>
+                    <div>
+                      <label className={adminTheme.label}>Finish / Colour</label>
+                      <input
+                        value={invColorName}
+                        onChange={(e) => setInvColorName(e.target.value)}
+                        placeholder="e.g. Classic"
+                        className={adminTheme.input}
+                      />
+                    </div>
+                    <div className="flex items-end gap-2">
+                      <div className="flex-1">
+                        <label className={adminTheme.label}>Qty</label>
+                        <input
+                          type="number"
+                          min={0}
+                          required
+                          value={invQuantity}
+                          onChange={(e) => setInvQuantity(e.target.value)}
+                          placeholder="0"
+                          className={adminTheme.input}
+                        />
+                      </div>
+                      <button type="submit" className={adminTheme.primaryButton}>
+                        <Plus className="h-4 w-4 text-[#F97316]" aria-hidden="true" />
+                        <span>Add SKU</span>
                       </button>
                     </div>
                   </form>
                 ) : null}
-                <div className="divide-y divide-gold/20 text-xs">
-                  {inventoryItems.map((item) => (
-                    <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                      <div>
-                        <p className="font-medium text-charcoal">
-                          {item.productName} · {item.sku}
-                        </p>
-                        <p className="text-muted-text">
-                          Size: {item.size} · Colour: {item.colorName}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold">{item.quantity} in stock</span>
-                        {permissions.has("store:inventory:write") ? (
-                          <>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                const nextQty = Math.max(0, item.quantity - 1);
-                                await adminApiFetch("/api/store-admin/inventory", {
-                                  method: "PATCH",
-                                  body: JSON.stringify({ id: item.id, quantity: nextQty }),
-                                });
-                                await loadTabData("inventory");
-                              }}
-                              className="cursor-pointer border border-gold/40 px-2 py-1"
-                            >
-                              -1
-                            </button>
-                            <input
-                              type="number"
-                              min={0}
-                              aria-label={`Quantity for ${item.sku}`}
-                              value={invDraftQty[item.id] ?? String(item.quantity)}
-                              onChange={(e) =>
-                                setInvDraftQty((prev) => ({ ...prev, [item.id]: e.target.value }))
-                              }
-                              className="w-16 border border-gold/40 px-2 py-1 text-center text-xs"
-                            />
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                const parsed = Math.max(
-                                  0,
-                                  Math.round(Number(invDraftQty[item.id] ?? item.quantity))
-                                );
-                                await adminApiFetch("/api/store-admin/inventory", {
-                                  method: "PATCH",
-                                  body: JSON.stringify({ id: item.id, quantity: parsed }),
-                                });
-                                await loadTabData("inventory");
-                              }}
-                              className="cursor-pointer border border-burgundy/40 bg-ivory px-2 py-1 text-burgundy"
-                            >
-                              Save
-                            </button>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await adminApiFetch("/api/store-admin/inventory", {
-                                  method: "PATCH",
-                                  body: JSON.stringify({ id: item.id, quantity: item.quantity + 1 }),
-                                });
-                                await loadTabData("inventory");
-                              }}
-                              className="cursor-pointer border border-gold/40 px-2 py-1"
-                            >
-                              +1
-                            </button>
-                          </>
-                        ) : null}
-                      </div>
+
+                <div className={adminTheme.tableWrapper}>
+                  {inventoryItems.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center gap-2 px-6 py-14 text-center">
+                      <Boxes className="h-10 w-10 text-[#CBD5E1] dark:text-[#334155]" />
+                      <p className="text-[15px] font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                        No SKU inventory records yet
+                      </p>
+                      <p className={adminTheme.mutedText}>
+                        Add a product or variant SKU above to start tracking stock quantities.
+                      </p>
                     </div>
-                  ))}
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[740px] text-left text-[13px]">
+                        <thead className={adminTheme.tableHead}>
+                          <tr>
+                            <th className="px-4 py-3">Product &amp; SKU</th>
+                            <th className="px-4 py-3">Variant</th>
+                            <th className="px-4 py-3">Stock Level</th>
+                            <th className="px-4 py-3 text-right">Adjust Quantity</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
+                          {inventoryItems.map((item) => {
+                            const isOut = item.quantity <= 0;
+                            const isLow = item.quantity > 0 && item.quantity <= item.lowStockThreshold;
+                            return (
+                              <tr key={item.id} className={adminTheme.tableRow}>
+                                <td className="px-4 py-3">
+                                  <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                                    {item.productName}
+                                  </p>
+                                  <p className={`${adminTheme.monoText} text-[#64748B] dark:text-[#94A3B8]`}>
+                                    {item.sku}
+                                  </p>
+                                </td>
+                                <td className="px-4 py-3 text-[#475569] dark:text-[#CBD5E1]">
+                                  <span>Size: {item.size || "—"}</span>
+                                  <span className="mx-1.5 text-[#CBD5E1] dark:text-[#334155]">•</span>
+                                  <span>Colour: {item.colorName || "—"}</span>
+                                </td>
+                                <td className="px-4 py-3">
+                                  <span
+                                    className={
+                                      isOut
+                                        ? adminTheme.badgeDanger
+                                        : isLow
+                                          ? adminTheme.badgeWarning
+                                          : adminTheme.badgeSuccess
+                                    }
+                                  >
+                                    {item.quantity} in stock
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3">
+                                  {permissions.has("store:inventory:write") ? (
+                                    <div className="flex items-center justify-end gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={async () => {
+                                          const nextQty = Math.max(0, item.quantity - 1);
+                                          await adminApiFetch("/api/store-admin/inventory", {
+                                            method: "PATCH",
+                                            body: JSON.stringify({ id: item.id, quantity: nextQty }),
+                                          });
+                                          await Promise.all([loadTabData("inventory"), fetchAndApplyContext()]);
+                                        }}
+                                        className={adminTheme.compactButton}
+                                      >
+                                        -1
+                                      </button>
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        aria-label={`Quantity for ${item.sku}`}
+                                        value={invDraftQty[item.id] ?? String(item.quantity)}
+                                        onChange={(e) =>
+                                          setInvDraftQty((prev) => ({ ...prev, [item.id]: e.target.value }))
+                                        }
+                                        className="w-16 rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] px-2 py-1 text-center text-[12px] tabular-nums text-[#0F172A] focus:border-[#F97316] focus:outline-none dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F8FAFC]"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={async () => {
+                                          const parsed = Math.max(
+                                            0,
+                                            Math.round(Number(invDraftQty[item.id] ?? item.quantity))
+                                          );
+                                          await adminApiFetch("/api/store-admin/inventory", {
+                                            method: "PATCH",
+                                            body: JSON.stringify({ id: item.id, quantity: parsed }),
+                                          });
+                                          await Promise.all([loadTabData("inventory"), fetchAndApplyContext()]);
+                                        }}
+                                        className="inline-flex cursor-pointer items-center rounded-[6px] bg-[#0F172A] px-2.5 py-1 text-[12px] font-medium text-[#FFFFFF] transition-colors hover:bg-[#1E293B] dark:bg-[#F97316] dark:text-[#0F172A] dark:hover:bg-[#EA580C]"
+                                      >
+                                        Save
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={async () => {
+                                          await adminApiFetch("/api/store-admin/inventory", {
+                                            method: "PATCH",
+                                            body: JSON.stringify({ id: item.id, quantity: item.quantity + 1 }),
+                                          });
+                                          await Promise.all([loadTabData("inventory"), fetchAndApplyContext()]);
+                                        }}
+                                        className={adminTheme.compactButton}
+                                      >
+                                        +1
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <span className="block text-right text-[12px] text-[#94A3B8]">
+                                      Read-only
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               </div>
             ) : null}
 
             {activeTab === "customization" ? (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const res = await adminApiFetch("/api/store-admin/customization", {
-                    method: "PUT",
-                    body: JSON.stringify({
-                      brand: {
-                        businessName: custBusinessName,
-                        tagline: custTagline,
-                        logoUrl: custLogoUrl,
-                        ...(custLogoR2Key ? { logoR2Key: custLogoR2Key } : {}),
-                        colors: {
-                          primary: custPrimaryColor,
-                          accent: custAccentColor,
-                          background: custBgColor,
-                        },
-                        typography: { displayFont: custDisplayFont },
-                      },
-                      homepage: {
-                        designVariant: custDesignVariant,
-                        jewelleryTemplate: {
-                          styleMode: custJewelleryStyleMode,
-                        },
-                        basicHero: { headline: custBannerHeadline },
-                      },
-                      contact: {
-                        whatsappNumber: custWhatsapp,
-                        email: custEmail,
-                        phoneNumber: custPhone,
-                        address: custAddress,
-                      },
-                      seo: { description: custSeoDesc },
-                      policies: { shippingNote: custShippingNote },
-                    }),
-                  });
-                  setStatusMessage(res.ok ? "Store customization saved." : "Update failed.");
-                }}
-                className="grid gap-4 border border-gold/25 bg-white p-6 sm:grid-cols-2"
-              >
-                <h2 className="sm:col-span-2 font-display text-lg text-charcoal">
-                  Brand, Theme, Homepage & Policies
-                </h2>
-                <input
-                  value={custBusinessName}
-                  onChange={(e) => setCustBusinessName(e.target.value)}
-                  placeholder="Business Name"
-                  className="border border-gold/40 px-3 py-2 text-xs"
-                />
-                <input
-                  value={custTagline}
-                  onChange={(e) => setCustTagline(e.target.value)}
-                  placeholder="Tagline"
-                  className="border border-gold/40 px-3 py-2 text-xs"
-                />
-                <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-                  <input
-                    value={custLogoUrl}
-                    onChange={(e) => setCustLogoUrl(e.target.value)}
-                    placeholder="Logo URL"
-                    className="flex-1 border border-gold/40 px-3 py-2 text-xs"
+              <div className="space-y-4">
+                {storageUsage ? (
+                  <QuotaBanner
+                    lang={lang}
+                    resourceLabel="R2 Storage"
+                    usedLabel={formatStorageBytes(storageUsage.effectiveUsedBytes)}
+                    limitLabel={formatStorageBytes(storageUsage.limitBytes)}
+                    remainingLabel={formatStorageBytes(storageUsage.remainingBytes)}
+                    nearLimit={storageUsage.nearLimit}
+                    limitReached={storageUsage.limitReached}
+                    overQuota={storageUsage.overQuota}
+                    extraMessage={
+                      !storageUsage.accountingComplete
+                        ? "Media accounting reconciliation is pending. New logo/favicon uploads are temporarily paused."
+                        : undefined
+                    }
                   />
-                  <label className="flex cursor-pointer items-center gap-1.5 border border-dashed border-gold/50 px-3 py-2 text-xs">
-                    <Upload className="h-3.5 w-3.5 text-burgundy" />
-                    <span>Upload Logo</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={async (ev) => {
-                        const file = ev.target.files?.[0];
-                        if (!file) return;
-                        const up = await uploadTenantMedia("branding", file);
-                        if (up.ok && up.publicUrl) {
-                          setCustLogoUrl(up.publicUrl);
-                          setCustLogoR2Key(up.r2Key ?? "");
-                          setStatusMessage("Logo uploaded. Save customization to apply.");
-                        } else {
-                          setStatusMessage(up.error ?? "Logo upload failed.");
-                        }
-                      }}
-                    />
-                  </label>
-                </div>
-                <select
-                  value={custDesignVariant}
-                  onChange={(e) =>
-                    setCustDesignVariant(e.target.value as "basic" | "premium" | "jewellery")
-                  }
-                  className="border border-gold/40 px-3 py-2 text-xs"
-                >
-                  <option value="basic">Basic Storefront Layout</option>
-                  <option value="premium">Premium GSAP Couture Layout</option>
-                  <option value="jewellery">Jewellery Maison Layout (Luxury &amp; Fashion)</option>
-                </select>
-                {custDesignVariant === "jewellery" ? (
-                  <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-                    <select
-                      value={custJewelleryStyleMode}
-                      onChange={(e) =>
-                        setCustJewelleryStyleMode(
-                          e.target.value as "both" | "luxury" | "fashion"
-                        )
-                      }
-                      aria-label="Jewellery Style Focus"
-                      className="border border-gold/40 px-3 py-2 text-xs"
-                    >
-                      <option value="both">Jewellery Style: Luxury + Fashion (Both)</option>
-                      <option value="luxury">Jewellery Style: Luxury Only (Gold, Diamond, Bridal)</option>
-                      <option value="fashion">Jewellery Style: Fashion Only (Artificial, Oxidised, Western)</option>
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCustPrimaryColor("#134E3A");
-                        setCustAccentColor("#C8A45D");
-                        setCustBgColor("#FAF7F0");
-                      }}
-                      className="cursor-pointer border border-gold/50 bg-ivory px-3 py-2 text-[11px] font-medium text-charcoal hover:border-burgundy"
-                    >
-                      Apply Ivory · Emerald · Champagne Gold Preset
-                    </button>
+                ) : null}
+
+                <div className={adminTheme.cardPadded}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className={adminTheme.pageHeading}>
+                      {DASHBOARD_COPY[lang].customization}
+                    </h2>
+                    {storageUsage ? (
+                      <span className={storageUploadBlocked ? adminTheme.badgeDanger : adminTheme.badgeNeutral}>
+                        Storage: {formatStorageBytes(storageUsage.effectiveUsedBytes)} /{" "}
+                        {formatStorageBytes(storageUsage.limitBytes)}
+                      </span>
+                    ) : null}
                   </div>
-                ) : null}
-                <div className="flex items-center gap-3 text-xs">
-                  <label>Primary <input type="color" value={custPrimaryColor} onChange={(e) => setCustPrimaryColor(e.target.value)} /></label>
-                  <label>Accent <input type="color" value={custAccentColor} onChange={(e) => setCustAccentColor(e.target.value)} /></label>
-                  <label>Bg <input type="color" value={custBgColor} onChange={(e) => setCustBgColor(e.target.value)} /></label>
+                  <p className={`${adminTheme.mutedText} mt-1`}>
+                    Manage your business identity, homepage content, contact details, social links, SEO, and store policies. Your website&apos;s custom design, layout, colours, and typography are managed independently.
+                  </p>
                 </div>
-                <select
-                  value={custDisplayFont}
-                  onChange={(e) => setCustDisplayFont(e.target.value)}
-                  className="border border-gold/40 px-3 py-2 text-xs"
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const rawWhatsappDigits = (custWhatsapp || custPhone).replace(/[^\d]/g, "");
+                    const normalizedWhatsappDigits = rawWhatsappDigits
+                      ? rawWhatsappDigits.length === 10
+                        ? `91${rawWhatsappDigits}`
+                        : rawWhatsappDigits
+                      : "";
+                    const cleanLogoUrl = custLogoUrl.trim();
+                    const cleanFaviconUrl = custFaviconUrl.trim();
+                    const cleanInstagramUrl = custInstagramUrl.trim();
+
+                    const res = await adminApiFetch<{ error?: string }>("/api/store-admin/customization", {
+                      method: "PUT",
+                      body: JSON.stringify({
+                        brand: {
+                          businessName: custBusinessName.trim(),
+                          tagline: custTagline.trim(),
+                          description: custDescription.trim(),
+                          logoUrl: cleanLogoUrl,
+                          ...(cleanLogoUrl
+                            ? custLogoR2Key
+                              ? { logoR2Key: custLogoR2Key }
+                              : {}
+                            : { logoR2Key: "" }),
+                          faviconUrl: cleanFaviconUrl,
+                          faviconR2Key: cleanFaviconUrl ? custFaviconR2Key : "",
+                        },
+                        homepage: {
+                          basicHero: {
+                            ...custExistingBasicHeroRef.current,
+                            headline: custBannerHeadline.trim(),
+                          },
+                        },
+                        contact: {
+                          whatsappNumber: custWhatsapp.trim(),
+                          whatsappDigits: normalizedWhatsappDigits,
+                          email: custEmail.trim(),
+                          phoneNumber: custPhone.trim(),
+                          address: custAddress.trim(),
+                          social: {
+                            ...custExistingSocialRef.current,
+                            instagramUrl: cleanInstagramUrl,
+                          },
+                        },
+                        seo: {
+                          title: custSeoTitle.trim(),
+                          description: custSeoDesc.trim(),
+                        },
+                        policies: {
+                          shippingNote: custShippingNote.trim(),
+                        },
+                      }),
+                    });
+                    if (res.ok) {
+                      custExistingBasicHeroRef.current = {
+                        ...custExistingBasicHeroRef.current,
+                        headline: custBannerHeadline.trim(),
+                      };
+                      custExistingSocialRef.current = {
+                        ...custExistingSocialRef.current,
+                        instagramUrl: cleanInstagramUrl,
+                      };
+                      await fetchAndApplyContext();
+                    }
+                    setStatusMessage(
+                      res.ok ? "Website settings saved." : (res.data.error ?? "Update failed.")
+                    );
+                  }}
+                  className={`${adminTheme.cardPadded} space-y-6`}
                 >
-                  <option value="Playfair Display">Playfair Display</option>
-                  <option value="Cormorant Garamond">Cormorant Garamond</option>
-                  <option value="Poppins">Poppins</option>
-                </select>
-                <input
-                  value={custBannerHeadline}
-                  onChange={(e) => setCustBannerHeadline(e.target.value)}
-                  placeholder="Homepage Banner Headline"
-                  className="border border-gold/40 px-3 py-2 text-xs"
-                />
-                <input
-                  value={custWhatsapp}
-                  onChange={(e) => setCustWhatsapp(e.target.value)}
-                  placeholder="WhatsApp Number"
-                  className="border border-gold/40 px-3 py-2 text-xs"
-                />
-                <input
-                  type="email"
-                  value={custEmail}
-                  onChange={(e) => setCustEmail(e.target.value)}
-                  placeholder="Contact Email"
-                  className="border border-gold/40 px-3 py-2 text-xs"
-                />
-                <input
-                  value={custPhone}
-                  onChange={(e) => setCustPhone(e.target.value)}
-                  placeholder="Phone Number"
-                  className="border border-gold/40 px-3 py-2 text-xs"
-                />
-                <input
-                  value={custAddress}
-                  onChange={(e) => setCustAddress(e.target.value)}
-                  placeholder="Store Address"
-                  className="border border-gold/40 px-3 py-2 text-xs"
-                />
-                <input
-                  value={custSeoDesc}
-                  onChange={(e) => setCustSeoDesc(e.target.value)}
-                  placeholder="SEO Description"
-                  className="border border-gold/40 px-3 py-2 text-xs"
-                />
-                <input
-                  value={custShippingNote}
-                  onChange={(e) => setCustShippingNote(e.target.value)}
-                  placeholder="Shipping Policy Summary"
-                  className="border border-gold/40 px-3 py-2 text-xs"
-                />
-                {permissions.has("store:settings:write") ? (
-                  <button
-                    type="submit"
-                    className="sm:col-span-2 cursor-pointer bg-burgundy px-4 py-2.5 text-xs uppercase tracking-wider text-ivory"
+                  {/* Website Settings Category Tabs */}
+                  <div
+                    role="tablist"
+                    aria-label="Website settings categories"
+                    className="flex flex-wrap gap-2 border-b border-[#E2E8F0] pb-4 dark:border-[#1E293B]"
                   >
-                    Save Store Customization
-                  </button>
-                ) : null}
-              </form>
+                    {(
+                      [
+                        { id: "identity", label: "Business Identity & Logo", icon: Store },
+                        { id: "homepage", label: "Homepage Content", icon: FileText },
+                        { id: "contact", label: "Contact & Social", icon: Phone },
+                        { id: "seo", label: "SEO & Policies", icon: ShieldCheck },
+                      ] as const
+                    ).map((item) => {
+                      const Icon = item.icon;
+                      const isSelected = custSubTab === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={isSelected}
+                          onClick={() => setCustSubTab(item.id)}
+                          className={cn(
+                            "inline-flex cursor-pointer items-center gap-2 rounded-[8px] px-3.5 py-2 text-[13px] font-medium transition-colors",
+                            isSelected
+                              ? "bg-[#0F172A] text-[#FFFFFF] shadow-xs dark:bg-[#1E293B] dark:text-[#F8FAFC] dark:ring-1 dark:ring-[#F97316]/60"
+                              : "border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#CBD5E1] hover:bg-[#F1F5F9] hover:text-[#0F172A] dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#94A3B8] dark:hover:bg-[#1E293B] dark:hover:text-[#F8FAFC]"
+                          )}
+                        >
+                          <Icon
+                            className={cn(
+                              "h-4 w-4",
+                              isSelected ? "text-[#F97316]" : "text-[#64748B] dark:text-[#94A3B8]"
+                            )}
+                            aria-hidden="true"
+                          />
+                          <span>{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Brand Identity & Logo */}
+                  {custSubTab === "identity" ? (
+                  <section role="tabpanel" className="space-y-4">
+                    <h3 className={adminTheme.groupHeading}>Business Identity &amp; Logo</h3>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className={adminTheme.label}>Business Name</label>
+                        <input
+                          value={custBusinessName}
+                          onChange={(e) => setCustBusinessName(e.target.value)}
+                          placeholder="Public store name"
+                          className={adminTheme.input}
+                        />
+                      </div>
+                      <div>
+                        <label className={adminTheme.label}>Tagline</label>
+                        <input
+                          value={custTagline}
+                          onChange={(e) => setCustTagline(e.target.value)}
+                          placeholder="Short store tagline"
+                          className={adminTheme.input}
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className={adminTheme.label}>Business Description</label>
+                        <textarea
+                          rows={2}
+                          value={custDescription}
+                          onChange={(e) => setCustDescription(e.target.value)}
+                          placeholder="Short description displayed in storefront footer and about sections"
+                          className={adminTheme.input}
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className={adminTheme.label}>Store Logo URL / Upload</label>
+                        <div className="flex flex-wrap items-center gap-3">
+                          {custLogoUrl.trim() ? (
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] dark:border-[#1E293B] dark:bg-[#1E293B]">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={resolveAdminImagePreviewUrl({ url: custLogoUrl, r2Key: custLogoR2Key })}
+                                alt="Store logo preview"
+                                className="h-full w-full object-contain"
+                              />
+                            </div>
+                          ) : null}
+                          <input
+                            value={custLogoUrl}
+                            onChange={(e) => {
+                              setCustLogoUrl(e.target.value);
+                              if (!e.target.value.trim()) setCustLogoR2Key("");
+                            }}
+                            placeholder="https://... or /api/public/media?key=..."
+                            className={`${adminTheme.input} flex-1`}
+                          />
+                          <label
+                            className={`${adminTheme.secondaryButton} ${
+                              storageUploadBlocked ? "pointer-events-none opacity-50" : ""
+                            }`}
+                          >
+                            <Upload className="h-4 w-4 text-[#F97316]" aria-hidden="true" />
+                            <span>Upload Logo</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              disabled={storageUploadBlocked}
+                              className="hidden"
+                              onChange={async (ev) => {
+                                const file = ev.target.files?.[0];
+                                ev.target.value = "";
+                                if (!file) return;
+                                const up = await uploadTenantMedia("branding", file);
+                                if (up.ok && up.publicUrl) {
+                                  setCustLogoUrl(up.publicUrl);
+                                  setCustLogoR2Key(up.r2Key ?? "");
+                                  await fetchAndApplyContext();
+                                  setStatusMessage("Logo uploaded. Save settings to apply.");
+                                } else {
+                                  setStatusMessage(up.error ?? "Logo upload failed.");
+                                }
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </div>
+
+                      {/* Favicon Management */}
+                      <div className="sm:col-span-2">
+                        <label className={adminTheme.label}>Website Favicon</label>
+                        <div className={`${adminTheme.subSurface} flex flex-wrap items-center justify-between gap-4 p-4`}>
+                          <div className="flex items-center gap-3.5">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-[#E2E8F0] bg-[#FFFFFF] dark:border-[#334155] dark:bg-[#0F172A]">
+                              {custFaviconUrl.trim() && !custFaviconPreviewBroken ? (
+                                /* eslint-disable-next-line @next/next/no-img-element */
+                                <img
+                                  src={resolveAdminImagePreviewUrl({ url: custFaviconUrl, r2Key: custFaviconR2Key })}
+                                  alt="Website favicon preview"
+                                  onError={() => setCustFaviconPreviewBroken(true)}
+                                  className="h-8 w-8 object-contain"
+                                />
+                              ) : (
+                                <Globe className="h-5 w-5 text-[#94A3B8]" aria-hidden="true" />
+                              )}
+                            </div>
+                            <div className="space-y-0.5">
+                              <div className="flex items-center gap-2">
+                                <span className="text-[13px] font-medium text-[#0F172A] dark:text-[#F8FAFC]">
+                                  {custFaviconUrl.trim() ? "Custom Favicon Configured" : "Using Website Default Favicon"}
+                                </span>
+                                {custFaviconUrl.trim() && !custFaviconPreviewBroken ? (
+                                  <span className="inline-flex items-center gap-1 rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] px-2 py-0.5 text-[11px] text-[#64748B] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#94A3B8]">
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={resolveAdminImagePreviewUrl({ url: custFaviconUrl, r2Key: custFaviconR2Key })}
+                                      alt=""
+                                      className="h-3.5 w-3.5 object-contain"
+                                    />
+                                    <span>Tab preview</span>
+                                  </span>
+                                ) : null}
+                              </div>
+                              <p className="text-[12px] text-[#64748B] dark:text-[#94A3B8]">
+                                Recommended: Square 512&times;512 PNG. Supports PNG, ICO, and WebP (max 5 MB).
+                              </p>
+                              {custFaviconNote ? (
+                                <p className="text-[12px] font-medium text-[#D97706] dark:text-[#FCD34D]">
+                                  {custFaviconNote}
+                                </p>
+                              ) : null}
+                              {custFaviconError ? (
+                                <p className="text-[12px] font-medium text-[#DC2626] dark:text-[#FCA5A5]">
+                                  {custFaviconError}
+                                </p>
+                              ) : null}
+                            </div>
+                          </div>
+
+                          {permissions.has("store:settings:write") ? (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <label
+                                className={`${adminTheme.secondaryButton} ${
+                                  custFaviconUploading || storageUploadBlocked
+                                    ? "pointer-events-none opacity-50"
+                                    : ""
+                                }`}
+                              >
+                                {custFaviconUploading ? (
+                                  <Loader2 className="h-4 w-4 animate-spin text-[#F97316]" aria-hidden="true" />
+                                ) : (
+                                  <Upload className="h-4 w-4 text-[#F97316]" aria-hidden="true" />
+                                )}
+                                <span>
+                                  {custFaviconUploading
+                                    ? "Uploading..."
+                                    : custFaviconUrl.trim()
+                                      ? "Replace Favicon"
+                                      : "Upload Favicon"}
+                                </span>
+                                <input
+                                  type="file"
+                                  accept=".png,.ico,.webp,image/png,image/x-icon,image/vnd.microsoft.icon,image/webp"
+                                  disabled={custFaviconUploading || storageUploadBlocked}
+                                  className="hidden"
+                                  onChange={async (ev) => {
+                                    const file = ev.target.files?.[0];
+                                    ev.target.value = "";
+                                    if (!file) return;
+
+                                    setCustFaviconError(null);
+                                    setCustFaviconNote(null);
+
+                                    const lowerName = file.name.toLowerCase();
+                                    const mime = file.type.trim().toLowerCase();
+                                    const isPngOrWebp =
+                                      mime === "image/png" ||
+                                      mime === "image/webp" ||
+                                      lowerName.endsWith(".png") ||
+                                      lowerName.endsWith(".webp");
+                                    const isIco =
+                                      mime === "image/x-icon" ||
+                                      mime === "image/vnd.microsoft.icon" ||
+                                      lowerName.endsWith(".ico");
+
+                                    if (!isPngOrWebp && !isIco) {
+                                      setCustFaviconError(
+                                        "Unsupported favicon format. Please upload a PNG, ICO, or WebP file."
+                                      );
+                                      return;
+                                    }
+
+                                    if (file.size <= 0 || file.size > 5 * 1024 * 1024) {
+                                      setCustFaviconError(
+                                        "Favicon file must be non-empty and under 5 MB."
+                                      );
+                                      return;
+                                    }
+
+                                    if (isPngOrWebp && typeof createImageBitmap === "function") {
+                                      try {
+                                        const bmp = await createImageBitmap(file);
+                                        const { width, height } = bmp;
+                                        bmp.close();
+                                        if (width !== height) {
+                                          setCustFaviconNote(
+                                            `Uploaded image is ${width}×${height}. A square 512×512 PNG is recommended for sharp browser tabs.`
+                                          );
+                                        }
+                                      } catch {
+                                        setCustFaviconError(
+                                          "Could not decode image file. Please select a valid PNG, ICO, or WebP icon."
+                                        );
+                                        return;
+                                      }
+                                    }
+
+                                    setCustFaviconUploading(true);
+                                    try {
+                                      const up = await uploadTenantMedia("branding", file);
+                                      if (up.ok && up.publicUrl) {
+                                        setCustFaviconUrl(up.publicUrl);
+                                        setCustFaviconR2Key(up.r2Key ?? "");
+                                        setCustFaviconPreviewBroken(false);
+                                        await fetchAndApplyContext();
+                                        setStatusMessage(
+                                          "Favicon uploaded. Click Save Website Settings to publish."
+                                        );
+                                      } else {
+                                        setCustFaviconError(
+                                          up.error ?? "Favicon upload failed."
+                                        );
+                                      }
+                                    } finally {
+                                      setCustFaviconUploading(false);
+                                    }
+                                  }}
+                                />
+                              </label>
+
+                              {custFaviconUrl.trim() ? (
+                                <button
+                                  type="button"
+                                  disabled={custFaviconUploading}
+                                  onClick={() => {
+                                    setCustFaviconUrl("");
+                                    setCustFaviconR2Key("");
+                                    setCustFaviconError(null);
+                                    setCustFaviconNote(null);
+                                    setCustFaviconPreviewBroken(false);
+                                    setStatusMessage(
+                                      "Favicon removed. Click Save Website Settings to restore the website default."
+                                    );
+                                  }}
+                                  className={adminTheme.dangerCompactButton}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Remove</span>
+                                </button>
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                  ) : null}
+
+                  {/* Homepage Content */}
+                  {custSubTab === "homepage" ? (
+                  <section role="tabpanel" className="space-y-4">
+                    <h3 className={adminTheme.groupHeading}>Homepage Content</h3>
+                    <div className="grid gap-4">
+                      <div>
+                        <label className={adminTheme.label}>Homepage Banner Headline</label>
+                        <input
+                          value={custBannerHeadline}
+                          onChange={(e) => setCustBannerHeadline(e.target.value)}
+                          placeholder="Hero banner headline"
+                          className={adminTheme.input}
+                        />
+                      </div>
+                    </div>
+                  </section>
+                  ) : null}
+
+                  {/* Contact Information & Social Links */}
+                  {custSubTab === "contact" ? (
+                  <section role="tabpanel" className="space-y-4">
+                    <h3 className={adminTheme.groupHeading}>Contact Details &amp; Social Links</h3>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className={adminTheme.label}>WhatsApp Number</label>
+                        <input
+                          value={custWhatsapp}
+                          onChange={(e) => setCustWhatsapp(e.target.value)}
+                          placeholder="+91..."
+                          className={adminTheme.input}
+                        />
+                      </div>
+                      <div>
+                        <label className={adminTheme.label}>Contact Email</label>
+                        <input
+                          type="email"
+                          value={custEmail}
+                          onChange={(e) => setCustEmail(e.target.value)}
+                          placeholder="store@example.com"
+                          className={adminTheme.input}
+                        />
+                      </div>
+                      <div>
+                        <label className={adminTheme.label}>Phone Number</label>
+                        <input
+                          value={custPhone}
+                          onChange={(e) => setCustPhone(e.target.value)}
+                          placeholder="+91..."
+                          className={adminTheme.input}
+                        />
+                      </div>
+                      <div>
+                        <label className={adminTheme.label}>Instagram URL</label>
+                        <input
+                          type="url"
+                          value={custInstagramUrl}
+                          onChange={(e) => setCustInstagramUrl(e.target.value)}
+                          placeholder="https://www.instagram.com/yourstore/"
+                          className={adminTheme.input}
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className={adminTheme.label}>Store Address</label>
+                        <input
+                          value={custAddress}
+                          onChange={(e) => setCustAddress(e.target.value)}
+                          placeholder="Business street address"
+                          className={adminTheme.input}
+                        />
+                      </div>
+                    </div>
+                  </section>
+                  ) : null}
+
+                  {/* SEO & Policies */}
+                  {custSubTab === "seo" ? (
+                  <section role="tabpanel" className="space-y-4">
+                    <h3 className={adminTheme.groupHeading}>SEO &amp; Business Policies</h3>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className={adminTheme.label}>SEO Title</label>
+                        <input
+                          value={custSeoTitle}
+                          onChange={(e) => setCustSeoTitle(e.target.value)}
+                          placeholder="Page title for search engines"
+                          className={adminTheme.input}
+                        />
+                      </div>
+                      <div>
+                        <label className={adminTheme.label}>Shipping Policy Summary</label>
+                        <input
+                          value={custShippingNote}
+                          onChange={(e) => setCustShippingNote(e.target.value)}
+                          placeholder="Delivery and dispatch note"
+                          className={adminTheme.input}
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className={adminTheme.label}>SEO Meta Description</label>
+                        <input
+                          value={custSeoDesc}
+                          onChange={(e) => setCustSeoDesc(e.target.value)}
+                          placeholder="Search engine description"
+                          className={adminTheme.input}
+                        />
+                      </div>
+                    </div>
+                  </section>
+                  ) : null}
+
+                  {permissions.has("store:settings:write") ? (
+                    <div className="flex justify-end border-t border-[#E2E8F0] pt-4 dark:border-[#1E293B]">
+                      <button type="submit" className={adminTheme.primaryButton}>
+                        <Save className="h-4 w-4 text-[#F97316]" aria-hidden="true" />
+                        <span>Save Website Settings</span>
+                      </button>
+                    </div>
+                  ) : null}
+                </form>
+              </div>
+            ) : null}
+
+            {activeTab === "orders" ? (
+              <OrdersManagement
+                lang={lang}
+                canWrite={permissions.has("store:orders:write")}
+              />
+            ) : null}
+
+            {activeTab === "payments" ? (
+              <PaymentsManagement
+                lang={lang}
+                canRefund={
+                  permissions.has("store:orders:write") &&
+                  (ctx.role?.id === "store_owner" || ctx.role?.id === "store_manager")
+                }
+              />
+            ) : null}
+
+            {activeTab === "payment-settings" ? (
+              <PaymentSettingsPanel
+                lang={lang}
+                canWrite={permissions.has("store:settings:write")}
+                isOwner={ctx.role?.id === "store_owner"}
+              />
+            ) : null}
+
+            {activeTab === "customers" ? (
+              <CustomersManagement
+                lang={lang}
+                canWrite={permissions.has("store:customers:write")}
+              />
             ) : null}
 
             {activeTab === "staff" ? (
-              <div className="space-y-6 border border-gold/25 bg-white p-6">
+              <div className="space-y-4">
+                {staffUsage ? (
+                  <QuotaBanner
+                    lang={lang}
+                    resourceLabel="Staff Accounts"
+                    usedLabel={String(staffUsage.used)}
+                    limitLabel={staffUsage.limit === null ? "∞" : String(staffUsage.limit)}
+                    remainingLabel={
+                      staffUsage.remaining === null
+                        ? "Unlimited"
+                        : `${staffUsage.remaining} slot(s) (owner included)`
+                    }
+                    nearLimit={staffUsage.nearLimit}
+                    limitReached={staffUsage.limitReached}
+                    overQuota={staffUsage.overQuota}
+                  />
+                ) : null}
+
+                <div className={`${adminTheme.cardPadded} flex flex-wrap items-center justify-between gap-4`}>
+                  <div>
+                    <h2 className={adminTheme.pageHeading}>
+                      {DASHBOARD_COPY[lang].staff}
+                    </h2>
+                    <p className={`${adminTheme.mutedText} mt-1`}>
+                      Invite store team members and manage role-based permissions. Your plan&apos;s staff limit includes the Store Owner plus active, invited, and suspended members.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={
+                        staffUsage?.limitReached
+                          ? adminTheme.badgeDanger
+                          : adminTheme.badgeNeutral
+                      }
+                    >
+                      {staffUsage
+                        ? `${staffUsage.used} / ${staffUsage.limit ?? "∞"} members (${staffUsage.remaining ?? "∞"} remaining)`
+                        : `${staffList.length} members`}
+                    </span>
+                  </div>
+                </div>
+
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
@@ -1466,89 +1688,233 @@ export function StoreAdminApp({
                         ...(inviteRole === "store_manager" ? { customPermissions: inviteCustomPerms } : {}),
                       }),
                     });
-                    setStatusMessage(res.ok ? "Staff member invited/updated." : (res.data.error ?? "Failed."));
+                    setStatusMessage(
+                      res.ok ? "Staff member invited/updated." : (res.data.error ?? "Failed.")
+                    );
                     if (res.ok) {
                       setInviteEmail("");
                       setInviteName("");
-                      await loadTabData("staff");
+                      await Promise.all([loadTabData("staff"), fetchAndApplyContext()]);
                     }
                   }}
-                  className="grid gap-3 border-b border-gold/20 pb-6 sm:grid-cols-3"
+                  className={`${adminTheme.cardPadded} space-y-4`}
                 >
-                  <input
-                    type="email"
-                    required
-                    value={inviteEmail}
-                    onChange={(e) => setInviteEmail(e.target.value)}
-                    placeholder="Staff Email"
-                    className="border border-gold/40 px-3 py-2 text-xs"
-                  />
-                  <input
-                    value={inviteName}
-                    onChange={(e) => setInviteName(e.target.value)}
-                    placeholder="Full Name"
-                    className="border border-gold/40 px-3 py-2 text-xs"
-                  />
-                  <select
-                    value={inviteRole}
-                    onChange={(e) => setInviteRole(e.target.value)}
-                    className="border border-gold/40 px-3 py-2 text-xs"
-                  >
-                    <option value="store_manager">Store Manager (Configurable)</option>
-                    <option value="product_manager">Product Manager</option>
-                    <option value="order_manager">Order Manager</option>
-                    <option value="store_owner">Store Owner</option>
-                  </select>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <div>
+                      <label className={adminTheme.label}>
+                        Staff Email <span className="text-[#DC2626]">*</span>
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={inviteEmail}
+                        onChange={(e) => setInviteEmail(e.target.value)}
+                        placeholder="member@yourstore.com"
+                        className={adminTheme.input}
+                      />
+                    </div>
+                    <div>
+                      <label className={adminTheme.label}>Full Name</label>
+                      <input
+                        value={inviteName}
+                        onChange={(e) => setInviteName(e.target.value)}
+                        placeholder="Staff member name"
+                        className={adminTheme.input}
+                      />
+                    </div>
+                    <div>
+                      <label className={adminTheme.label}>Role</label>
+                      <select
+                        value={inviteRole}
+                        onChange={(e) => setInviteRole(e.target.value)}
+                        className={adminTheme.select}
+                      >
+                        <option value="store_manager">Store Manager (Configurable)</option>
+                        <option value="product_manager">Product Manager</option>
+                        <option value="order_manager">Order Manager</option>
+                        <option value="store_owner">Store Owner</option>
+                      </select>
+                    </div>
+                  </div>
+
                   {inviteRole === "store_manager" && availableTenantPerms.length > 0 ? (
-                    <div className="sm:col-span-3 flex flex-wrap gap-3 text-xs">
-                      {availableTenantPerms.map((p) => (
-                        <label key={p.id} className="flex items-center gap-1.5">
-                          <input
-                            type="checkbox"
-                            checked={inviteCustomPerms.includes(p.id)}
-                            onChange={(e) =>
-                              setInviteCustomPerms((prev) =>
-                                e.target.checked ? [...prev, p.id] : prev.filter((x) => x !== p.id)
-                              )
-                            }
-                          />
-                          <span>{p.id}</span>
-                        </label>
-                      ))}
+                    <div className="space-y-2">
+                      <p className={adminTheme.label}>Custom Permissions</p>
+                      <div className="flex flex-wrap gap-2.5">
+                        {availableTenantPerms.map((p) => (
+                          <label
+                            key={p.id}
+                            className={`${adminTheme.subSurface} flex cursor-pointer items-center gap-2 px-3 py-1.5 text-[12px] text-[#0F172A] dark:text-[#F8FAFC]`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={inviteCustomPerms.includes(p.id)}
+                              onChange={(e) =>
+                                setInviteCustomPerms((prev) =>
+                                  e.target.checked ? [...prev, p.id] : prev.filter((x) => x !== p.id)
+                                )
+                              }
+                              className="accent-[#F97316]"
+                            />
+                            <span className={adminTheme.monoText}>{p.id}</span>
+                          </label>
+                        ))}
+                      </div>
                     </div>
                   ) : null}
-                  <button
-                    type="submit"
-                    className="sm:col-span-3 cursor-pointer bg-burgundy px-4 py-2 text-xs uppercase tracking-wider text-ivory"
-                  >
-                    Invite / Assign Role
-                  </button>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={Boolean(staffUsage?.limitReached)}
+                      title={
+                        staffUsage?.limitReached
+                          ? "Staff limit reached. Remove an unused member or upgrade your plan."
+                          : undefined
+                      }
+                      className={`${adminTheme.primaryButton} disabled:cursor-not-allowed disabled:opacity-50`}
+                    >
+                      <UserPlus className="h-4 w-4 text-[#F97316]" aria-hidden="true" />
+                      <span>
+                        {staffUsage?.limitReached ? "Staff Limit Reached" : "Invite / Assign Role"}
+                      </span>
+                    </button>
+                  </div>
                 </form>
 
-                <ul className="divide-y divide-gold/20 text-xs">
-                  {staffList.map((m) => (
-                    <li key={m.membershipId} className="flex items-center justify-between py-2.5">
-                      <span>
-                        <strong>{m.fullName}</strong> ({m.email}) — {m.roleName} · {m.status}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await adminApiFetch(`/api/store-admin/staff/${m.membershipId}`, {
-                            method: "PATCH",
-                            body: JSON.stringify({
-                              status: m.status === "active" ? "suspended" : "active",
-                            }),
-                          });
-                          await loadTabData("staff");
-                        }}
-                        className="cursor-pointer border border-gold/40 px-2.5 py-1"
-                      >
-                        {m.status === "active" ? "Suspend" : "Activate"}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                <div className={adminTheme.tableWrapper}>
+                  {staffList.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center gap-2 px-6 py-14 text-center">
+                      <Users className="h-10 w-10 text-[#CBD5E1] dark:text-[#334155]" />
+                      <p className="text-[15px] font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                        No staff members found
+                      </p>
+                      <p className={adminTheme.mutedText}>
+                        Use the form above to invite store managers or team members.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[640px] text-left text-[13px]">
+                        <thead className={adminTheme.tableHead}>
+                          <tr>
+                            <th className="px-4 py-3">Member</th>
+                            <th className="px-4 py-3">Role</th>
+                            <th className="px-4 py-3">Status</th>
+                            <th className="px-4 py-3 text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
+                          {staffList.map((m) => (
+                            <tr key={m.membershipId} className={adminTheme.tableRow}>
+                              <td className="px-4 py-3">
+                                <p className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                                  {m.fullName}
+                                </p>
+                                <p className="text-[12px] text-[#64748B] dark:text-[#94A3B8]">
+                                  {m.email}
+                                </p>
+                              </td>
+                              <td className="px-4 py-3 text-[#475569] dark:text-[#CBD5E1]">
+                                {m.roleName}
+                              </td>
+                              <td className="px-4 py-3">
+                                <span
+                                  className={
+                                    m.status === "active"
+                                      ? adminTheme.badgeSuccess
+                                      : adminTheme.badgeDanger
+                                  }
+                                >
+                                  {m.status}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-right">
+                                <div className="inline-flex items-center justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      const res = await adminApiFetch<{ error?: string }>(
+                                        `/api/store-admin/staff/${m.membershipId}`,
+                                        {
+                                          method: "PATCH",
+                                          body: JSON.stringify({
+                                            status: m.status === "active" ? "suspended" : "active",
+                                          }),
+                                        }
+                                      );
+                                      if (!res.ok) {
+                                        setStatusMessage(
+                                          res.data?.error ?? "Could not update member status."
+                                        );
+                                        return;
+                                      }
+                                      setStatusMessage(
+                                        m.status === "active"
+                                          ? `${m.fullName} suspended.`
+                                          : `${m.fullName} reactivated.`
+                                      );
+                                      await Promise.all([loadTabData("staff"), fetchAndApplyContext()]);
+                                    }}
+                                    className={
+                                      m.status === "active"
+                                        ? adminTheme.dangerCompactButton
+                                        : adminTheme.compactButton
+                                    }
+                                  >
+                                    {m.status === "active" ? "Suspend" : "Activate"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      m.userId === ctx.user?.id ||
+                                      (m.roleId === "store_owner" && ownerMembershipCount <= 1)
+                                    }
+                                    title={
+                                      m.userId === ctx.user?.id
+                                        ? "You cannot remove your own membership."
+                                        : m.roleId === "store_owner" && ownerMembershipCount <= 1
+                                          ? "Last Store Owner cannot be removed."
+                                          : "Remove store membership"
+                                    }
+                                    onClick={async () => {
+                                      if (
+                                        typeof window !== "undefined" &&
+                                        !window.confirm(
+                                          `Remove ${m.fullName} (${m.email}) from this store? Their account in other stores (if any) will not be deleted.`
+                                        )
+                                      ) {
+                                        return;
+                                      }
+                                      const res = await adminApiFetch<{ error?: string }>(
+                                        `/api/store-admin/staff/${m.membershipId}`,
+                                        { method: "DELETE" }
+                                      );
+                                      if (!res.ok) {
+                                        setStatusMessage(
+                                          res.data?.error ?? "Could not remove staff member."
+                                        );
+                                        return;
+                                      }
+                                      setStatusMessage(
+                                        `Removed ${m.fullName} from this store. Staff slot released.`
+                                      );
+                                      await Promise.all([loadTabData("staff"), fetchAndApplyContext()]);
+                                    }}
+                                    className={`${adminTheme.dangerCompactButton} disabled:cursor-not-allowed disabled:opacity-40`}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>Remove</span>
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
               </div>
             ) : null}
           </section>

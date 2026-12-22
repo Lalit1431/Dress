@@ -30,10 +30,13 @@ export function ProductDetailClient({ product: initialProduct }: { product: Prod
   const { hasFeature } = useFeatures();
   const { resolvedTemplate } = usePackage();
 
-  const [runtimeProduct, setRuntimeProduct] = useState<RuntimeProduct>(initialProduct);
+  const fetchKey = `${tenantId ?? ""}:${initialProduct.id}:${initialProduct.slug}`;
+  const [hydratedState, setHydratedState] = useState<{
+    key: string;
+    product: RuntimeProduct;
+  } | null>(null);
 
   useEffect(() => {
-    setRuntimeProduct(initialProduct);
     const hasFullDetails =
       (initialProduct as RuntimeProduct).variants !== undefined;
     if (!isProductionMode || !tenantId || !initialProduct.slug || hasFullDetails) return;
@@ -42,7 +45,7 @@ export function ProductDetailClient({ product: initialProduct }: { product: Prod
       .then((res) => {
         if (!controller.signal.aborted && res.product) {
           const mapped = mapPublicProductToProduct(res.product, tenantId);
-          setRuntimeProduct(mapped);
+          setHydratedState({ key: fetchKey, product: mapped });
           registerRuntimeProducts([mapped]);
         }
       })
@@ -50,9 +53,12 @@ export function ProductDetailClient({ product: initialProduct }: { product: Prod
         // Preserve current state if single-item refresh fails
       });
     return () => controller.abort();
-  }, [initialProduct, isProductionMode, tenantId, registerRuntimeProducts]);
+  }, [fetchKey, initialProduct, isProductionMode, tenantId, registerRuntimeProducts]);
 
-  const product = runtimeProduct;
+  const product =
+    hydratedState?.key === fetchKey
+      ? hydratedState.product
+      : (initialProduct as RuntimeProduct);
 
   const canCart = hasFeature("shoppingCart");
   const canWishlist = hasFeature("wishlist");

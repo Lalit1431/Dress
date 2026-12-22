@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useMemo } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { useBrand, usePackage, usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { CategoryImageFrame } from "@/components/shared/ui/CategoryImageFrame";
 import { EditorialReveal, SectionHeader } from "@/components/shared/ui/MotionPrimitives";
 import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import {
@@ -57,10 +57,9 @@ function JewelleryCategoryRow({
               className="focus-visible:ring-gold relative block focus-visible:ring-2 focus-visible:outline-none"
             >
               <div className="relative aspect-[4/3] w-full overflow-hidden bg-ivory-muted">
-                <Image
+                <CategoryImageFrame
                   src={cat.image}
                   alt={`${cat.title} — ${cat.subtitle}`}
-                  fill
                   sizes="(max-width: 640px) 94vw, (max-width: 1024px) 46vw, 31vw"
                   className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
                 />

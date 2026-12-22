@@ -441,10 +441,15 @@ export const productImages = sqliteTable(
     url: text("url").notNull(),
     sortOrder: integer("sort_order").notNull().default(0),
     altText: text("alt_text").notNull().default(""),
+    colorId: text("color_id"),
+    colorName: text("color_name"),
+    variantSku: text("variant_sku"),
+    isPrimary: integer("is_primary", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [
     index("idx_product_images_tenant_product").on(t.tenantId, t.productId),
     index("idx_product_images_tenant_prod_sort").on(t.tenantId, t.productId, t.sortOrder),
+    index("idx_product_images_tenant_prod_color").on(t.tenantId, t.productId, t.colorId, t.sortOrder),
   ]
 );
 
@@ -464,6 +469,11 @@ export const inventory = sqliteTable(
     sku: text("sku").notNull(),
     size: text("size").notNull().default("Free Size"),
     colorName: text("color_name").notNull().default("Default"),
+    colorId: text("color_id"),
+    colorHex: text("color_hex"),
+    priceOverrideInr: integer("price_override_inr"),
+    originalPriceOverrideInr: integer("original_price_override_inr"),
+    isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
     quantity: integer("quantity").notNull().default(0),
     reservedQuantity: integer("reserved_quantity").notNull().default(0),
     lowStockThreshold: integer("low_stock_threshold").notNull().default(5),
@@ -473,11 +483,13 @@ export const inventory = sqliteTable(
     uniqueIndex("uq_inventory_tenant_sku").on(t.tenantId, t.sku),
     index("idx_inventory_tenant_product").on(t.tenantId, t.productId),
     index("idx_inventory_tenant_qty_thresh").on(t.tenantId, t.quantity, t.lowStockThreshold),
+    index("idx_inventory_tenant_prod_combo").on(t.tenantId, t.productId, t.colorId, t.size),
   ]
 );
 
 /**
- * 20. customers — Tenant-scoped customer directory
+ * 20. customers — Tenant-scoped customer directory & customer authentication accounts.
+ * Strictly isolated from platform/store admin `users`, `memberships`, and `sessions`.
  */
 export const customers = sqliteTable(
   "customers",
@@ -492,16 +504,80 @@ export const customers = sqliteTable(
     phone: text("phone").notNull().default(""),
     city: text("city").notNull().default(""),
     country: text("country").notNull().default("India"),
+    passwordHash: text("password_hash"),
+    accountStatus: text("account_status").notNull().default("active"), // active | suspended
+    emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
+    lastLoginAt: text("last_login_at"),
     createdAt: text("created_at").notNull().default(nowIso),
+    updatedAt: text("updated_at").notNull().default(nowIso),
   },
   (t) => [
     uniqueIndex("uq_customers_tenant_email").on(t.tenantId, t.email),
     index("idx_customers_tenant").on(t.tenantId),
+    index("idx_customers_tenant_status_created").on(t.tenantId, t.accountStatus, t.createdAt),
   ]
 );
 
 /**
- * 21. orders — Tenant-scoped customer orders
+ * 20b. customer_sessions — Tenant-scoped server-side customer sessions.
+ * Never interchangeable with administrative `sessions`.
+ */
+export const customerSessions = sqliteTable(
+  "customer_sessions",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    customerId: text("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    csrfTokenHash: text("csrf_token_hash").notNull(),
+    ipHash: text("ip_hash"),
+    userAgent: text("user_agent"),
+    expiresAt: text("expires_at").notNull(),
+    revokedAt: text("revoked_at"),
+    lastSeenAt: text("last_seen_at").notNull().default(nowIso),
+    createdAt: text("created_at").notNull().default(nowIso),
+  },
+  (t) => [
+    uniqueIndex("uq_customer_sessions_token_hash").on(t.tokenHash),
+    index("idx_customer_sessions_tenant_customer").on(
+      t.tenantId,
+      t.customerId,
+      t.revokedAt,
+      t.expiresAt
+    ),
+  ]
+);
+
+/**
+ * 20c. customer_password_reset_tokens — Single-use hashed customer password reset tokens.
+ */
+export const customerPasswordResetTokens = sqliteTable(
+  "customer_password_reset_tokens",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    customerId: text("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: text("expires_at").notNull(),
+    usedAt: text("used_at"),
+    createdAt: text("created_at").notNull().default(nowIso),
+  },
+  (t) => [
+    uniqueIndex("uq_customer_reset_token_hash").on(t.tokenHash),
+    index("idx_customer_reset_tenant_customer").on(t.tenantId, t.customerId),
+  ]
+);
+
+/**
+ * 21. orders — Tenant-scoped customer orders (integer paise + separate payment/fulfillment states)
  */
 export const orders = sqliteTable(
   "orders",
@@ -514,13 +590,34 @@ export const orders = sqliteTable(
       .notNull()
       .references(() => customers.id, { onDelete: "restrict" }),
     orderNumber: text("order_number").notNull(),
-    status: text("status").notNull().default("pending"), // pending | confirmed | shipped | delivered | cancelled
-    channel: text("channel").notNull().default("whatsapp"), // whatsapp | online_checkout
+    status: text("status").notNull().default("pending"),
+    channel: text("channel").notNull().default("whatsapp"),
+    currency: text("currency").notNull().default("INR"),
     subtotalInr: integer("subtotal_inr").notNull(),
     discountInr: integer("discount_inr").notNull().default(0),
     totalInr: integer("total_inr").notNull(),
+    subtotalPaise: integer("subtotal_paise").notNull().default(0),
+    discountPaise: integer("discount_paise").notNull().default(0),
+    shippingPaise: integer("shipping_paise").notNull().default(0),
+    taxPaise: integer("tax_paise").notNull().default(0),
+    totalPaise: integer("total_paise").notNull().default(0),
+    paymentStatus: text("payment_status").notNull().default("pending"),
+    fulfillmentStatus: text("fulfillment_status").notNull().default("pending_confirmation"),
+    razorpayOrderId: text("razorpay_order_id"),
+    razorpayPaymentId: text("razorpay_payment_id"),
+    idempotencyKey: text("idempotency_key"),
+    guestAccessTokenHash: text("guest_access_token_hash"),
+    guestAccessExpiresAt: text("guest_access_expires_at"),
+    isGuest: integer("is_guest", { mode: "boolean" }).notNull().default(false),
+    customerNameSnapshot: text("customer_name_snapshot").notNull().default(""),
+    customerEmailSnapshot: text("customer_email_snapshot").notNull().default(""),
+    customerMobileSnapshot: text("customer_mobile_snapshot").notNull().default(""),
     shippingAddressJson: text("shipping_address_json").notNull().default("{}"),
+    reservationExpiresAt: text("reservation_expires_at"),
+    paidAt: text("paid_at"),
+    cancelledAt: text("cancelled_at"),
     createdAt: text("created_at").notNull().default(nowIso),
+    updatedAt: text("updated_at").notNull().default(nowIso),
   },
   (t) => [
     uniqueIndex("uq_orders_tenant_number").on(t.tenantId, t.orderNumber),
@@ -528,11 +625,13 @@ export const orders = sqliteTable(
     index("idx_orders_tenant_created").on(t.tenantId, t.createdAt),
     index("idx_orders_tenant_created_id").on(t.tenantId, t.createdAt, t.id),
     index("idx_orders_tenant_customer_created").on(t.tenantId, t.customerId, t.createdAt),
+    index("idx_orders_tenant_payment_status").on(t.tenantId, t.paymentStatus, t.createdAt),
+    index("idx_orders_tenant_fulfillment_status").on(t.tenantId, t.fulfillmentStatus, t.createdAt),
   ]
 );
 
 /**
- * 22. order_items — Tenant-scoped line items for each order
+ * 22. order_items — Immutable tenant-scoped line item snapshots for each order
  */
 export const orderItems = sqliteTable(
   "order_items",
@@ -548,16 +647,23 @@ export const orderItems = sqliteTable(
       .notNull()
       .references(() => products.id, { onDelete: "restrict" }),
     productNameSnapshot: text("product_name_snapshot").notNull(),
+    productSkuSnapshot: text("product_sku_snapshot").notNull().default(""),
+    variantId: text("variant_id"),
+    variantSkuSnapshot: text("variant_sku_snapshot").notNull().default(""),
     size: text("size").notNull(),
     colorName: text("color_name").notNull(),
+    imageUrlSnapshot: text("image_url_snapshot").notNull().default(""),
     quantity: integer("quantity").notNull(),
     unitPriceInr: integer("unit_price_inr").notNull(),
+    unitPricePaise: integer("unit_price_paise").notNull().default(0),
+    originalPricePaise: integer("original_price_paise"),
+    lineTotalPaise: integer("line_total_paise").notNull().default(0),
   },
   (t) => [index("idx_order_items_tenant_order").on(t.tenantId, t.orderId)]
 );
 
 /**
- * 23. payments — Tenant-scoped order checkout & subscription payment ledger (Razorpay preferred)
+ * 23. payments — Tenant-scoped order checkout & subscription payment ledger
  */
 export const payments = sqliteTable(
   "payments",
@@ -566,22 +672,246 @@ export const payments = sqliteTable(
     tenantId: text("tenant_id")
       .notNull()
       .references(() => tenants.id, { onDelete: "cascade" }),
-    paymentType: text("payment_type").notNull(), // order_checkout | setup_fee | monthly_maintenance
+    paymentType: text("payment_type").notNull(),
     orderId: text("order_id").references(() => orders.id, { onDelete: "set null" }),
     subscriptionId: text("subscription_id").references(() => subscriptions.id, {
       onDelete: "set null",
     }),
-    provider: text("provider").notNull().default("razorpay"), // razorpay | manual
+    provider: text("provider").notNull().default("razorpay"),
     providerPaymentId: text("provider_payment_id"),
     amountInr: integer("amount_inr").notNull(),
+    amountPaise: integer("amount_paise").notNull().default(0),
+    refundedPaise: integer("refunded_paise").notNull().default(0),
     currency: text("currency").notNull().default("INR"),
-    status: text("status").notNull().default("pending"), // pending | captured | failed | refunded
+    status: text("status").notNull().default("pending"),
+    razorpayOrderId: text("razorpay_order_id"),
+    razorpayPaymentId: text("razorpay_payment_id"),
+    razorpaySignatureVerified: integer("razorpay_signature_verified", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    method: text("method"),
+    failureCode: text("failure_code"),
+    failureDescription: text("failure_description"),
+    idempotencyKey: text("idempotency_key"),
+    capturedAt: text("captured_at"),
     createdAt: text("created_at").notNull().default(nowIso),
+    updatedAt: text("updated_at").notNull().default(nowIso),
   },
   (t) => [
     uniqueIndex("uq_payments_provider_id").on(t.provider, t.providerPaymentId),
     index("idx_payments_tenant_type").on(t.tenantId, t.paymentType),
     index("idx_payments_tenant_status_created").on(t.tenantId, t.status, t.createdAt),
+    index("idx_payments_tenant_order").on(t.tenantId, t.orderId),
+  ]
+);
+
+/**
+ * 25. tenant_payment_configs — Encrypted tenant Razorpay merchant credentials
+ */
+export const tenantPaymentConfigs = sqliteTable(
+  "tenant_payment_configs",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull().default("razorpay"),
+    mode: text("mode").notNull().default("test"),
+    isEnabled: integer("is_enabled", { mode: "boolean" }).notNull().default(false),
+    keyId: text("key_id").notNull().default(""),
+    keySecretEncrypted: text("key_secret_encrypted"),
+    keySecretMasked: text("key_secret_masked").notNull().default(""),
+    webhookSecretEncrypted: text("webhook_secret_encrypted"),
+    webhookSecretMasked: text("webhook_secret_masked").notNull().default(""),
+    webhookEndpointId: text("webhook_endpoint_id").notNull(),
+    connectionStatus: text("connection_status").notNull().default("not_configured"),
+    lastVerifiedAt: text("last_verified_at"),
+    lastError: text("last_error"),
+    updatedByUserId: text("updated_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: text("created_at").notNull().default(nowIso),
+    updatedAt: text("updated_at").notNull().default(nowIso),
+  },
+  (t) => [
+    uniqueIndex("uq_tenant_payment_configs_tenant").on(t.tenantId),
+    uniqueIndex("uq_tenant_payment_configs_webhook_id").on(t.webhookEndpointId),
+  ]
+);
+
+/**
+ * 26. payment_attempts — Tracks retries & ambiguous gateway timeouts per order
+ */
+export const paymentAttempts = sqliteTable(
+  "payment_attempts",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    attemptNumber: integer("attempt_number").notNull(),
+    razorpayOrderId: text("razorpay_order_id"),
+    razorpayPaymentId: text("razorpay_payment_id"),
+    amountPaise: integer("amount_paise").notNull(),
+    currency: text("currency").notNull().default("INR"),
+    status: text("status").notNull().default("created"),
+    errorCode: text("error_code"),
+    errorDescription: text("error_description"),
+    createdAt: text("created_at").notNull().default(nowIso),
+    updatedAt: text("updated_at").notNull().default(nowIso),
+  },
+  (t) => [index("idx_payment_attempts_tenant_order").on(t.tenantId, t.orderId, t.attemptNumber)]
+);
+
+/**
+ * 27. payment_webhook_events — Durable webhook event deduplication & replay log
+ */
+export const paymentWebhookEvents = sqliteTable(
+  "payment_webhook_events",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    eventId: text("event_id").notNull(),
+    eventType: text("event_type").notNull(),
+    razorpayOrderId: text("razorpay_order_id"),
+    razorpayPaymentId: text("razorpay_payment_id"),
+    razorpayRefundId: text("razorpay_refund_id"),
+    payloadSha256: text("payload_sha256").notNull(),
+    status: text("status").notNull().default("received"),
+    processingNote: text("processing_note"),
+    receivedAt: text("received_at").notNull().default(nowIso),
+    processedAt: text("processed_at"),
+  },
+  (t) => [
+    uniqueIndex("uq_webhook_events_tenant_event_id").on(t.tenantId, t.eventId),
+    index("idx_webhook_events_tenant_received").on(t.tenantId, t.receivedAt),
+  ]
+);
+
+/**
+ * 28. refunds — Tenant-scoped refund records ledger
+ */
+export const refunds = sqliteTable(
+  "refunds",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "restrict" }),
+    paymentId: text("payment_id")
+      .notNull()
+      .references(() => payments.id, { onDelete: "restrict" }),
+    razorpayPaymentId: text("razorpay_payment_id"),
+    razorpayRefundId: text("razorpay_refund_id"),
+    amountPaise: integer("amount_paise").notNull(),
+    currency: text("currency").notNull().default("INR"),
+    status: text("status").notNull().default("created"),
+    reason: text("reason").notNull().default(""),
+    idempotencyKey: text("idempotency_key").notNull(),
+    initiatedByUserId: text("initiated_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    processedAt: text("processed_at"),
+    createdAt: text("created_at").notNull().default(nowIso),
+    updatedAt: text("updated_at").notNull().default(nowIso),
+  },
+  (t) => [
+    uniqueIndex("uq_refunds_tenant_idempotency").on(t.tenantId, t.idempotencyKey),
+    index("idx_refunds_tenant_order").on(t.tenantId, t.orderId),
+  ]
+);
+
+/**
+ * 29. inventory_reservations — Exact variant-level stock reservations
+ */
+export const inventoryReservations = sqliteTable(
+  "inventory_reservations",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    inventoryId: text("inventory_id")
+      .notNull()
+      .references(() => inventory.id, { onDelete: "restrict" }),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "restrict" }),
+    variantSku: text("variant_sku").notNull(),
+    quantity: integer("quantity").notNull(),
+    status: text("status").notNull().default("active"),
+    expiresAt: text("expires_at").notNull(),
+    releasedAt: text("released_at"),
+    capturedAt: text("captured_at"),
+    createdAt: text("created_at").notNull().default(nowIso),
+  },
+  (t) => [
+    uniqueIndex("uq_inv_res_order_variant").on(t.orderId, t.inventoryId),
+    index("idx_inv_res_tenant_status_exp").on(t.tenantId, t.status, t.expiresAt),
+  ]
+);
+
+/**
+ * 30. order_status_history — Immutable order/payment/refund transition audit trail
+ */
+export const orderStatusHistory = sqliteTable(
+  "order_status_history",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    changeType: text("change_type").notNull(),
+    fromStatus: text("from_status"),
+    toStatus: text("to_status").notNull(),
+    actorType: text("actor_type").notNull(),
+    actorId: text("actor_id"),
+    note: text("note").notNull().default(""),
+    createdAt: text("created_at").notNull().default(nowIso),
+  },
+  (t) => [index("idx_order_status_history_tenant_order").on(t.tenantId, t.orderId, t.createdAt)]
+);
+
+/**
+ * 24. tenant_media_objects — Durable tenant-scoped R2 storage ledger & upload reservation lifecycle
+ */
+export const tenantMediaObjects = sqliteTable(
+  "tenant_media_objects",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    r2Key: text("r2_key").notNull(),
+    folder: text("folder").notNull(), // products | categories | branding | hero
+    contentType: text("content_type").notNull(),
+    reservedBytes: integer("reserved_bytes").notNull().default(0),
+    actualBytes: integer("actual_bytes").notNull().default(0),
+    status: text("status").notNull().default("pending_upload"), // pending_upload | finalizing | active | deleting | expired | failed
+    grantTokenHash: text("grant_token_hash"),
+    expiresAt: text("expires_at"),
+    uploadedAt: text("uploaded_at"),
+    createdAt: text("created_at").notNull().default(nowIso),
+    updatedAt: text("updated_at").notNull().default(nowIso),
+  },
+  (t) => [
+    uniqueIndex("uq_tenant_media_r2_key").on(t.r2Key),
+    index("idx_tenant_media_tenant_status").on(t.tenantId, t.status, t.expiresAt),
+    index("idx_tenant_media_tenant_folder").on(t.tenantId, t.folder),
   ]
 );
 
@@ -608,3 +938,4 @@ export type CustomerRow = typeof customers.$inferSelect;
 export type OrderRow = typeof orders.$inferSelect;
 export type OrderItemRow = typeof orderItems.$inferSelect;
 export type PaymentRow = typeof payments.$inferSelect;
+export type TenantMediaObjectRow = typeof tenantMediaObjects.$inferSelect;

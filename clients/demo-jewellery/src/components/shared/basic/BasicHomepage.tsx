@@ -7,6 +7,7 @@ import { ArrowRight, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { useBrand, usePackage, usePlatform } from "@/components/shared/providers/PlatformProvider";
 import { BasicHeroSection } from "@/components/shared/basic/BasicHeroSection";
 import { ProductCard } from "@/components/shared/product/ProductCard";
+import { CategoryImageFrame } from "@/components/shared/ui/CategoryImageFrame";
 import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import { buildGeneralWhatsAppUrl } from "@/lib/utils";
 
@@ -69,10 +70,9 @@ export function BasicHomepage() {
                 className="group overflow-hidden border border-gold/25 bg-ivory transition-colors hover:border-burgundy"
               >
                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-ivory-muted">
-                  <Image
+                  <CategoryImageFrame
                     src={cat.image}
                     alt={cat.title}
-                    fill
                     sizes="(max-width: 640px) 48vw, (max-width: 1024px) 32vw, 24vw"
                     className="object-cover object-top transition-transform duration-300 group-hover:scale-105"
                   />

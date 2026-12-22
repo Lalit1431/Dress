@@ -16,6 +16,7 @@ import {
   type TrustedHostConfig,
 } from "@/lib/routing/host-classifier";
 import type { BusinessMode, FeatureKey, PackageType } from "@/types/platform";
+import { normalizeColorEntries, resolveColorHexByName, slugifyColorId } from "@shared/contracts/variants";
 
 export interface PublicStorefrontDeps {
   db: AppDatabase;
@@ -108,6 +109,180 @@ function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
+}
+
+interface RawImageRow {
+  productId?: string;
+  r2Key: string;
+  url: string;
+  altText: string;
+  sortOrder: number;
+  colorId: string | null;
+  colorName: string | null;
+  variantSku: string | null;
+  isPrimary: boolean;
+}
+
+interface RawInventoryRow {
+  id: string;
+  productId?: string;
+  sku: string;
+  size: string;
+  colorName: string;
+  colorId: string | null;
+  colorHex: string | null;
+  priceOverrideInr: number | null;
+  originalPriceOverrideInr: number | null;
+  isActive: boolean;
+  quantity: number;
+  reservedQuantity: number;
+}
+
+function buildPublicProductMediaAndVariants(params: {
+  basePriceInr: number;
+  baseOriginalPriceInr: number | null;
+  priceVisible: boolean;
+  rawColors: unknown;
+  rawImages: RawImageRow[];
+  rawInventory: RawInventoryRow[];
+}) {
+  const normalizedColors = normalizeColorEntries(params.rawColors);
+  const colorById = new Map(normalizedColors.map((c) => [c.id, c]));
+  const colorByName = new Map(normalizedColors.map((c) => [c.name.toLowerCase(), c]));
+
+  const defaultImages: Array<{
+    url: string;
+    r2Key: string;
+    altText: string;
+    sortOrder: number;
+    isPrimary: boolean;
+  }> = [];
+
+  const imagesByColorId = new Map<
+    string,
+    Array<{
+      url: string;
+      r2Key: string;
+      altText: string;
+      sortOrder: number;
+      isPrimary: boolean;
+    }>
+  >();
+
+  const imageByVariantSku = new Map<string, string>();
+
+  for (const img of params.rawImages) {
+    const publicImg = {
+      url: img.url,
+      r2Key: img.r2Key,
+      altText: img.altText,
+      sortOrder: img.sortOrder,
+      isPrimary: Boolean(img.isPrimary),
+    };
+
+    if (img.variantSku && img.variantSku.trim()) {
+      const skuKey = img.variantSku.trim().toUpperCase();
+      if (!imageByVariantSku.has(skuKey) || img.isPrimary) {
+        imageByVariantSku.set(skuKey, img.url);
+      }
+    }
+
+    const cid = img.colorId?.trim();
+    const cname = img.colorName?.trim().toLowerCase();
+    const resolvedColor =
+      (cid ? colorById.get(cid) : undefined) ??
+      (cname ? colorByName.get(cname) : undefined);
+
+    if (resolvedColor) {
+      const list = imagesByColorId.get(resolvedColor.id) ?? [];
+      list.push(publicImg);
+      imagesByColorId.set(resolvedColor.id, list);
+    } else if (cid) {
+      const list = imagesByColorId.get(cid) ?? [];
+      list.push(publicImg);
+      imagesByColorId.set(cid, list);
+    } else {
+      defaultImages.push(publicImg);
+    }
+  }
+
+  const sortGallery = <T extends { isPrimary: boolean; sortOrder: number }>(arr: T[]) =>
+    arr.slice().sort((a, b) => {
+      if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
+      return a.sortOrder - b.sortOrder;
+    });
+
+  const colors = normalizedColors.map((c) => ({
+    id: c.id,
+    name: c.name,
+    hex: c.hex,
+    images: sortGallery(imagesByColorId.get(c.id) ?? []),
+  }));
+
+  const sortedDefaultImages = sortGallery(defaultImages);
+
+  const activeInv = params.rawInventory.filter((v) => v.isActive !== false);
+  const variants = activeInv.map((inv) => {
+    const avail = Math.max(0, inv.quantity - inv.reservedQuantity);
+    const matchedColor =
+      (inv.colorId ? colorById.get(inv.colorId) : undefined) ??
+      colorByName.get(inv.colorName.trim().toLowerCase());
+    const colorId = inv.colorId || matchedColor?.id || slugifyColorId(inv.colorName);
+    const colorHex =
+      inv.colorHex && /^#[0-9a-fA-F]{3,8}$/.test(inv.colorHex)
+        ? inv.colorHex.toUpperCase()
+        : matchedColor?.hex || resolveColorHexByName(inv.colorName);
+
+    const effPrice =
+      typeof inv.priceOverrideInr === "number" && inv.priceOverrideInr > 0
+        ? inv.priceOverrideInr
+        : params.basePriceInr;
+    const effOrigPrice =
+      typeof inv.originalPriceOverrideInr === "number" && inv.originalPriceOverrideInr > 0
+        ? inv.originalPriceOverrideInr
+        : params.baseOriginalPriceInr;
+
+    const skuUpper = inv.sku.trim().toUpperCase();
+    const colorGallery = imagesByColorId.get(colorId);
+    const imageUrl =
+      imageByVariantSku.get(skuUpper) ??
+      (colorGallery && colorGallery.length > 0 ? sortGallery(colorGallery)[0].url : null) ??
+      (sortedDefaultImages.length > 0 ? sortedDefaultImages[0].url : null);
+
+    return {
+      id: inv.id,
+      sku: inv.sku,
+      colorId,
+      colorName: inv.colorName,
+      colorHex,
+      size: inv.size,
+      priceInr: params.priceVisible ? effPrice : null,
+      originalPriceInr: params.priceVisible ? effOrigPrice : null,
+      inStock: avail > 0,
+      availableQuantity: avail,
+      imageUrl,
+    };
+  });
+
+  const totalAvailable = variants.reduce((sum, v) => sum + v.availableQuantity, 0);
+
+  return {
+    colors,
+    defaultImages: sortedDefaultImages,
+    images: params.rawImages.map((img) => ({
+      url: img.url,
+      r2Key: img.r2Key,
+      altText: img.altText,
+      sortOrder: img.sortOrder,
+      colorId: img.colorId ?? null,
+      colorName: img.colorName ?? null,
+      variantSku: img.variantSku ?? null,
+      isPrimary: Boolean(img.isPrimary),
+    })),
+    variants,
+    availableQuantity: totalAvailable,
+    inStock: totalAvailable > 0,
+  };
 }
 
 export async function assertActiveStorefrontSubscription(
@@ -256,6 +431,7 @@ export async function getPublicStorefrontBusiness(
       homepageJson: tenantSettings.homepageJson,
       seoJson: tenantSettings.seoJson,
       policiesJson: tenantSettings.policiesJson,
+      updatedAt: tenantSettings.updatedAt,
     })
     .from(tenantSettings)
     .where(eq(tenantSettings.tenantId, tenant.id))
@@ -281,6 +457,12 @@ export async function getPublicStorefrontBusiness(
     asString(rawBrand.logoUrl) ||
     (rawLogoR2Key ? `/api/public/media?key=${encodeURIComponent(rawLogoR2Key)}` : "");
 
+  const rawFaviconR2Key = asString(rawBrand.faviconR2Key);
+  const resolvedFaviconUrl =
+    asString(rawBrand.faviconUrl) ||
+    (rawFaviconR2Key ? `/api/public/media?key=${encodeURIComponent(rawFaviconR2Key)}` : "");
+  const faviconUpdatedAt = asString(rawBrand.faviconUpdatedAt) || asString(settings?.updatedAt);
+
   return {
     status: 200,
     body: {
@@ -303,7 +485,8 @@ export async function getPublicStorefrontBusiness(
         description: asString(rawBrand.description),
         descriptionMr: asString(rawBrand.descriptionMr),
         logoUrl: resolvedLogoUrl,
-        faviconUrl: asString(rawBrand.faviconUrl, "/favicon.ico"),
+        faviconUrl: resolvedFaviconUrl,
+        faviconUpdatedAt,
         colors,
         typography,
       },
@@ -397,6 +580,9 @@ export interface PublicProductListQuery {
   pageSize?: number;
   category?: string | null;
   q?: string | null;
+  fabric?: string | null;
+  size?: string | null;
+  color?: string | null;
   newArrival?: boolean;
   bestSeller?: boolean;
   trending?: boolean;
@@ -416,6 +602,9 @@ export async function listPublicStorefrontProducts(
   const pageSize = Math.min(100, Math.max(1, Math.trunc(query.pageSize ?? 24)));
   const search = query.q?.trim().toLowerCase() ?? "";
   const categorySlug = query.category?.trim().toLowerCase() ?? "";
+  const fabricFilter = query.fabric?.trim().toLowerCase() ?? "";
+  const sizeFilter = query.size?.trim().toLowerCase() ?? "";
+  const colorFilter = query.color?.trim().toLowerCase() ?? "";
   const priceVisible = tenant.businessMode !== "catalogue_only";
 
   const orderClause =
@@ -434,6 +623,7 @@ export async function listPublicStorefrontProducts(
       priceInr: products.priceInr,
       originalPriceInr: products.originalPriceInr,
       shortDescription: products.shortDescription,
+      craftDetailsJson: products.craftDetailsJson,
       fabric: products.fabric,
       colorsJson: products.colorsJson,
       sizesJson: products.sizesJson,
@@ -456,7 +646,7 @@ export async function listPublicStorefrontProducts(
     .where(and(eq(products.tenantId, tenant.id), eq(products.isActive, true)))
     .orderBy(...orderClause);
 
-  const filtered = rows.filter((p) => {
+  const baseFiltered = rows.filter((p) => {
     if (categorySlug && categorySlug !== "all" && p.categorySlug.toLowerCase() !== categorySlug) {
       return false;
     }
@@ -470,6 +660,102 @@ export async function listPublicStorefrontProducts(
     return true;
   });
 
+  const facetFabrics = new Set<string>();
+  const facetSizes = new Set<string>();
+  const facetColors = new Set<string>();
+  for (const p of baseFiltered) {
+    const cleanFabric = p.fabric?.trim();
+    if (cleanFabric) facetFabrics.add(cleanFabric);
+    for (const s of safeJsonParse<string[]>(p.sizesJson, [])) {
+      const cleanSize = typeof s === "string" ? s.trim() : "";
+      if (cleanSize) facetSizes.add(cleanSize);
+    }
+    for (const c of safeJsonParse<Array<{ name?: unknown }>>(p.colorsJson, [])) {
+      const cleanColor = typeof c?.name === "string" ? c.name.trim() : "";
+      if (cleanColor) facetColors.add(cleanColor);
+    }
+  }
+
+  // Fetch active inventory rows up front when filtering by size + color so combined filters require one matching active variant
+  const needsVariantFilter = Boolean(sizeFilter || colorFilter);
+  const preloadedInvByProduct = new Map<string, RawInventoryRow[]>();
+  if (needsVariantFilter && baseFiltered.length > 0) {
+    const invRowsAll = await deps.db
+      .select({
+        id: inventory.id,
+        productId: inventory.productId,
+        sku: inventory.sku,
+        size: inventory.size,
+        colorName: inventory.colorName,
+        colorId: inventory.colorId,
+        colorHex: inventory.colorHex,
+        priceOverrideInr: inventory.priceOverrideInr,
+        originalPriceOverrideInr: inventory.originalPriceOverrideInr,
+        isActive: inventory.isActive,
+        quantity: inventory.quantity,
+        reservedQuantity: inventory.reservedQuantity,
+      })
+      .from(inventory)
+      .where(
+        and(
+          eq(inventory.tenantId, tenant.id),
+          inArray(
+            inventory.productId,
+            baseFiltered.map((p) => p.id)
+          )
+        )
+      );
+    for (const inv of invRowsAll) {
+      const list = preloadedInvByProduct.get(inv.productId) ?? [];
+      list.push(inv);
+      preloadedInvByProduct.set(inv.productId, list);
+    }
+  }
+
+  const filtered = baseFiltered.filter((p) => {
+    if (fabricFilter && !p.fabric.trim().toLowerCase().includes(fabricFilter)) {
+      return false;
+    }
+    if (sizeFilter || colorFilter) {
+      const prodVariants = (preloadedInvByProduct.get(p.id) ?? []).filter(
+        (v) => v.isActive !== false
+      );
+      if (prodVariants.length > 0 && sizeFilter && colorFilter) {
+        return prodVariants.some(
+          (v) =>
+            v.size.trim().toLowerCase() === sizeFilter &&
+            (v.colorName.trim().toLowerCase() === colorFilter ||
+              (v.colorId ?? "").trim().toLowerCase() === colorFilter)
+        );
+      }
+      if (sizeFilter) {
+        const variantHit = prodVariants.some(
+          (v) => v.size.trim().toLowerCase() === sizeFilter
+        );
+        const sizesList = safeJsonParse<string[]>(p.sizesJson, []);
+        const productHit = sizesList.some(
+          (s) => typeof s === "string" && s.trim().toLowerCase() === sizeFilter
+        );
+        if (!variantHit && !productHit) return false;
+      }
+      if (colorFilter) {
+        const variantHit = prodVariants.some(
+          (v) =>
+            v.colorName.trim().toLowerCase() === colorFilter ||
+            (v.colorId ?? "").trim().toLowerCase() === colorFilter
+        );
+        const colorsList = safeJsonParse<Array<{ name?: unknown; id?: unknown }>>(p.colorsJson, []);
+        const productHit = colorsList.some(
+          (c) =>
+            (typeof c?.name === "string" && c.name.trim().toLowerCase() === colorFilter) ||
+            (typeof c?.id === "string" && c.id.trim().toLowerCase() === colorFilter)
+        );
+        if (!variantHit && !productHit) return false;
+      }
+    }
+    return true;
+  });
+
   const total = filtered.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -477,11 +763,8 @@ export async function listPublicStorefrontProducts(
   const pageRows = filtered.slice(start, start + pageSize);
   const pageIds = pageRows.map((p) => p.id);
 
-  const imagesByProduct = new Map<
-    string,
-    Array<{ url: string; r2Key: string; altText: string; sortOrder: number }>
-  >();
-  const stockByProduct = new Map<string, number>();
+  const imagesByProduct = new Map<string, RawImageRow[]>();
+  const invByProduct = new Map<string, RawInventoryRow[]>();
 
   if (pageIds.length > 0) {
     const [imgRows, invRows] = await Promise.all([
@@ -492,6 +775,10 @@ export async function listPublicStorefrontProducts(
           url: productImages.url,
           altText: productImages.altText,
           sortOrder: productImages.sortOrder,
+          colorId: productImages.colorId,
+          colorName: productImages.colorName,
+          variantSku: productImages.variantSku,
+          isPrimary: productImages.isPrimary,
         })
         .from(productImages)
         .where(
@@ -501,35 +788,43 @@ export async function listPublicStorefrontProducts(
           )
         )
         .orderBy(asc(productImages.sortOrder)),
-      deps.db
-        .select({
-          productId: inventory.productId,
-          quantity: inventory.quantity,
-          reservedQuantity: inventory.reservedQuantity,
-        })
-        .from(inventory)
-        .where(
-          and(
-            eq(inventory.tenantId, tenant.id),
-            inArray(inventory.productId, pageIds)
-          )
-        ),
+      needsVariantFilter
+        ? Promise.resolve(pageIds.flatMap((pid) => preloadedInvByProduct.get(pid) ?? []))
+        : deps.db
+            .select({
+              id: inventory.id,
+              productId: inventory.productId,
+              sku: inventory.sku,
+              size: inventory.size,
+              colorName: inventory.colorName,
+              colorId: inventory.colorId,
+              colorHex: inventory.colorHex,
+              priceOverrideInr: inventory.priceOverrideInr,
+              originalPriceOverrideInr: inventory.originalPriceOverrideInr,
+              isActive: inventory.isActive,
+              quantity: inventory.quantity,
+              reservedQuantity: inventory.reservedQuantity,
+            })
+            .from(inventory)
+            .where(
+              and(
+                eq(inventory.tenantId, tenant.id),
+                inArray(inventory.productId, pageIds)
+              )
+            ),
     ]);
 
     for (const img of imgRows) {
       const list = imagesByProduct.get(img.productId) ?? [];
-      list.push({
-        url: img.url,
-        r2Key: img.r2Key,
-        altText: img.altText,
-        sortOrder: img.sortOrder,
-      });
+      list.push(img);
       imagesByProduct.set(img.productId, list);
     }
 
     for (const inv of invRows) {
-      const avail = Math.max(0, inv.quantity - inv.reservedQuantity);
-      stockByProduct.set(inv.productId, (stockByProduct.get(inv.productId) ?? 0) + avail);
+      const pid = inv.productId!;
+      const list = invByProduct.get(pid) ?? [];
+      list.push(inv);
+      invByProduct.set(pid, list);
     }
   }
 
@@ -541,7 +836,14 @@ export async function listPublicStorefrontProducts(
       businessMode: tenant.businessMode,
       priceVisible,
       items: pageRows.map((p) => {
-        const availableQuantity = stockByProduct.get(p.id) ?? 0;
+        const mv = buildPublicProductMediaAndVariants({
+          basePriceInr: p.priceInr,
+          baseOriginalPriceInr: p.originalPriceInr,
+          priceVisible,
+          rawColors: safeJsonParse<unknown>(p.colorsJson, []),
+          rawImages: imagesByProduct.get(p.id) ?? [],
+          rawInventory: invByProduct.get(p.id) ?? [],
+        });
         return {
           id: p.id,
           slug: p.slug,
@@ -556,17 +858,25 @@ export async function listPublicStorefrontProducts(
           originalPriceInr: priceVisible ? p.originalPriceInr : null,
           priceVisible,
           shortDescription: p.shortDescription,
+          craftDetails: safeJsonParse<string[]>(p.craftDetailsJson, []),
           fabric: p.fabric,
-          colors: safeJsonParse<Array<{ name: string; hex: string }>>(p.colorsJson, []),
+          colors: mv.colors,
           sizes: safeJsonParse<string[]>(p.sizesJson, []),
           isNewArrival: p.isNewArrival,
           isBestSeller: p.isBestSeller,
           isTrending: p.isTrending,
-          images: imagesByProduct.get(p.id) ?? [],
-          inStock: availableQuantity > 0,
-          availableQuantity,
+          images: mv.images,
+          defaultImages: mv.defaultImages,
+          inStock: mv.inStock,
+          availableQuantity: mv.availableQuantity,
+          variants: mv.variants,
         };
       }),
+      facets: {
+        fabrics: Array.from(facetFabrics).sort((a, b) => a.localeCompare(b)),
+        sizes: Array.from(facetSizes),
+        colors: Array.from(facetColors).sort((a, b) => a.localeCompare(b)),
+      },
       pagination: {
         page: safePage,
         pageSize,
@@ -648,21 +958,8 @@ export async function listPublicStorefrontProductsByIds(
     .filter((r): r is NonNullable<typeof r> => Boolean(r));
 
   const matchedIds = orderedRows.map((p) => p.id);
-  const imagesByProduct = new Map<
-    string,
-    Array<{ url: string; r2Key: string; altText: string; sortOrder: number }>
-  >();
-  const variantsByProduct = new Map<
-    string,
-    Array<{
-      sku: string;
-      size: string;
-      colorName: string;
-      inStock: boolean;
-      availableQuantity: number;
-    }>
-  >();
-  const stockByProduct = new Map<string, number>();
+  const imagesByProduct = new Map<string, RawImageRow[]>();
+  const invByProduct = new Map<string, RawInventoryRow[]>();
 
   if (matchedIds.length > 0) {
     const [imgRows, invRows] = await Promise.all([
@@ -673,6 +970,10 @@ export async function listPublicStorefrontProductsByIds(
           url: productImages.url,
           altText: productImages.altText,
           sortOrder: productImages.sortOrder,
+          colorId: productImages.colorId,
+          colorName: productImages.colorName,
+          variantSku: productImages.variantSku,
+          isPrimary: productImages.isPrimary,
         })
         .from(productImages)
         .where(
@@ -684,10 +985,16 @@ export async function listPublicStorefrontProductsByIds(
         .orderBy(asc(productImages.sortOrder)),
       deps.db
         .select({
+          id: inventory.id,
           productId: inventory.productId,
           sku: inventory.sku,
           size: inventory.size,
           colorName: inventory.colorName,
+          colorId: inventory.colorId,
+          colorHex: inventory.colorHex,
+          priceOverrideInr: inventory.priceOverrideInr,
+          originalPriceOverrideInr: inventory.originalPriceOverrideInr,
+          isActive: inventory.isActive,
           quantity: inventory.quantity,
           reservedQuantity: inventory.reservedQuantity,
         })
@@ -702,27 +1009,14 @@ export async function listPublicStorefrontProductsByIds(
 
     for (const img of imgRows) {
       const list = imagesByProduct.get(img.productId) ?? [];
-      list.push({
-        url: img.url,
-        r2Key: img.r2Key,
-        altText: img.altText,
-        sortOrder: img.sortOrder,
-      });
+      list.push(img);
       imagesByProduct.set(img.productId, list);
     }
 
     for (const inv of invRows) {
-      const avail = Math.max(0, inv.quantity - inv.reservedQuantity);
-      const vList = variantsByProduct.get(inv.productId) ?? [];
-      vList.push({
-        sku: inv.sku,
-        size: inv.size,
-        colorName: inv.colorName,
-        inStock: avail > 0,
-        availableQuantity: avail,
-      });
-      variantsByProduct.set(inv.productId, vList);
-      stockByProduct.set(inv.productId, (stockByProduct.get(inv.productId) ?? 0) + avail);
+      const list = invByProduct.get(inv.productId) ?? [];
+      list.push(inv);
+      invByProduct.set(inv.productId, list);
     }
   }
 
@@ -734,7 +1028,14 @@ export async function listPublicStorefrontProductsByIds(
       businessMode: tenant.businessMode,
       priceVisible,
       items: orderedRows.map((p) => {
-        const availableQuantity = stockByProduct.get(p.id) ?? 0;
+        const mv = buildPublicProductMediaAndVariants({
+          basePriceInr: p.priceInr,
+          baseOriginalPriceInr: p.originalPriceInr,
+          priceVisible,
+          rawColors: safeJsonParse<unknown>(p.colorsJson, []),
+          rawImages: imagesByProduct.get(p.id) ?? [],
+          rawInventory: invByProduct.get(p.id) ?? [],
+        });
         return {
           id: p.id,
           slug: p.slug,
@@ -750,15 +1051,16 @@ export async function listPublicStorefrontProductsByIds(
           priceVisible,
           shortDescription: p.shortDescription,
           fabric: p.fabric,
-          colors: safeJsonParse<Array<{ name: string; hex: string }>>(p.colorsJson, []),
+          colors: mv.colors,
           sizes: safeJsonParse<string[]>(p.sizesJson, []),
           isNewArrival: p.isNewArrival,
           isBestSeller: p.isBestSeller,
           isTrending: p.isTrending,
-          images: imagesByProduct.get(p.id) ?? [],
-          inStock: availableQuantity > 0,
-          availableQuantity,
-          variants: variantsByProduct.get(p.id) ?? [],
+          images: mv.images,
+          defaultImages: mv.defaultImages,
+          inStock: mv.inStock,
+          availableQuantity: mv.availableQuantity,
+          variants: mv.variants,
         };
       }),
       pagination: {
@@ -841,15 +1143,25 @@ export async function getPublicStorefrontProductBySlug(
         url: productImages.url,
         altText: productImages.altText,
         sortOrder: productImages.sortOrder,
+        colorId: productImages.colorId,
+        colorName: productImages.colorName,
+        variantSku: productImages.variantSku,
+        isPrimary: productImages.isPrimary,
       })
       .from(productImages)
       .where(and(eq(productImages.tenantId, tenant.id), eq(productImages.productId, product.id)))
       .orderBy(asc(productImages.sortOrder)),
     deps.db
       .select({
+        id: inventory.id,
         sku: inventory.sku,
         size: inventory.size,
         colorName: inventory.colorName,
+        colorId: inventory.colorId,
+        colorHex: inventory.colorHex,
+        priceOverrideInr: inventory.priceOverrideInr,
+        originalPriceOverrideInr: inventory.originalPriceOverrideInr,
+        isActive: inventory.isActive,
         quantity: inventory.quantity,
         reservedQuantity: inventory.reservedQuantity,
       })
@@ -857,19 +1169,15 @@ export async function getPublicStorefrontProductBySlug(
       .where(and(eq(inventory.tenantId, tenant.id), eq(inventory.productId, product.id))),
   ]);
 
-  const variants = invRows.map((inv) => {
-    const availableQuantity = Math.max(0, inv.quantity - inv.reservedQuantity);
-    return {
-      sku: inv.sku,
-      size: inv.size,
-      colorName: inv.colorName,
-      inStock: availableQuantity > 0,
-      availableQuantity,
-    };
-  });
-
-  const totalAvailable = variants.reduce((sum, v) => sum + v.availableQuantity, 0);
   const priceVisible = tenant.businessMode !== "catalogue_only";
+  const mv = buildPublicProductMediaAndVariants({
+    basePriceInr: product.priceInr,
+    baseOriginalPriceInr: product.originalPriceInr,
+    priceVisible,
+    rawColors: safeJsonParse<unknown>(product.colorsJson, []),
+    rawImages: imgRows,
+    rawInventory: invRows,
+  });
 
   return {
     status: 200,
@@ -894,15 +1202,16 @@ export async function getPublicStorefrontProductBySlug(
         shortDescription: product.shortDescription,
         craftDetails: safeJsonParse<string[]>(product.craftDetailsJson, []),
         fabric: product.fabric,
-        colors: safeJsonParse<Array<{ name: string; hex: string }>>(product.colorsJson, []),
+        colors: mv.colors,
         sizes: safeJsonParse<string[]>(product.sizesJson, []),
         isNewArrival: product.isNewArrival,
         isBestSeller: product.isBestSeller,
         isTrending: product.isTrending,
-        images: imgRows,
-        inStock: totalAvailable > 0,
-        availableQuantity: totalAvailable,
-        variants,
+        images: mv.images,
+        defaultImages: mv.defaultImages,
+        inStock: mv.inStock,
+        availableQuantity: mv.availableQuantity,
+        variants: mv.variants,
       },
     },
   };

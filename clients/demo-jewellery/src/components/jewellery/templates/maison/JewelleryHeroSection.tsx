@@ -8,6 +8,7 @@ import { useBrand, useFeatures, usePackage, usePlatform } from "@/components/sha
 import { OverrideSlotRenderer } from "@/lib/templates/component-registry";
 import { useJewelleryHeroTimeline } from "@/hooks/useJewelleryHeroTimeline";
 import { Button } from "@/components/shared/ui/Button";
+import { CategoryImageFrame } from "@/components/shared/ui/CategoryImageFrame";
 import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import { buildGeneralWhatsAppUrl, cn } from "@/lib/utils";
 import {
@@ -389,11 +390,11 @@ export function JewelleryHeroSection({
                     className="group flex min-w-[210px] shrink-0 items-center gap-3 rounded-full border border-gold/30 bg-white/85 p-2 pr-4 transition-all duration-300 hover:border-burgundy hover:bg-white hover:shadow-sm lg:min-w-0 will-change-transform"
                   >
                     <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full border border-gold/35 bg-ivory-muted">
-                      <Image
+                      <CategoryImageFrame
                         src={cat.image}
                         alt={cat.title}
-                        fill
                         sizes="48px"
+                        iconClassName="h-4 w-4"
                         className="object-cover object-center transition-transform duration-500 group-hover:scale-110"
                       />
                     </div>

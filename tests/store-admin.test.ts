@@ -20,6 +20,7 @@ import {
 } from "../backend/src/services/media/r2.ts";
 import { getHostConfigFromEnv } from "../backend/src/middleware/host-classifier.ts";
 import {
+  assertPackageFeature,
   createAdminCategory,
   createAdminProduct,
   deleteAdminCategory,
@@ -584,7 +585,7 @@ test("Both admin entry points (/store-admin & custom /admin), store CRUD, R2 med
   );
   assert.equal(catInUseDel.status, 409);
 
-  // Store A Customization updates branding, colours, designVariant, and reflects in Storefront loader!
+  // Store A Customization updates branding, colours, and homepage content, while stripping legacy designVariant
   const customUpd = await updateAdminCustomization(
     {
       db,
@@ -599,15 +600,15 @@ test("Both admin entry points (/store-admin & custom /admin), store CRUD, R2 med
         businessName: "Aanya Heritage Atelier",
         colors: { primary: "#7A1C35", accent: "#D4AF37" },
       },
-      homepage: { designVariant: "basic" },
+      homepage: { designVariant: "basic", heroHeadline: "Aanya Heritage Collection" },
     }
   );
   assert.equal(customUpd.status, 200);
 
   const reloadedCustomA = await getAdminCustomization({
     db,
-    requestUrl: "https://shop-a.com/api/store-admin/customization",
-    headers: makeAuthHeaders("https://shop-a.com", customACookie),
+    requestUrl: "https://platform.ourdomain.com/api/store-admin/customization",
+    headers: makeAuthHeaders("https://platform.ourdomain.com", platCookie),
     method: "GET",
     hostConfig: TEST_HOSTS,
     resolveTenantByHost,
@@ -615,11 +616,12 @@ test("Both admin entry points (/store-admin & custom /admin), store CRUD, R2 med
   assert.equal(reloadedCustomA.status, 200);
   const reloadedBrandA = (reloadedCustomA.body.customization as {
     brand: { businessName: string; colors: { primary: string } };
-    homepage: { designVariant: string };
+    homepage: { designVariant?: string; heroHeadline?: string };
   });
   assert.equal(reloadedBrandA.brand.businessName, "Aanya Heritage Atelier");
   assert.equal(reloadedBrandA.brand.colors.primary, "#7A1C35");
-  assert.equal(reloadedBrandA.homepage.designVariant, "basic");
+  assert.equal(reloadedBrandA.homepage.heroHeadline, "Aanya Heritage Collection");
+  assert.equal(reloadedBrandA.homepage.designVariant, undefined);
 
   // Delete R2 object as Store A -> verifies bucket removal + audit log
   const crossDelMedia = await deleteTenantScopedMediaObject(
@@ -661,7 +663,7 @@ test("Package feature restrictions and staff RBAC invite/permission checks", asy
   const rateLimitStore = createInMemoryRateLimitStore();
   const resolveTenantByHost = (h: string) => lookupTenantDomainOutcome(db, h);
 
-  // 1. Basic package store rejects advanced admin modules server-side (403 PACKAGE_FEATURE_RESTRICTED)
+  // 1. Starter (basic) package allows common admin modules post-0007 while restricting advanced package features & higher staff limits
   const basicLogin = await handleLogin(
     {
       db,
@@ -674,8 +676,9 @@ test("Package feature restrictions and staff RBAC invite/permission checks", asy
     { email: "basic@example.com", password: "StorePass#2026" }
   );
   const basicCookie = extractCookieToken(basicLogin.setCookie!);
+  const basicCsrf = String(basicLogin.body.csrfToken);
 
-  const blockedProducts = await listAdminProducts({
+  const basicProducts = await listAdminProducts({
     db,
     requestUrl: "https://basic-shop.com/api/store-admin/products",
     headers: makeAuthHeaders("https://basic-shop.com", basicCookie),
@@ -683,10 +686,9 @@ test("Package feature restrictions and staff RBAC invite/permission checks", asy
     hostConfig: TEST_HOSTS,
     resolveTenantByHost,
   });
-  assert.equal(blockedProducts.status, 403);
-  assert.equal(blockedProducts.body.code, "PACKAGE_FEATURE_RESTRICTED");
+  assert.equal(basicProducts.status, 200);
 
-  const blockedCustom = await getAdminCustomization({
+  const basicCustom = await getAdminCustomization({
     db,
     requestUrl: "https://basic-shop.com/api/store-admin/customization",
     headers: makeAuthHeaders("https://basic-shop.com", basicCookie),
@@ -694,7 +696,39 @@ test("Package feature restrictions and staff RBAC invite/permission checks", asy
     hostConfig: TEST_HOSTS,
     resolveTenantByHost,
   });
-  assert.equal(blockedCustom.status, 403);
+  assert.equal(basicCustom.status, 200);
+
+  const blockedAdvancedFeature = await assertPackageFeature(
+    {
+      db,
+      requestUrl: "https://basic-shop.com/api/store-admin/orders",
+      headers: makeAuthHeaders("https://basic-shop.com", basicCookie),
+      method: "GET",
+      hostConfig: TEST_HOSTS,
+      resolveTenantByHost,
+    },
+    "basic",
+    "orderManagement"
+  );
+  assert.equal(blockedAdvancedFeature.ok, false);
+  if (!blockedAdvancedFeature.ok) {
+    assert.equal(blockedAdvancedFeature.res.status, 403);
+    assert.equal(blockedAdvancedFeature.res.body.code, "PACKAGE_FEATURE_RESTRICTED");
+  }
+
+  const basicStaffCap = await inviteOrAssignStoreStaff(
+    {
+      db,
+      requestUrl: "https://basic-shop.com/api/store-admin/staff",
+      headers: makeAuthHeaders("https://basic-shop.com", basicCookie, basicCsrf),
+      method: "POST",
+      hostConfig: TEST_HOSTS,
+      resolveTenantByHost,
+    },
+    { email: "second@basic-shop.com", roleId: "store_manager" }
+  );
+  assert.equal(basicStaffCap.status, 403);
+  assert.equal(basicStaffCap.body.code, "STAFF_QUOTA_EXCEEDED");
 
   // 2. Order Manager on Store A is denied product writes, customization writes, and staff management
   const orderMgrLogin = await handleLogin(

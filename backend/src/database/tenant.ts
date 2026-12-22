@@ -660,7 +660,21 @@ export function createTenantDb(db: AppDatabase, tenantId: string) {
 
     async updateInventoryItem(
       inventoryId: string,
-      patch: Partial<Pick<InventoryRow, "sku" | "size" | "colorName" | "quantity" | "lowStockThreshold">>
+      patch: Partial<
+        Pick<
+          InventoryRow,
+          | "sku"
+          | "size"
+          | "colorId"
+          | "colorName"
+          | "colorHex"
+          | "priceOverrideInr"
+          | "originalPriceOverrideInr"
+          | "isActive"
+          | "quantity"
+          | "lowStockThreshold"
+        >
+      >
     ) {
       await db
         .update(inventory)

@@ -16,6 +16,42 @@ export interface PackageSummaryContract {
   enabledFeatures?: string[];
 }
 
+export interface CountResourceUsageContract {
+  used: number;
+  limit: number | null;
+  remaining: number | null;
+  percentage: number;
+  nearLimit: boolean;
+  limitReached: boolean;
+  overQuota: boolean;
+}
+
+export interface StorageResourceUsageContract {
+  usedBytes: number;
+  reservedBytes: number;
+  effectiveUsedBytes: number;
+  limitMb: number;
+  limitBytes: number;
+  remainingBytes: number;
+  percentage: number;
+  nearLimit: boolean;
+  limitReached: boolean;
+  overQuota: boolean;
+  accountingComplete: boolean;
+  unaccountedKeysCount: number;
+}
+
+export interface TenantResourceUsageContract {
+  packageId: "basic" | "premium" | "advanced";
+  packageName: string;
+  products: CountResourceUsageContract;
+  staff: CountResourceUsageContract;
+  storage: StorageResourceUsageContract;
+  anyOverQuota: boolean;
+  anyLimitReached: boolean;
+  anyNearLimit: boolean;
+}
+
 export interface OnboardClientRequestContract {
   businessName: string;
   ownerName: string;

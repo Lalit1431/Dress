@@ -24,7 +24,6 @@ import { PACKAGES_CONFIG, PACKAGE_ORDER } from "@/config/packages.config";
 import {
   getDefaultThemeForTemplate,
   getThemesForTemplate,
-  THEME_PRESETS,
 } from "@/config/brand.config";
 import { cn } from "@/lib/utils";
 import type { BrandCustomizationOverride, PackageType } from "@/types/platform";

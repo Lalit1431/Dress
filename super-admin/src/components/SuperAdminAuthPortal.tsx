@@ -413,7 +413,7 @@ export function SuperAdminAuthPortal({
             <p className="text-[14px] leading-[22px] text-pretty text-[#94A3B8] lg:text-[15px] lg:leading-[24px]">
               {lang === "mr"
                 ? "ग्राहक वेबसाइट्स, पॅकेजेस आणि डोमेन्स व्यवस्थापित करण्यासाठी सुरक्षित सुपर अ‍ॅडमिन प्रवेश."
-                : "Secure Super Admin access to manage client websites, templates, domains, and platform settings."}
+                : "Secure Super Admin access to manage clients, websites, domains, packages, and platform settings."}
             </p>
           </div>
 

@@ -16,6 +16,7 @@ import {
 } from "@/lib/storefront/tenant-data";
 import { PlatformProvider } from "@/components/shared/providers/PlatformProvider";
 import { StoreProvider } from "@/components/shared/providers/StoreProvider";
+import { CustomerAuthProvider } from "@/components/shared/providers/CustomerAuthProvider";
 import { RootLayoutShell } from "@/components/shared/routing/RootLayoutShell";
 
 const playfairDisplay = Playfair_Display({
@@ -98,9 +99,11 @@ export default function RootLayout({
     >
       <body className="bg-ivory text-charcoal flex min-h-screen flex-col">
         <PlatformProvider initialStorefront={storefront}>
-          <StoreProvider>
-            <RootLayoutShell showDemoPanel={false}>{children}</RootLayoutShell>
-          </StoreProvider>
+          <CustomerAuthProvider>
+            <StoreProvider>
+              <RootLayoutShell showDemoPanel={false}>{children}</RootLayoutShell>
+            </StoreProvider>
+          </CustomerAuthProvider>
         </PlatformProvider>
       </body>
     </html>

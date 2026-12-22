@@ -15,7 +15,9 @@ export async function PUT(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
   }
-  const { guardInput } = await buildGuardInputFromRequest(request);
-  const result = await updateAdminCustomization(guardInput, payload);
+  const { bindings, guardInput } = await buildGuardInputFromRequest(request);
+  const result = await updateAdminCustomization(guardInput, payload, {
+    bucket: bindings.mediaBucket,
+  });
   return toServiceNextResponse(result);
 }

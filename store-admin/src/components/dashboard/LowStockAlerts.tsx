@@ -2,6 +2,7 @@
 
 import React from "react";
 import { CheckCircle2 } from "lucide-react";
+import { adminTheme } from "@/components/ui/admin-theme";
 import { DASHBOARD_COPY, type DashboardLang, type StoreAdminTab } from "./types";
 
 export interface LowStockAlertItem {
@@ -33,24 +34,24 @@ export function LowStockAlerts({
     .slice(0, 4);
 
   return (
-    <article className="flex flex-col justify-between gap-4 rounded-[12px] border border-[#E2E8F0] bg-[#FFFFFF] p-4 dark:border-[#1E293B] dark:bg-[#0F172A] lg:col-span-3">
+    <article className={`${adminTheme.card} flex flex-col justify-between gap-4 p-4 lg:col-span-3`}>
       <header className="flex items-center justify-between gap-2">
-        <h3 className="text-[16px] font-semibold leading-[24px] tracking-[-0.1px] text-[#0F172A] dark:text-[#F8FAFC]">
+        <h3 className={adminTheme.sectionHeading}>
           {t.lowStockAlerts}
         </h3>
-        <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#0F172A]">
+        <span className={`${adminTheme.badgeWarning} tabular-nums`}>
           {lowStockCount} items
         </span>
       </header>
 
       {!inventoryAllowed ? (
-        <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
+        <p className={adminTheme.mutedText}>
           Inventory access is restricted for your role or package.
         </p>
       ) : lowItems.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 py-4 text-center">
           <CheckCircle2 className="h-5 w-5 text-[#16A34A]" aria-hidden="true" />
-          <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
+          <p className={adminTheme.mutedText}>
             All tracked inventory levels are healthy.
           </p>
         </div>
@@ -59,7 +60,7 @@ export function LowStockAlerts({
           {lowItems.map((item) => (
             <li
               key={item.id}
-              className="flex items-center justify-between gap-2 rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 dark:border-[#1E293B] dark:bg-[#0B1120]"
+              className={`${adminTheme.subSurface} flex items-center justify-between gap-2 p-2.5`}
             >
               <div className="min-w-0">
                 <p className="truncate text-[12px] font-medium text-[#0F172A] dark:text-[#F8FAFC]">
@@ -72,7 +73,7 @@ export function LowStockAlerts({
               <button
                 type="button"
                 onClick={() => onSelectTab("inventory")}
-                className="shrink-0 cursor-pointer rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] px-2 py-1 text-[11px] font-medium text-[#0F172A] hover:bg-[#F1F5F9] dark:border-[#1E293B] dark:bg-[#1E293B] dark:text-[#F8FAFC]"
+                className={adminTheme.compactButton}
               >
                 {t.restock}
               </button>

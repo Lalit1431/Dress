@@ -52,6 +52,7 @@ export interface PublicBusinessResponse {
     descriptionMr?: string;
     logoUrl?: string;
     faviconUrl?: string;
+    faviconUpdatedAt?: string;
     colors?: Record<string, unknown>;
     typography?: Record<string, unknown>;
   };
@@ -342,12 +343,17 @@ export function mapPublicCategoryToItem(
   cat: PublicCategoryRecord,
   tenantSlug: string
 ): RuntimeCategoryItem {
-  const normalizedImg = normalizePublicMediaUrl(cat.imageUrl, tenantSlug);
+  const rawImage = (cat.imageUrl ?? "").trim();
+  const isLegacyUnconfiguredDemo = rawImage.startsWith("/images/categories/");
+  const normalizedImg =
+    rawImage && !isLegacyUnconfiguredDemo
+      ? normalizePublicMediaUrl(rawImage, tenantSlug)
+      : "";
   return {
     slug: cat.slug,
     title: cat.title,
     subtitle: cat.subtitle,
-    image: normalizedImg || DEFAULT_FALLBACK_IMAGE,
+    image: normalizedImg,
     gridSpan:
       cat.gridSpan === "tall" || cat.gridSpan === "wide" ? cat.gridSpan : "standard",
     count: typeof cat.activeProductCount === "number" ? cat.activeProductCount : 0,
@@ -419,6 +425,20 @@ export function mapPublicBusinessToRuntime(
   const resolvedLogoUrl = biz.brand.logoUrl
     ? normalizePublicMediaUrl(biz.brand.logoUrl, tenantSlug)
     : undefined;
+  const rawNormalizedFaviconUrl = biz.brand.faviconUrl
+    ? normalizePublicMediaUrl(biz.brand.faviconUrl, tenantSlug)
+    : "";
+  const isCustomFavicon =
+    Boolean(rawNormalizedFaviconUrl) && rawNormalizedFaviconUrl !== fallbackBrand.faviconUrl;
+  const resolvedFaviconUrl = (() => {
+    if (!isCustomFavicon) return fallbackBrand.faviconUrl;
+    const version = (biz.brand.faviconUpdatedAt ?? "").trim();
+    if (!version || rawNormalizedFaviconUrl.startsWith("data:")) {
+      return rawNormalizedFaviconUrl;
+    }
+    const sep = rawNormalizedFaviconUrl.includes("?") ? "&" : "?";
+    return `${rawNormalizedFaviconUrl}${sep}v=${encodeURIComponent(version)}`;
+  })();
   const seoTitle = biz.seo.title || biz.brand.businessName || biz.tenant.businessName;
   const seoDescription = biz.seo.description || biz.brand.description || fallbackBrand.description;
 
@@ -427,10 +447,10 @@ export function mapPublicBusinessToRuntime(
     businessName: biz.brand.businessName || biz.tenant.businessName,
     businessNameMr: biz.brand.businessNameMr || fallbackBrand.businessNameMr,
     shortName: biz.brand.shortName || biz.brand.businessName || biz.tenant.businessName,
+    logoUrl: resolvedLogoUrl,
     logoTextTop: (biz.brand.businessName || biz.tenant.businessName).toUpperCase(),
     logoTextBottom: biz.brand.tagline || fallbackBrand.logoTextBottom,
-    faviconUrl:
-      normalizePublicMediaUrl(biz.brand.faviconUrl, tenantSlug) || fallbackBrand.faviconUrl,
+    faviconUrl: resolvedFaviconUrl,
     tagline: biz.brand.tagline || fallbackBrand.tagline,
     taglineMr: biz.brand.taglineMr || fallbackBrand.taglineMr,
     description: biz.brand.description || fallbackBrand.description,

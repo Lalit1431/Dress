@@ -10,6 +10,7 @@ import {
   MessageCircle,
   Search,
   ShoppingBag,
+  User,
   X,
 } from "lucide-react";
 import {
@@ -19,6 +20,7 @@ import {
   usePlatform,
 } from "@/components/shared/providers/PlatformProvider";
 import { useStore } from "@/components/shared/providers/StoreProvider";
+import { useCustomerAuth } from "@/components/shared/providers/CustomerAuthProvider";
 import { InstagramIcon } from "@/components/shared/ui/Icons";
 import { useJewelleryLocale } from "@/components/jewellery/shared/JewelleryLocaleContext";
 import { OverrideSlotRenderer } from "@/lib/templates/component-registry";
@@ -36,8 +38,10 @@ export function JewelleryHeaderV2() {
     openCart,
     openWishlist,
     openSearch,
+    openAccountModal,
     isHydrated,
   } = useStore();
+  const { customer, authenticated } = useCustomerAuth();
   const { locale, toggleLocale, copy, supportsMarathi } = useJewelleryLocale();
   const prefersReduced = useReducedMotion();
 
@@ -176,6 +180,20 @@ export function JewelleryHeaderV2() {
                 <Search className="h-4 w-4" aria-hidden="true" />
               </button>
             ) : null}
+
+            <button
+              type="button"
+              onClick={openAccountModal}
+              aria-label={authenticated && customer ? `Account (${customer.fullName})` : "Account"}
+              className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-gold/30 px-2.5 text-ivory transition-colors hover:border-gold hover:text-gold-light"
+            >
+              <User className="h-4 w-4" aria-hidden="true" />
+              {authenticated && customer ? (
+                <span className="hidden max-w-[80px] truncate text-[11px] font-medium sm:inline">
+                  {customer.fullName.split(" ")[0]}
+                </span>
+              ) : null}
+            </button>
 
             {canWishlist ? (
               <button

@@ -301,20 +301,19 @@ test("SF-BATCH-014: Returns variant-level availability without exposing reserved
     assert.equal(body.items[0].variants.length, 2);
     const v1 = body.items[0].variants.find((v) => v.sku === "AJ-NATH-01-FS");
     const v2 = body.items[0].variants.find((v) => v.sku === "AJ-NATH-01-RS");
-    assert.deepEqual(v1, {
-      sku: "AJ-NATH-01-FS",
-      size: "Free Size",
-      colorName: "Gold",
-      inStock: true,
-      availableQuantity: 3,
-    });
-    assert.deepEqual(v2, {
-      sku: "AJ-NATH-01-RS",
-      size: "Small",
-      colorName: "Rose Gold",
-      inStock: false,
-      availableQuantity: 0,
-    });
+    assert.ok(v1 && v2);
+    assert.equal(v1.sku, "AJ-NATH-01-FS");
+    assert.equal(v1.size, "Free Size");
+    assert.equal(v1.colorName, "Gold");
+    assert.equal(v1.inStock, true);
+    assert.equal(v1.availableQuantity, 3);
+    assert.equal("reservedQuantity" in v1, false);
+    assert.equal(v2.sku, "AJ-NATH-01-RS");
+    assert.equal(v2.size, "Small");
+    assert.equal(v2.colorName, "Rose Gold");
+    assert.equal(v2.inStock, false);
+    assert.equal(v2.availableQuantity, 0);
+    assert.equal("reservedQuantity" in v2, false);
     assert.equal(body.items[1].variants.length, 1);
     assert.equal(body.items[1].variants[0].availableQuantity, 0);
     assert.equal(body.items[1].variants[0].inStock, false);

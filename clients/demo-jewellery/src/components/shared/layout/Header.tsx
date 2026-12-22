@@ -17,6 +17,7 @@ import {
 import { InstagramIcon } from "@/components/shared/ui/Icons";
 import { primaryNavItems, megaMenuCategories } from "@/data/navigation";
 import { useStore } from "@/components/shared/providers/StoreProvider";
+import { useCustomerAuth } from "@/components/shared/providers/CustomerAuthProvider";
 import { useBrand, useFeatures, usePackage, usePlatform } from "@/components/shared/providers/PlatformProvider";
 import { MegaMenu } from "@/components/shared/layout/MegaMenu";
 import { OverrideSlotRenderer } from "@/lib/templates/component-registry";
@@ -35,6 +36,7 @@ export function Header() {
   } = useStore();
   const { brand } = useBrand();
   const { hasFeature } = useFeatures();
+  const { customer, authenticated } = useCustomerAuth();
   const { isDemoMode, designVariant } = usePackage();
   const { source, categories } = usePlatform();
 
@@ -99,7 +101,7 @@ export function Header() {
       { label: "About", href: "/about" },
       { label: "Contact", href: "/contact" },
     ];
-  }, [isDynamicCategoryNav, categories, canMegaMenu, canReseller]);
+  }, [isDynamicCategoryNav, categories, canMegaMenu, canReseller, isDemoMode]);
 
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMegaMenuOpen, setIsMegaMenuOpen] = useState(false);
@@ -229,10 +231,15 @@ export function Header() {
               <button
                 type="button"
                 onClick={openAccountModal}
-                aria-label="Account"
-                className="text-charcoal hover:text-burgundy hidden h-10 w-10 cursor-pointer items-center justify-center transition-colors sm:inline-flex"
+                aria-label={authenticated && customer ? `Account (${customer.fullName})` : "Account"}
+                className="text-charcoal hover:text-burgundy hidden h-10 cursor-pointer items-center justify-center gap-1.5 px-2 transition-colors sm:inline-flex"
               >
                 <User className="h-[18px] w-[18px]" strokeWidth={1.6} />
+                {authenticated && customer ? (
+                  <span className="max-w-[96px] truncate text-[11px] font-medium">
+                    {customer.fullName.split(" ")[0]}
+                  </span>
+                ) : null}
               </button>
             ) : null}
 

@@ -53,7 +53,7 @@ import type {
   PackageDefinition,
   PackageType,
 } from "@/types/platform";
-import type { CategoryItem, InstagramPost, OccasionItem, Product } from "@/types";
+import type { InstagramPost, OccasionItem, Product } from "@/types";
 
 export type DemoTemplateType = "fashion" | "jewellery";
 
@@ -211,9 +211,12 @@ export function PlatformProvider({
   const homepageInFlightRef = useRef<Promise<void> | null>(null);
   const homepageInFlightTenantRef = useRef<string | null>(null);
   const homepageStatusRef = useRef(homepageQuery.status);
-  homepageStatusRef.current = homepageQuery.status;
   const homepageTenantRef = useRef(homepageQuery.tenantSlug);
-  homepageTenantRef.current = homepageQuery.tenantSlug;
+
+  useEffect(() => {
+    homepageStatusRef.current = homepageQuery.status;
+    homepageTenantRef.current = homepageQuery.tenantSlug;
+  }, [homepageQuery.status, homepageQuery.tenantSlug]);
 
   const mergeRuntimeProduct = (
     existing: RuntimeProduct | undefined,
@@ -324,14 +327,16 @@ export function PlatformProvider({
   );
 
   const loadLiveStorefront = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, options?: { markLoading?: boolean }) => {
       if (!liveTenantSlug) return;
       const seq = ++bizReqSeqRef.current;
-      setRuntimeState((prev) => ({
-        ...prev,
-        status: prev.brand ? prev.status : "loading",
-        error: null,
-      }));
+      if (options?.markLoading) {
+        setRuntimeState((prev) => ({
+          ...prev,
+          status: prev.brand ? prev.status : "loading",
+          error: null,
+        }));
+      }
       try {
         const [biz, cats] = await Promise.all([
           fetchPublicBusiness(liveTenantSlug, signal),
@@ -381,7 +386,45 @@ export function PlatformProvider({
   useEffect(() => {
     if (!isLiveApiMode) return;
     const controller = new AbortController();
-    void loadLiveStorefront(controller.signal);
+    let active = true;
+
+    void (async () => {
+      try {
+        const [biz, cats] = await Promise.all([
+          fetchPublicBusiness(liveTenantSlug, controller.signal),
+          fetchPublicCategories(liveTenantSlug, controller.signal),
+        ]);
+        if (!active || controller.signal.aborted) return;
+
+        const mappedBiz = mapPublicBusinessToRuntime(biz, activeClientConfig.brand);
+        const mappedCats = cats.items.map((c) => mapPublicCategoryToItem(c, liveTenantSlug));
+
+        setRuntimeState((prev) => ({
+          status: "ready",
+          error: null,
+          tenantSlug: mappedBiz.tenantSlug,
+          packageType: mappedBiz.packageType,
+          brand: mappedBiz.brand,
+          logoUrl: mappedBiz.logoUrl ?? null,
+          seoTitle: mappedBiz.seoTitle,
+          resolvedTemplate: mappedBiz.resolvedTemplate,
+          enabledFeatures: mappedBiz.enabledFeatures,
+          categories: mappedCats,
+          products: prev.products,
+          policies: mappedBiz.policies,
+        }));
+      } catch (err) {
+        if (!active || controller.signal.aborted) return;
+        const message =
+          err instanceof Error ? err.message : "Unable to load storefront data from API.";
+        setRuntimeState((prev) => ({
+          ...prev,
+          status: "error",
+          error: message,
+          categories: [],
+        }));
+      }
+    })();
 
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
@@ -391,13 +434,14 @@ export function PlatformProvider({
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
+      active = false;
       controller.abort();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [isLiveApiMode, loadLiveStorefront]);
+  }, [isLiveApiMode, liveTenantSlug, loadLiveStorefront]);
 
   const refreshStorefront = useCallback(async () => {
-    await loadLiveStorefront();
+    await loadLiveStorefront(undefined, { markLoading: true });
   }, [loadLiveStorefront]);
 
   const initialPkg: PackageType = isTenantRuntime
@@ -740,6 +784,8 @@ export function PlatformProvider({
       overrideBindings: effectiveBrand.homepage.overrideBindings,
     });
   }, [
+    isLiveApiMode,
+    runtimeState.resolvedTemplate,
     isTenantRuntime,
     initialStorefront,
     effectivePackage,
@@ -761,30 +807,95 @@ export function PlatformProvider({
     return new Set<FeatureKey>(
       applyBusinessModeToEntitlements(baseEntitlements, resolvedTemplate.businessMode)
     );
-  }, [isTenantRuntime, initialStorefront, effectivePackage, resolvedTemplate.businessMode]);
+  }, [
+    isLiveApiMode,
+    runtimeState.enabledFeatures,
+    isTenantRuntime,
+    initialStorefront,
+    effectivePackage,
+    resolvedTemplate.businessMode,
+  ]);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
+
+    const applyDocumentFavicon = (href: string) => {
+      if (!href || !document.head) return;
+      const cleanPath = href.toLowerCase().split("?")[0];
+      const mime = cleanPath.endsWith(".png")
+        ? "image/png"
+        : cleanPath.endsWith(".webp")
+          ? "image/webp"
+          : cleanPath.endsWith(".svg")
+            ? "image/svg+xml"
+            : cleanPath.endsWith(".ico")
+              ? "image/x-icon"
+              : undefined;
+
+      const existingIcons = document.head.querySelectorAll<HTMLLinkElement>(
+        'link[rel="icon"], link[rel="shortcut icon"]'
+      );
+
+      // Update existing icon links in place instead of removing React/Next.js-managed <head> nodes.
+      if (existingIcons.length > 0) {
+        existingIcons.forEach((link) => {
+          if (link.getAttribute("href") !== href) {
+            link.href = href;
+          }
+          if (mime) {
+            if (link.type !== mime) link.type = mime;
+          } else if (link.hasAttribute("type")) {
+            link.removeAttribute("type");
+          }
+        });
+        return;
+      }
+
+      for (const rel of ["icon", "shortcut icon"] as const) {
+        const link = document.createElement("link");
+        link.rel = rel;
+        link.setAttribute("data-wb-managed", "favicon");
+        if (mime) link.type = mime;
+        link.href = href;
+        document.head.appendChild(link);
+      }
+    };
+
     if (isLiveApiMode && runtimeState.brand) {
       const vars = buildThemeCssVariables(runtimeState.brand.colors);
       for (const [k, v] of Object.entries(vars)) {
         document.documentElement.style.setProperty(k, v);
       }
       document.title = runtimeState.seoTitle || runtimeState.brand.businessName;
+      applyDocumentFavicon(runtimeState.brand.faviconUrl || activeStaticClient.brand.faviconUrl);
       return;
     }
-    if (!isDemo || isTenantRuntime) return;
+
+    if (isLiveApiMode && runtimeState.status === "error") {
+      applyDocumentFavicon(activeStaticClient.brand.faviconUrl);
+      return;
+    }
+
+    if (!isDemo || isTenantRuntime) {
+      applyDocumentFavicon(effectiveBrand.faviconUrl || activeStaticClient.brand.faviconUrl);
+      return;
+    }
+
     if (brandOverride?.businessName?.trim()) {
       document.title = `${effectiveBrand.businessName} — Live Demo`;
     }
+    applyDocumentFavicon(effectiveBrand.faviconUrl || activeStaticClient.brand.faviconUrl);
   }, [
     isLiveApiMode,
     runtimeState.brand,
     runtimeState.seoTitle,
+    runtimeState.status,
     isDemo,
     isTenantRuntime,
     brandOverride?.businessName,
     effectiveBrand.businessName,
+    effectiveBrand.faviconUrl,
+    activeStaticClient.brand.faviconUrl,
   ]);
 
   const checkFeature = useCallback(
@@ -882,6 +993,7 @@ export function PlatformProvider({
       brandOverride,
       applyDemoBrandCustomization,
       resetDemoBrandCustomization,
+      useStaticDemoOverride,
       enabledFeatures,
       checkFeature,
       isHydrated,

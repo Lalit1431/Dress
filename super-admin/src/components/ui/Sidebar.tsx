@@ -11,18 +11,14 @@ import {
   Globe,
   Image as ImageIcon,
   LayoutDashboard,
-  LayoutTemplate,
-  LifeBuoy,
   Link as LinkIcon,
   Package,
   Repeat,
-  Rocket,
   ScrollText,
   Settings,
   ShieldAlert,
   SlidersHorizontal,
   Users,
-  Wrench,
   X,
 } from "lucide-react";
 import { PlatformLogo } from "@/components/shared/PlatformLogo";
@@ -93,7 +89,6 @@ export function Sidebar({
   activeTab,
   collapsed,
   mobileOpen,
-  openTicketsCount,
   d1Connected,
   onSelectTab,
   onCloseMobile,
@@ -103,7 +98,6 @@ export function Sidebar({
   activeTab: SuperAdminTab;
   collapsed: boolean;
   mobileOpen: boolean;
-  openTicketsCount: number;
   d1Connected: boolean;
   onSelectTab: (tab: SuperAdminTab) => void;
   onCloseMobile: () => void;
@@ -177,7 +171,6 @@ export function Sidebar({
                   {group.items.map((item) => {
                     const Icon = item.icon;
                     const isActive = activeTab === item.id;
-                    const showBadge = item.id === "tickets" && openTicketsCount > 0;
                     return (
                       <li key={item.id}>
                         <button
@@ -207,11 +200,6 @@ export function Sidebar({
                               <span className="truncate">{copy.nav[item.id]}</span>
                             ) : null}
                           </span>
-                          {!collapsed && showBadge ? (
-                            <span className="rounded-full bg-[#FF7900] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[#0B1220] tabular-nums">
-                              {openTicketsCount}
-                            </span>
-                          ) : null}
                         </button>
                       </li>
                     );

@@ -1,12 +1,13 @@
-/* Reusable Super Admin Design System Tokens
- * Scoped separately from customer storefront theme variables.
+/* Centralized Store Admin Design System Tokens
+ * Single source of truth aligned with StoreAdminAuthScreen (WebBharari Navy + Orange).
+ * Scoped separately from client public storefront theme variables.
  */
 :root {
-  --admin-primary-navy: #102544;
-  --admin-secondary-navy: #18325c;
-  --admin-accent-orange: #ff7900;
-  --admin-accent-hover: #e06a00;
-  --admin-accent-soft: #fff0e0;
+  --admin-primary-navy: #0f172a;
+  --admin-secondary-navy: #1e293b;
+  --admin-accent-orange: #f97316;
+  --admin-accent-hover: #ea580c;
+  --admin-accent-soft: #ffedd5;
   --admin-success: #16a34a;
   --admin-success-soft: #dcfce7;
   --admin-warning: #d97706;
@@ -14,21 +15,21 @@
   --admin-error: #dc2626;
   --admin-error-soft: #fee2e2;
 
-  --admin-light-bg: #ffffff;
-  --admin-light-on-bg: #102544;
+  --admin-light-bg: #f8fafc;
+  --admin-light-on-bg: #0f172a;
   --admin-light-surface: #ffffff;
-  --admin-light-on-surface: #102544;
+  --admin-light-on-surface: #0f172a;
   --admin-light-surface-subtle: #f1f5f9;
-  --admin-light-on-surface-secondary: #475569;
+  --admin-light-on-surface-secondary: #64748b;
   --admin-light-border: #e2e8f0;
 
-  --admin-dark-bg: #0b1220;
+  --admin-dark-bg: #0b1120;
   --admin-dark-on-bg: #f8fafc;
-  --admin-dark-surface: #102544;
+  --admin-dark-surface: #0f172a;
   --admin-dark-on-surface: #f8fafc;
-  --admin-dark-surface-subtle: #18325c;
-  --admin-dark-on-surface-secondary: #cbd5e1;
-  --admin-dark-border: #1e3557;
+  --admin-dark-surface-subtle: #1e293b;
+  --admin-dark-on-surface-secondary: #94a3b8;
+  --admin-dark-border: #1e293b;
 
   --admin-radius-sm: 6px;
   --admin-radius-md: 8px;
@@ -46,7 +47,8 @@
   --admin-border: var(--admin-light-border);
 }
 
-.admin-portal-root.dark {
+.admin-portal-root.dark,
+.dark .admin-portal-root {
   --admin-bg: var(--admin-dark-bg);
   --admin-on-bg: var(--admin-dark-on-bg);
   --admin-surface: var(--admin-dark-surface);

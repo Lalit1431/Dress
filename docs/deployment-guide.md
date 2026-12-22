@@ -75,7 +75,7 @@ NEXT_PUBLIC_SALES_EMAIL=sales@ateliercommerce.example
 
 ```bash
 # Static export for Basic or Premium client (Cloudflare Pages)
-npm run build:client -- --client=demo-boutique --mode=production --package=basic --export
+npm run build:client -- --client=demo-jewellery --mode=production --package=basic --export
 
 # Standard Node.js / Vercel production build
 npm run build:client -- --client=designer-dresses --mode=production --package=premium

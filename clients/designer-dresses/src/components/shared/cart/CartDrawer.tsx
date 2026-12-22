@@ -1,13 +1,15 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Minus, Plus, ShoppingBag, Trash2, X, MessageCircle } from "lucide-react";
+import { AlertCircle, Minus, Plus, ShoppingBag, Trash2, X, MessageCircle } from "lucide-react";
 import { useStore } from "@/components/shared/providers/StoreProvider";
-import { useBrand } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, useFeatures, usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { buildCollectionHref, buildProductHref } from "@/lib/routing/storefront-routes";
 import { buildBagWhatsAppUrl, formatINR } from "@/lib/utils";
+import { fetchPaymentAvailability } from "@/lib/storefront/checkout-api";
 import { Button } from "@/components/shared/ui/Button";
 
 export function CartDrawer() {
@@ -15,39 +17,95 @@ export function CartDrawer() {
     cartItems,
     cartCount,
     cartSubtotal,
+    hasHiddenPriceItems,
+    hasAllHiddenPriceItems,
+    cartValidationByKey,
+    hasBlockedCartItems,
+    revalidationStatus,
+    revalidationError,
+    revalidateSavedItems,
+    revalidateBeforeOrder,
     isCartOpen,
     closeCart,
     updateCartQuantity,
     removeFromCart,
     clearCart,
   } = useStore();
-  const { brand } = useBrand();
+  const { brand, isDemoMode } = useBrand();
+  const { tenantId } = usePlatform();
+  const { hasFeature } = useFeatures();
   const prefersReduced = useReducedMotion();
+  const [orderNotice, setOrderNotice] = useState<string | null>(null);
+  const [confirmedState, setConfirmedState] = useState<{
+    signature: string;
+    fingerprint: string;
+  } | null>(null);
+  const [pendingFallbackState, setPendingFallbackState] = useState<{
+    url: string;
+    signature: string;
+    fingerprint: string;
+  } | null>(null);
+  const [isCheckingOrder, setIsCheckingOrder] = useState(false);
+  const [onlineCheckoutAvailable, setOnlineCheckoutAvailable] = useState(false);
+
+  useEffect(() => {
+    if (!isCartOpen || isDemoMode) return;
+    let cancelled = false;
+    void fetchPaymentAvailability().then((res) => {
+      if (!cancelled) {
+        setOnlineCheckoutAvailable(Boolean(res.ok && res.data.available));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isCartOpen, isDemoMode]);
+
+  const canWhatsappOrder =
+    (hasFeature("whatsappOrdering") || hasFeature("whatsappEnquiry")) &&
+    Boolean(brand.contact.whatsappDigits?.trim());
+
+  const cartFingerprint = `${tenantId}|${cartSubtotal}|${cartItems
+    .map((item) => `${item.key}:${item.quantity}:${item.price}`)
+    .join(";")}`;
+
+  const confirmedPriceSignature =
+    isCartOpen &&
+    !hasBlockedCartItems &&
+    confirmedState?.fingerprint === cartFingerprint
+      ? confirmedState.signature
+      : null;
+
+  const pendingFallback =
+    isCartOpen &&
+    !hasBlockedCartItems &&
+    revalidationStatus !== "error" &&
+    pendingFallbackState?.fingerprint === cartFingerprint
+      ? pendingFallbackState
+      : null;
+
+  const visibleOrderNotice = isCartOpen ? orderNotice : null;
+
+  const handleCloseCart = () => {
+    setOrderNotice(null);
+    setConfirmedState(null);
+    setPendingFallbackState(null);
+    closeCart();
+  };
 
   useEffect(() => {
     if (!isCartOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeCart();
+      if (e.key === "Escape") {
+        setOrderNotice(null);
+        setConfirmedState(null);
+        setPendingFallbackState(null);
+        closeCart();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isCartOpen, closeCart]);
-
-  const bagWhatsAppUrl = buildBagWhatsAppUrl(
-    cartItems.map((item) => ({
-      name: item.name,
-      code: item.code,
-      size: item.size,
-      colorName: item.color.name,
-      quantity: item.quantity,
-      price: item.price,
-    })),
-    cartSubtotal,
-    {
-      brandName: brand.businessName,
-      whatsappDigits: brand.contact.whatsappDigits,
-    }
-  );
 
   return (
     <AnimatePresence>
@@ -60,7 +118,7 @@ export function CartDrawer() {
           role="dialog"
           aria-modal="true"
           aria-label="Shopping Bag"
-          onClick={closeCart}
+          onClick={handleCloseCart}
         >
           <motion.aside
             initial={prefersReduced ? { x: 0 } : { x: "100%" }}
@@ -80,7 +138,7 @@ export function CartDrawer() {
               </div>
               <button
                 type="button"
-                onClick={closeCart}
+                onClick={handleCloseCart}
                 aria-label="Close shopping bag"
                 className="border-charcoal/15 text-charcoal hover:border-burgundy hover:text-burgundy flex h-9 w-9 cursor-pointer items-center justify-center border transition-colors"
               >
@@ -101,87 +159,114 @@ export function CartDrawer() {
                     curate your celebration wardrobe.
                   </p>
                   <Button asChild className="mt-6" onClick={closeCart}>
-                    <Link href="/collections/all">Explore Collection</Link>
+                    <Link href={buildCollectionHref("all", { isDemoMode })}>Explore Collection</Link>
                   </Button>
                 </div>
               ) : (
                 <ul className="divide-gold/20 divide-y">
-                  {cartItems.map((item) => (
-                    <li key={item.key} className="flex gap-4 py-5">
-                      <Link
-                        href={`/products/${item.slug}`}
-                        onClick={closeCart}
-                        className="bg-ivory-muted relative h-28 w-22 shrink-0 overflow-hidden"
-                      >
-                        <Image
-                          src={item.image}
-                          alt={item.name}
-                          fill
-                          sizes="88px"
-                          className="object-cover object-top"
-                        />
-                      </Link>
-                      <div className="flex flex-1 flex-col justify-between">
-                        <div>
-                          <div className="flex items-start justify-between gap-2">
-                            <Link
-                              href={`/products/${item.slug}`}
-                              onClick={closeCart}
-                              className="font-display text-charcoal hover:text-burgundy text-sm leading-snug"
-                            >
-                              {item.name}
-                            </Link>
-                            <button
-                              type="button"
-                              onClick={() => removeFromCart(item.key)}
-                              aria-label={`Remove ${item.name} from bag`}
-                              className="text-muted-text hover:text-burgundy cursor-pointer transition-colors"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
+                  {cartItems.map((item) => {
+                    const validation = cartValidationByKey[item.key];
+                    const isItemBlocked =
+                      validation?.status === "unavailable" ||
+                      validation?.status === "invalid_variant" ||
+                      validation?.status === "insufficient_stock";
+                    const maxAllowed =
+                      !isDemoMode && typeof validation?.availableQuantity === "number"
+                        ? validation.availableQuantity
+                        : Number.POSITIVE_INFINITY;
+                    return (
+                      <li key={item.key} className="flex gap-4 py-5">
+                        <Link
+                          href={buildProductHref(item.slug, { isDemoMode })}
+                          onClick={closeCart}
+                          className="bg-ivory-muted relative h-28 w-22 shrink-0 overflow-hidden"
+                        >
+                          <Image
+                            src={item.image}
+                            alt={item.name}
+                            fill
+                            sizes="88px"
+                            className="object-cover object-top"
+                          />
+                        </Link>
+                        <div className="flex flex-1 flex-col justify-between">
+                          <div>
+                            <div className="flex items-start justify-between gap-2">
+                              <Link
+                                href={buildProductHref(item.slug, { isDemoMode })}
+                                onClick={closeCart}
+                                className="font-display text-charcoal hover:text-burgundy text-sm leading-snug"
+                              >
+                                {item.name}
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => removeFromCart(item.key)}
+                                aria-label={`Remove ${item.name} from bag`}
+                                className="text-muted-text hover:text-burgundy cursor-pointer transition-colors"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                            <p className="text-muted-text mt-1 text-[11px]">
+                              Code: {validation?.variantSku || item.code} · Size: {item.size}
+                            </p>
+                            <div className="text-muted-text mt-1 flex items-center gap-1.5 text-[11px]">
+                              <span
+                                className="border-charcoal/20 inline-block h-2.5 w-2.5 rounded-full border"
+                                style={{ backgroundColor: item.color.hex }}
+                                aria-hidden="true"
+                              />
+                              <span>{item.color.name}</span>
+                            </div>
                           </div>
-                          <p className="text-muted-text mt-1 text-[11px]">
-                            Code: {item.code} · Size: {item.size}
-                          </p>
-                          <div className="text-muted-text mt-1 flex items-center gap-1.5 text-[11px]">
-                            <span
-                              className="border-charcoal/20 inline-block h-2.5 w-2.5 rounded-full border"
-                              style={{ backgroundColor: item.color.hex }}
-                              aria-hidden="true"
-                            />
-                            <span>{item.color.name}</span>
-                          </div>
-                        </div>
 
-                        <div className="mt-3 flex items-center justify-between">
-                          <div className="border-charcoal/20 inline-flex items-center border bg-white">
-                            <button
-                              type="button"
-                              onClick={() => updateCartQuantity(item.key, -1)}
-                              aria-label={`Decrease quantity of ${item.name}`}
-                              className="text-charcoal hover:bg-ivory-muted flex h-7 w-7 cursor-pointer items-center justify-center"
-                            >
-                              <Minus className="h-3 w-3" />
-                            </button>
-                            <span className="text-charcoal min-w-7 text-center text-xs font-medium">
-                              {item.quantity}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => updateCartQuantity(item.key, 1)}
-                              aria-label={`Increase quantity of ${item.name}`}
-                              className="text-charcoal hover:bg-ivory-muted flex h-7 w-7 cursor-pointer items-center justify-center"
-                            >
-                              <Plus className="h-3 w-3" />
-                            </button>
+                          <div className="mt-3 flex items-center justify-between">
+                            <div className="border-charcoal/20 inline-flex items-center border bg-white">
+                              <button
+                                type="button"
+                                onClick={() => updateCartQuantity(item.key, -1)}
+                                aria-label={`Decrease quantity of ${item.name}`}
+                                className="text-charcoal hover:bg-ivory-muted flex h-7 w-7 cursor-pointer items-center justify-center"
+                              >
+                                <Minus className="h-3 w-3" />
+                              </button>
+                              <span className="text-charcoal min-w-7 text-center text-xs font-medium">
+                                {item.quantity}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={isItemBlocked || item.quantity >= maxAllowed}
+                                onClick={() => updateCartQuantity(item.key, 1)}
+                                aria-label={`Increase quantity of ${item.name}`}
+                                className="text-charcoal hover:bg-ivory-muted disabled:cursor-not-allowed disabled:opacity-40 flex h-7 w-7 cursor-pointer items-center justify-center"
+                              >
+                                <Plus className="h-3 w-3" />
+                              </button>
+                            </div>
+                            <p className="text-charcoal text-sm font-medium">
+                              {validation?.hidePrice
+                                ? "Price on request"
+                                : formatINR(item.price * item.quantity)}
+                            </p>
                           </div>
-                          <p className="text-charcoal text-sm font-medium">
-                            {formatINR(item.price * item.quantity)}
-                          </p>
+                          {validation?.priceChanged &&
+                          typeof validation.previousPrice === "number" &&
+                          typeof validation.currentPrice === "number" ? (
+                            <p className="text-burgundy mt-1.5 text-[11px]">
+                              Price updated from {formatINR(validation.previousPrice)} to{" "}
+                              {formatINR(validation.currentPrice)}
+                            </p>
+                          ) : null}
+                          {isItemBlocked && validation?.message ? (
+                            <p className="text-burgundy mt-1.5 text-[11px] font-medium">
+                              {validation.message}
+                            </p>
+                          ) : null}
                         </div>
-                      </div>
-                    </li>
-                  ))}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
@@ -191,27 +276,198 @@ export function CartDrawer() {
               <div className="border-gold/25 border-t bg-white px-6 py-5">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-text text-xs tracking-[0.2em] uppercase">
-                    Estimated Subtotal
+                    {hasAllHiddenPriceItems
+                      ? "Estimated Total"
+                      : hasHiddenPriceItems
+                        ? "Known-Price Subtotal"
+                        : "Estimated Subtotal"}
                   </span>
                   <span className="font-display text-charcoal text-xl">
-                    {formatINR(cartSubtotal)}
+                    {hasAllHiddenPriceItems ? "Price on request" : formatINR(cartSubtotal)}
                   </span>
                 </div>
+                {hasHiddenPriceItems && !hasAllHiddenPriceItems ? (
+                  <p className="text-muted-text mt-1 text-[11px]">
+                    Excludes items marked &ldquo;Price on request&rdquo;.
+                  </p>
+                ) : null}
                 <p className="text-muted-text mt-1.5 text-[11px]">
-                  Sample demonstration pricing in INR. Confirm live availability, custom sizing &
-                  worldwide shipping via WhatsApp.
+                  {isDemoMode
+                    ? "Sample demonstration pricing in INR. Confirm live availability, custom sizing & worldwide shipping via WhatsApp."
+                    : "Verify live availability, custom sizing & dispatch details via WhatsApp."}
                 </p>
 
                 <div className="mt-4 space-y-2.5">
-                  <a
-                    href={bagWhatsAppUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="bg-burgundy text-ivory hover:bg-deep-burgundy flex w-full items-center justify-center gap-2 px-5 py-3.5 text-xs font-medium tracking-[0.18em] uppercase transition-colors"
-                  >
-                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                    <span>Enquire Bag on WhatsApp</span>
-                  </a>
+                  {visibleOrderNotice ? (
+                    <p className="border-burgundy/30 bg-burgundy/5 text-burgundy flex items-center gap-2 border px-3 py-2 text-xs">
+                      <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{visibleOrderNotice}</span>
+                    </p>
+                  ) : null}
+                  {revalidationStatus === "error" && revalidationError ? (
+                    <div className="border-gold/40 bg-ivory flex items-center justify-between gap-2 border px-3 py-2 text-xs text-charcoal">
+                      <span>{revalidationError}</span>
+                      <button
+                        type="button"
+                        onClick={() => void revalidateSavedItems()}
+                        className="text-burgundy cursor-pointer font-semibold underline"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  ) : null}
+                  {pendingFallback && canWhatsappOrder ? (
+                    <button
+                      type="button"
+                      disabled={cartItems.length === 0 || hasBlockedCartItems || isCheckingOrder}
+                      onClick={async () => {
+                        if (isCheckingOrder || cartItems.length === 0) return;
+                        setOrderNotice(null);
+                        setIsCheckingOrder(true);
+                        try {
+                          const res = await revalidateBeforeOrder({
+                            confirmedPriceSignature: pendingFallback.signature,
+                          });
+                          if (!res.ok || !res.result) {
+                            setPendingFallbackState(null);
+                            setConfirmedState(
+                              res.requiresPriceConfirmation && res.result
+                                ? { signature: res.result.signature, fingerprint: cartFingerprint }
+                                : null
+                            );
+                            setOrderNotice(
+                              res.blockedReason || "Bag details changed. Please review and try again."
+                            );
+                            return;
+                          }
+                          if (res.result.signature !== pendingFallback.signature) {
+                            setPendingFallbackState(null);
+                            setOrderNotice(
+                              "Your bag or live prices changed. Please click Enquire again."
+                            );
+                            return;
+                          }
+                          const freshUrl = buildBagWhatsAppUrl(
+                            res.result.validatedItems.map((item) => ({
+                              name: item.name,
+                              code: item.code,
+                              sku: res.result?.validationByKey[item.key]?.variantSku,
+                              size: item.size,
+                              colorName: item.color.name,
+                              quantity: item.quantity,
+                              price: item.price,
+                              hidePrice: res.result?.validationByKey[item.key]?.hidePrice,
+                            })),
+                            res.result.subtotal,
+                            {
+                              brandName: brand.businessName,
+                              whatsappDigits: brand.contact.whatsappDigits,
+                            },
+                            {
+                              hasHiddenPriceItems: res.result.hasHiddenPriceItems,
+                              hasAllHiddenPriceItems: res.result.hasAllHiddenPriceItems,
+                            }
+                          );
+                          setPendingFallbackState(null);
+                          window.open(freshUrl, "_blank", "noopener,noreferrer");
+                        } finally {
+                          setIsCheckingOrder(false);
+                        }
+                      }}
+                      className="border-burgundy text-burgundy hover:bg-burgundy hover:text-ivory disabled:cursor-not-allowed disabled:opacity-50 flex w-full cursor-pointer items-center justify-center gap-2 border px-5 py-3 text-xs font-medium tracking-[0.18em] uppercase transition-colors"
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                      <span>Open Verified WhatsApp Enquiry</span>
+                    </button>
+                  ) : null}
+                  {onlineCheckoutAvailable && !isDemoMode ? (
+                    <Link
+                      href="/checkout"
+                      onClick={handleCloseCart}
+                      className="border-burgundy bg-ivory text-burgundy hover:bg-burgundy hover:text-ivory flex w-full items-center justify-center border px-5 py-3 text-xs font-medium tracking-[0.18em] uppercase transition-colors"
+                    >
+                      Proceed to Secure Checkout
+                    </Link>
+                  ) : null}
+                  {canWhatsappOrder ? (
+                    <button
+                      type="button"
+                      disabled={cartItems.length === 0 || hasBlockedCartItems || isCheckingOrder}
+                      onClick={async () => {
+                        if (isCheckingOrder || cartItems.length === 0) return;
+                        setOrderNotice(null);
+                        setPendingFallbackState(null);
+                        setIsCheckingOrder(true);
+                        try {
+                          const res = await revalidateBeforeOrder({
+                            confirmedPriceSignature: confirmedPriceSignature ?? undefined,
+                          });
+                          if (!res.ok || !res.result) {
+                            setConfirmedState(
+                              res.requiresPriceConfirmation && res.result
+                                ? { signature: res.result.signature, fingerprint: cartFingerprint }
+                                : null
+                            );
+                            setOrderNotice(
+                              res.blockedReason || "Please review unavailable items in your bag."
+                            );
+                            return;
+                          }
+                          setConfirmedState(null);
+                          const freshUrl = buildBagWhatsAppUrl(
+                            res.result.validatedItems.map((item) => ({
+                              name: item.name,
+                              code: item.code,
+                              sku: res.result?.validationByKey[item.key]?.variantSku,
+                              size: item.size,
+                              colorName: item.color.name,
+                              quantity: item.quantity,
+                              price: item.price,
+                              hidePrice: res.result?.validationByKey[item.key]?.hidePrice,
+                            })),
+                            res.result.subtotal,
+                            {
+                              brandName: brand.businessName,
+                              whatsappDigits: brand.contact.whatsappDigits,
+                            },
+                            {
+                              hasHiddenPriceItems: res.result.hasHiddenPriceItems,
+                              hasAllHiddenPriceItems: res.result.hasAllHiddenPriceItems,
+                            }
+                          );
+                          const popup = window.open(freshUrl, "_blank", "noopener,noreferrer");
+                          if (!popup || popup.closed) {
+                            setPendingFallbackState({
+                              url: freshUrl,
+                              signature: res.result.signature,
+                              fingerprint: cartFingerprint,
+                            });
+                            setOrderNotice(
+                              'Popup was blocked by your browser. Click "Open Verified WhatsApp Enquiry" above to verify and continue.'
+                            );
+                          }
+                        } finally {
+                          setIsCheckingOrder(false);
+                        }
+                      }}
+                      className="bg-burgundy text-ivory hover:bg-deep-burgundy disabled:cursor-not-allowed disabled:opacity-50 flex w-full cursor-pointer items-center justify-center gap-2 px-5 py-3.5 text-xs font-medium tracking-[0.18em] uppercase transition-colors"
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                      <span>
+                        {isCheckingOrder
+                          ? "Verifying Availability..."
+                          : hasBlockedCartItems
+                            ? "Resolve Unavailable Items"
+                            : confirmedPriceSignature
+                              ? "Confirm Updated Prices & Enquire"
+                              : "Enquire Bag on WhatsApp"}
+                      </span>
+                    </button>
+                  ) : (
+                    <p className="border-gold/35 bg-ivory px-3 py-2 text-center text-xs text-muted-text border">
+                      WhatsApp ordering is currently unavailable for this store configuration.
+                    </p>
+                  )}
                   <div className="flex items-center justify-between pt-1">
                     <button
                       type="button"

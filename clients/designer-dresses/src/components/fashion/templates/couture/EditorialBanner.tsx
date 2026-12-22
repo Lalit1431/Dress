@@ -7,8 +7,13 @@ import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/shared/ui/Button";
 import { EditorialReveal } from "@/components/shared/ui/MotionPrimitives";
+import { usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 
 export function EditorialBanner() {
+  const { isDemoMode, categories } = usePlatform();
+  const weddingCategory = categories.find((c) => c.slug === "wedding-wear");
+  const ctaHref = buildCollectionHref(weddingCategory ? "wedding-wear" : "all", { isDemoMode });
   const sectionRef = useRef<HTMLElement>(null);
   const prefersReduced = useReducedMotion();
 
@@ -102,7 +107,7 @@ export function EditorialBanner() {
 
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <Button asChild variant="gold" size="lg">
-                <Link href="/collections/wedding-wear">
+                <Link href={ctaHref}>
                   <span>Discover The Wedding Collection</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>

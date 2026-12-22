@@ -1,0 +1,15 @@
+# WebBharari Backend Local Environment Example (Placeholders Only — NEVER commit real secrets)
+AUTH_MFA_ENCRYPTION_KEY=replace-with-random-32-plus-char-secret
+AUTH_MEDIA_SIGNING_KEY=replace-with-random-32-plus-char-secret
+
+# Required for encrypting tenant Razorpay Key Secrets and Webhook Secrets (fail-closed if missing)
+PAYMENT_ENCRYPTION_KEY=replace-with-random-32-plus-char-secret-for-razorpay-keys
+
+# Optional: Gmail OAuth 2.0 for real password reset emails
+GMAIL_CLIENT_ID=your-google-oauth-client-id
+GMAIL_CLIENT_SECRET=your-google-oauth-client-secret
+GMAIL_REFRESH_TOKEN=your-google-oauth-refresh-token
+EMAIL_FROM=webbharari@gmail.com
+
+# Optional: Explicit public API base origin for tenant webhook URLs
+PUBLIC_API_ORIGIN=http://localhost:8787

@@ -13,7 +13,6 @@ import { hasFeature } from "../webbharari-website/src/config/features.config.ts"
 import { PACKAGES_CONFIG } from "../webbharari-website/src/config/packages.config.ts";
 import { applyBrandCustomization } from "../webbharari-website/src/config/brand.config.ts";
 import { designerDressesClientConfig } from "../webbharari-website/src/clients/designer-dresses/client.config.ts";
-import { demoBoutiqueClientConfig } from "../webbharari-website/src/clients/demo-boutique/client.config.ts";
 import { demoJewelleryClientConfig } from "../webbharari-website/src/clients/demo-jewellery/client.config.ts";
 
 test("formatINR formats INR pricing cleanly without decimals", () => {
@@ -160,7 +159,6 @@ test("all configured client presets reference valid image assets on disk", () =>
   const publicDir = path.resolve(process.cwd(), "public");
   for (const client of [
     designerDressesClientConfig,
-    demoBoutiqueClientConfig,
     demoJewelleryClientConfig,
   ]) {
     assert.ok(client.products.length > 0, `${client.clientId} has products`);

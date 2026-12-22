@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { adminTheme } from "@/components/ui/admin-theme";
 import { cn } from "@/lib/utils";
 
 export interface DashboardMetricCardProps {
@@ -22,13 +23,13 @@ export function DashboardMetricCard({
 }: DashboardMetricCardProps) {
   const badgeClasses =
     badgeTone === "success"
-      ? "bg-[#DCFCE7] text-[#0F172A]"
+      ? adminTheme.badgeSuccess
       : badgeTone === "warning"
-        ? "bg-[#FEF3C7] text-[#0F172A]"
-        : "bg-[#F1F5F9] text-[#64748B] dark:bg-[#1E293B] dark:text-[#94A3B8]";
+        ? adminTheme.badgeWarning
+        : adminTheme.badgeNeutral;
 
   return (
-    <article className="flex h-full flex-col justify-between gap-2 rounded-[12px] border border-[#E2E8F0] bg-[#FFFFFF] p-4 dark:border-[#1E293B] dark:bg-[#0F172A]">
+    <article className={cn(adminTheme.card, "flex h-full flex-col justify-between gap-2 p-4")}>
       <header className="flex items-center justify-between">
         <span className="text-[12px] font-medium leading-[16px] tracking-[0.1px] text-[#64748B] dark:text-[#94A3B8]">
           {title}
@@ -43,12 +44,7 @@ export function DashboardMetricCard({
           {value}
         </p>
         {badge ? (
-          <span
-            className={cn(
-              "rounded-full px-2 py-0.5 text-[11px] font-semibold leading-[16px] tabular-nums",
-              badgeClasses
-            )}
-          >
+          <span className={cn(badgeClasses, "tabular-nums leading-[16px]")}>
             {badge}
           </span>
         ) : null}

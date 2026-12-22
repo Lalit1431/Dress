@@ -34,13 +34,16 @@ export function ResellerSection() {
       ? wholesaleJewelleryHighlights
       : wholesaleFashionHighlights;
 
-  const wholesaleWhatsAppUrl = buildGeneralWhatsAppUrl(
-    `Hello ${brand.businessName}, I would like to enquire about Wholesale & Reseller opportunities.`,
-    {
-      brandName: brand.businessName,
-      whatsappDigits: brand.contact.whatsappDigits,
-    }
-  );
+  const hasWhatsapp = Boolean(brand.contact.whatsappDigits?.trim());
+  const wholesaleWhatsAppUrl = hasWhatsapp
+    ? buildGeneralWhatsAppUrl(
+        `Hello ${brand.businessName}, I would like to enquire about Wholesale & Reseller opportunities.`,
+        {
+          brandName: brand.businessName,
+          whatsappDigits: brand.contact.whatsappDigits,
+        }
+      )
+    : null;
 
   return (
     <section
@@ -85,12 +88,14 @@ export function ResellerSection() {
                 <span>Become a Reseller</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
-              <Button asChild variant="ivoryOutline" size="lg">
-                <a href={wholesaleWhatsAppUrl} target="_blank" rel="noopener noreferrer">
-                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                  <span>Contact on WhatsApp</span>
-                </a>
-              </Button>
+              {wholesaleWhatsAppUrl ? (
+                <Button asChild variant="ivoryOutline" size="lg">
+                  <a href={wholesaleWhatsAppUrl} target="_blank" rel="noopener noreferrer">
+                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                    <span>Contact on WhatsApp</span>
+                  </a>
+                </Button>
+              ) : null}
             </div>
           </EditorialReveal>
 

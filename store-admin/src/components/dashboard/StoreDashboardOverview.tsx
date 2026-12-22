@@ -2,10 +2,10 @@
 
 import React from "react";
 import { AlertTriangle, IndianRupee, Package, ShoppingCart } from "lucide-react";
+import type { TenantResourceUsageContract } from "@shared/contracts/api";
 import { DashboardMetricCard } from "./DashboardMetricCard";
 import { LowStockAlerts, type LowStockAlertItem } from "./LowStockAlerts";
 import { PackageUsage } from "./PackageUsage";
-import { QuickActions } from "./QuickActions";
 import { RecentOrders } from "./RecentOrders";
 import { SalesOverview } from "./SalesOverview";
 import {
@@ -22,7 +22,6 @@ export interface StoreDashboardOverviewProps {
   businessMode: BusinessMode;
   tenantStatus: string;
   domainLabel: string;
-  websiteUrl: string | null;
   summary: {
     productCount: number;
     activeProductCount: number;
@@ -32,9 +31,9 @@ export interface StoreDashboardOverviewProps {
     orderCount: number;
   };
   inventoryItems: LowStockAlertItem[];
-  staffCount: number | null;
-  canAddProduct: boolean;
-  canAddCategory: boolean;
+  usage: TenantResourceUsageContract | null;
+  usageLoading?: boolean;
+  usageError?: string | null;
   canManageInventory: boolean;
   salesAnalyticsEnabled: boolean;
   orderManagementEnabled: boolean;
@@ -48,12 +47,11 @@ export function StoreDashboardOverview({
   businessMode,
   tenantStatus,
   domainLabel,
-  websiteUrl,
   summary,
   inventoryItems,
-  staffCount,
-  canAddProduct,
-  canAddCategory,
+  usage,
+  usageLoading,
+  usageError,
   canManageInventory,
   salesAnalyticsEnabled,
   orderManagementEnabled,
@@ -84,16 +82,6 @@ export function StoreDashboardOverview({
           {businessMode.replace("_", " ")}
         </span>
       </section>
-
-      {/* Quick Actions */}
-      <QuickActions
-        lang={lang}
-        onSelectTab={onSelectTab}
-        canAddProduct={canAddProduct}
-        canAddCategory={canAddCategory}
-        canManageInventory={canManageInventory}
-        websiteUrl={websiteUrl}
-      />
 
       {/* 4 KPI Cards */}
       <section
@@ -173,8 +161,9 @@ export function StoreDashboardOverview({
           packageId={packageId}
           tenantStatus={tenantStatus}
           domainLabel={domainLabel}
-          productCount={summary.productCount}
-          staffCount={staffCount}
+          usage={usage}
+          usageLoading={usageLoading}
+          usageError={usageError}
         />
       </section>
     </div>

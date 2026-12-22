@@ -6,31 +6,67 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Heart, MessageCircle, ShoppingBag, X, Check } from "lucide-react";
 import { useStore } from "@/components/shared/providers/StoreProvider";
-import { useBrand } from "@/components/shared/providers/PlatformProvider";
+import { useBrand, useFeatures, usePackage } from "@/components/shared/providers/PlatformProvider";
+import { buildCareHref, buildProductHref } from "@/lib/routing/storefront-routes";
+import { DEFAULT_FALLBACK_IMAGE, type RuntimeProduct } from "@/lib/storefront/public-api";
+import {
+  resolveColorGalleryImages,
+  resolveProductPriceDisplay,
+  resolveProductVariantState,
+} from "@/lib/storefront/variant-selection";
 import { buildProductWhatsAppUrl, cn, formatINR } from "@/lib/utils";
 import { Button } from "@/components/shared/ui/Button";
-import type { Product } from "@/types";
+import type { Product, ProductColorSwatch } from "@/types";
 
 function QuickViewContent({ product, onClose }: { product: Product; onClose: () => void }) {
   const { addToCart, isInWishlist, toggleWishlist, isHydrated } = useStore();
   const { brand } = useBrand();
-  const [selectedColor, setSelectedColor] = useState(product.colors[0]);
-  const [selectedSize, setSelectedSize] = useState(product.sizes[0]);
+  const { hasFeature } = useFeatures();
+  const { isDemoMode, businessMode } = usePackage();
+  const [selectedColor, setSelectedColor] = useState<ProductColorSwatch | null>(product.colors[0] ?? null);
+  const [selectedSize, setSelectedSize] = useState<string | null>(product.sizes[0] ?? null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
   const wishlisted = isInWishlist(product.id);
-  const origin = isHydrated ? window.location.origin : brand.seo.baseUrl;
+  const canCart = hasFeature("shoppingCart");
+  const canWishlist = hasFeature("wishlist");
+  const showPrices =
+    businessMode !== "catalogue_only" &&
+    brand.homepage.jewelleryTemplate?.showPrices !== false;
+  const runtimeProduct = product as RuntimeProduct;
+  const hidePrice = !showPrices || Boolean(runtimeProduct.hidePrice) || product.price <= 0;
+  const hasWhatsapp = Boolean(brand.contact.whatsappDigits?.trim());
+  const canWhatsapp = (hasFeature("whatsappOrdering") || hasFeature("whatsappEnquiry")) && hasWhatsapp;
 
-  const whatsappUrl = buildProductWhatsAppUrl({
-    productName: product.name,
-    productCode: product.code,
-    productSlug: product.slug,
-    selectedSize,
-    selectedColor: selectedColor.name,
-    origin,
-    brandName: brand.businessName,
-    whatsappDigits: brand.contact.whatsappDigits,
-  });
+  const { matchedVariant, availableQuantity, isOutOfStock, isSizeAvailable } =
+    resolveProductVariantState(product, selectedSize, selectedColor);
+
+  const { price: effectivePrice, originalPrice: effectiveOriginalPrice } =
+    resolveProductPriceDisplay(product, matchedVariant);
+
+  const origin = isHydrated ? window.location.origin : brand.seo.baseUrl;
+  const displayImages = resolveColorGalleryImages(
+    product,
+    selectedColor,
+    matchedVariant,
+    DEFAULT_FALLBACK_IMAGE
+  );
+  const safeImageIdx = activeImageIndex < displayImages.length ? activeImageIndex : 0;
+
+  const whatsappUrl = canWhatsapp
+    ? buildProductWhatsAppUrl({
+        productName: product.name,
+        productCode: product.code,
+        variantSku: matchedVariant?.sku,
+        productSlug: product.slug,
+        selectedSize: selectedSize ?? undefined,
+        selectedColor: selectedColor?.name,
+        origin,
+        brandName: brand.businessName,
+        whatsappDigits: brand.contact.whatsappDigits,
+        isDemoMode,
+      })
+    : null;
 
   return (
     <div className="bg-ivory grid max-h-[88vh] overflow-y-auto sm:grid-cols-12">
@@ -38,7 +74,7 @@ function QuickViewContent({ product, onClose }: { product: Product; onClose: () 
       <div className="bg-ivory-muted relative sm:col-span-6">
         <div className="relative aspect-[3/4] w-full overflow-hidden">
           <Image
-            src={product.images[activeImageIndex] ?? product.images[0]}
+            src={displayImages[safeImageIdx] ?? displayImages[0]}
             alt={product.name}
             fill
             sizes="(max-width: 640px) 100vw, 480px"
@@ -50,9 +86,9 @@ function QuickViewContent({ product, onClose }: { product: Product; onClose: () 
             </span>
           ) : null}
         </div>
-        {product.images.length > 1 ? (
+        {displayImages.length > 1 ? (
           <div className="flex gap-2 p-3">
-            {product.images.map((img, idx) => (
+            {displayImages.map((img, idx) => (
               <button
                 key={`${img}-${idx}`}
                 type="button"
@@ -83,7 +119,8 @@ function QuickViewContent({ product, onClose }: { product: Product; onClose: () 
         <div>
           <div className="flex items-center justify-between gap-3">
             <p className="text-burgundy text-[10px] font-medium tracking-[0.26em] uppercase">
-              {product.category} · {product.code}
+              {product.category}
+              {matchedVariant?.sku ? ` · ${matchedVariant.sku}` : product.code ? ` · ${product.code}` : ""}
             </p>
             <button
               type="button"
@@ -100,139 +137,188 @@ function QuickViewContent({ product, onClose }: { product: Product; onClose: () 
           </h2>
 
           <div className="mt-3 flex flex-wrap items-baseline gap-3">
-            <span className="text-charcoal text-lg font-medium">
-              {formatINR(product.price, brand.currency)}
-            </span>
-            {product.originalPrice ? (
-              <span className="text-muted-text text-sm line-through">
-                {formatINR(product.originalPrice, brand.currency)}
+            {hidePrice ? (
+              <span className="text-burgundy text-sm font-medium tracking-[0.06em] uppercase">
+                Price on Request
+              </span>
+            ) : (
+              <>
+                <span className="text-charcoal text-lg font-medium">
+                  {formatINR(effectivePrice, brand.currency)}
+                </span>
+                {effectiveOriginalPrice && effectiveOriginalPrice > effectivePrice ? (
+                  <span className="text-muted-text text-sm line-through">
+                    {formatINR(effectiveOriginalPrice, brand.currency)}
+                  </span>
+                ) : null}
+                {product.isDemoPrice ? (
+                  <span className="text-muted-text text-[10px] tracking-[0.16em] uppercase">
+                    Sample Demo Price
+                  </span>
+                ) : null}
+              </>
+            )}
+          </div>
+
+          {/* Stock badge */}
+          <div className="mt-2">
+            {isOutOfStock ? (
+              <span className="inline-block border border-rose-300 bg-rose-50 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.16em] text-rose-700 uppercase">
+                Out of Stock
+              </span>
+            ) : availableQuantity !== null ? (
+              <span className="inline-block border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.16em] text-emerald-800 uppercase">
+                In Stock ({availableQuantity} available)
               </span>
             ) : null}
-            <span className="text-muted-text text-[10px] tracking-[0.16em] uppercase">
-              Sample Demo Price
-            </span>
           </div>
 
-          <p className="text-muted-text mt-4 text-xs leading-relaxed sm:text-sm">
-            {product.shortDescription}
-          </p>
+          {product.shortDescription ? (
+            <p className="text-muted-text mt-4 text-xs leading-relaxed sm:text-sm">
+              {product.shortDescription}
+            </p>
+          ) : null}
 
           {/* Colour Selection */}
-          <div className="mt-5">
-            <p className="text-charcoal text-[11px] font-medium tracking-[0.18em] uppercase">
-              Colour: <span className="text-muted-text font-normal">{selectedColor.name}</span>
-            </p>
-            <div className="mt-2.5 flex items-center gap-2.5">
-              {product.colors.map((color) => {
-                const isSelected = selectedColor.name === color.name;
-                return (
-                  <button
-                    key={color.name}
-                    type="button"
-                    onClick={() => setSelectedColor(color)}
-                    aria-label={`Select colour ${color.name}`}
-                    title={color.name}
-                    className={cn(
-                      "relative flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border transition-all",
-                      isSelected
-                        ? "border-burgundy ring-burgundy/30 ring-offset-ivory ring-2 ring-offset-2"
-                        : "border-charcoal/25"
-                    )}
-                    style={{ backgroundColor: color.hex }}
-                  >
-                    {isSelected ? <Check className="h-3.5 w-3.5 text-white drop-shadow" /> : null}
-                  </button>
-                );
-              })}
+          {product.colors.length > 0 && selectedColor ? (
+            <div className="mt-5">
+              <p className="text-charcoal text-[11px] font-medium tracking-[0.18em] uppercase">
+                Colour: <span className="text-muted-text font-normal">{selectedColor.name}</span>
+              </p>
+              <div className="mt-2.5 flex items-center gap-2.5">
+                {product.colors.map((color) => {
+                  const isSelected = selectedColor.name === color.name;
+                  return (
+                    <button
+                      key={color.name}
+                      type="button"
+                      onClick={() => setSelectedColor(color)}
+                      aria-label={`Select colour ${color.name}`}
+                      title={color.name}
+                      className={cn(
+                        "relative flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border transition-all",
+                        isSelected
+                          ? "border-burgundy ring-burgundy/30 ring-offset-ivory ring-2 ring-offset-2"
+                          : "border-charcoal/25"
+                      )}
+                      style={{ backgroundColor: color.hex }}
+                    >
+                      {isSelected ? <Check className="h-3.5 w-3.5 text-white drop-shadow" /> : null}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          ) : null}
 
           {/* Size Selection */}
-          <div className="mt-5">
-            <div className="flex items-center justify-between">
-              <p className="text-charcoal text-[11px] font-medium tracking-[0.18em] uppercase">
-                Size: <span className="text-muted-text font-normal">{selectedSize}</span>
-              </p>
-              <Link
-                href="/care/size-guide"
-                onClick={onClose}
-                className="text-burgundy text-[10px] tracking-[0.18em] uppercase underline-offset-4 hover:underline"
-              >
-                Size Guide
-              </Link>
+          {product.sizes.length > 0 ? (
+            <div className="mt-5">
+              <div className="flex items-center justify-between">
+                <p className="text-charcoal text-[11px] font-medium tracking-[0.18em] uppercase">
+                  Size: <span className="text-muted-text font-normal">{selectedSize ?? "Select"}</span>
+                </p>
+                <Link
+                  href={buildCareHref("size-guide", { isDemoMode })}
+                  onClick={onClose}
+                  className="text-burgundy text-[10px] tracking-[0.18em] uppercase underline-offset-4 hover:underline"
+                >
+                  Size Guide
+                </Link>
+              </div>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {product.sizes.map((size) => {
+                  const isSelected = selectedSize === size;
+                  const sizeInStock = isSizeAvailable(size);
+                  return (
+                    <button
+                      key={size}
+                      type="button"
+                      onClick={() => setSelectedSize(size)}
+                      className={cn(
+                        "min-w-11 cursor-pointer border px-3 py-1.5 text-xs font-medium tracking-wider transition-colors",
+                        isSelected
+                          ? "border-burgundy bg-burgundy text-ivory"
+                          : sizeInStock
+                            ? "border-charcoal/20 text-charcoal hover:border-burgundy bg-white"
+                            : "border-charcoal/15 text-muted-text bg-white/50 line-through opacity-75 hover:border-burgundy"
+                      )}
+                    >
+                      {size}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="mt-2.5 flex flex-wrap gap-2">
-              {product.sizes.map((size) => {
-                const isSelected = selectedSize === size;
-                return (
-                  <button
-                    key={size}
-                    type="button"
-                    onClick={() => setSelectedSize(size)}
-                    className={cn(
-                      "min-w-11 cursor-pointer border px-3 py-1.5 text-xs font-medium tracking-wider transition-colors",
-                      isSelected
-                        ? "border-burgundy bg-burgundy text-ivory"
-                        : "border-charcoal/20 text-charcoal hover:border-burgundy bg-white"
-                    )}
-                  >
-                    {size}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          ) : null}
 
-          <div className="border-gold/20 text-muted-text mt-5 border-t pt-4 text-[11px]">
-            <p>
-              <strong className="text-charcoal font-medium">Fabric:</strong> {product.fabric}
-            </p>
-            <p className="mt-1">{product.deliveryNote}</p>
-          </div>
+          {(product.fabric || product.deliveryNote) ? (
+            <div className="border-gold/20 text-muted-text mt-5 border-t pt-4 text-[11px]">
+              {product.fabric ? (
+                <p>
+                  <strong className="text-charcoal font-medium">Fabric:</strong> {product.fabric}
+                </p>
+              ) : null}
+              {product.deliveryNote ? <p className="mt-1">{product.deliveryNote}</p> : null}
+            </div>
+          ) : null}
         </div>
 
         {/* Actions */}
         <div className="mt-6 space-y-2.5">
-          <div className="flex gap-2.5">
-            <Button
-              type="button"
-              className="flex-1"
-              onClick={() => {
-                addToCart(product, { size: selectedSize, color: selectedColor });
-                onClose();
-              }}
-            >
-              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-              <span>Add to Bag</span>
-            </Button>
-            <button
-              type="button"
-              onClick={() => toggleWishlist(product.id)}
-              aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
-              className={cn(
-                "flex h-11 w-11 cursor-pointer items-center justify-center border transition-colors",
-                wishlisted
-                  ? "border-burgundy bg-burgundy/10 text-burgundy"
-                  : "border-charcoal/25 text-charcoal hover:border-burgundy hover:text-burgundy bg-white"
-              )}
-            >
-              <Heart className={cn("h-4 w-4", wishlisted && "fill-current")} />
-            </button>
-          </div>
+          {canCart || canWishlist ? (
+            <div className="flex gap-2.5">
+              {canCart ? (
+                <Button
+                  type="button"
+                  className="flex-1"
+                  disabled={isOutOfStock}
+                  onClick={() => {
+                    if (isOutOfStock) return;
+                    addToCart(product, {
+                      size: selectedSize ?? undefined,
+                      color: selectedColor ?? undefined,
+                    });
+                    onClose();
+                  }}
+                >
+                  <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                  <span>{isOutOfStock ? "Out of Stock" : "Add to Bag"}</span>
+                </Button>
+              ) : null}
+              {canWishlist ? (
+                <button
+                  type="button"
+                  onClick={() => toggleWishlist(product.id)}
+                  aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
+                  className={cn(
+                    "flex h-11 w-11 cursor-pointer items-center justify-center border transition-colors",
+                    wishlisted
+                      ? "border-burgundy bg-burgundy/10 text-burgundy"
+                      : "border-charcoal/25 text-charcoal hover:border-burgundy hover:text-burgundy bg-white"
+                  )}
+                >
+                  <Heart className={cn("h-4 w-4", wishlisted && "fill-current")} />
+                </button>
+              ) : null}
+            </div>
+          ) : null}
 
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="border-burgundy/40 text-burgundy hover:border-burgundy hover:bg-burgundy hover:text-ivory flex w-full items-center justify-center gap-2 border bg-white px-5 py-3 text-[11px] font-medium tracking-[0.18em] uppercase transition-colors"
-          >
-            <MessageCircle className="h-4 w-4" aria-hidden="true" />
-            <span>Enquire on WhatsApp</span>
-          </a>
+          {whatsappUrl ? (
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="border-burgundy/40 text-burgundy hover:border-burgundy hover:bg-burgundy hover:text-ivory flex w-full items-center justify-center gap-2 border bg-white px-5 py-3 text-[11px] font-medium tracking-[0.18em] uppercase transition-colors"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              <span>Enquire on WhatsApp</span>
+            </a>
+          ) : null}
 
           <div className="pt-1 text-center">
             <Link
-              href={`/products/${product.slug}`}
+              href={buildProductHref(product.slug, { isDemoMode })}
               onClick={onClose}
               className="text-muted-text hover:text-burgundy text-[11px] tracking-[0.18em] uppercase underline-offset-4 hover:underline"
             >

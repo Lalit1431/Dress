@@ -26,6 +26,7 @@ export async function POST(request: NextRequest) {
       folder: payload.folder,
       contentType: payload.contentType,
       sizeBytes: payload.sizeBytes,
+      bucket: bindings.mediaBucket,
       signingSecret: bindings.mediaSigningKey,
     }
   );

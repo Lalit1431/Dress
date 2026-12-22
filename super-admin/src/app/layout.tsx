@@ -5,6 +5,17 @@ export const metadata: Metadata = {
   title: "WebBharari Super Admin",
   description: "WebBharari Multi-Tenant SaaS Control Plane",
   robots: { index: false, follow: false },
+  icons: {
+    icon: [
+      { url: "/branding/favicon.ico" },
+      { url: "/branding/favicon-16.png", sizes: "16x16", type: "image/png" },
+      { url: "/branding/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/branding/favicon-48.png", sizes: "48x48", type: "image/png" },
+      { url: "/branding/app-icon.svg", type: "image/svg+xml" },
+    ],
+    shortcut: [{ url: "/branding/favicon.ico" }],
+    apple: [{ url: "/branding/favicon-180.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export default function RootLayout({

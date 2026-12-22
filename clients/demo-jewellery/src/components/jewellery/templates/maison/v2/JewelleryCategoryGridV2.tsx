@@ -1,10 +1,10 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { usePackage, usePlatform } from "@/components/shared/providers/PlatformProvider";
+import { CategoryImageFrame } from "@/components/shared/ui/CategoryImageFrame";
 import { buildCollectionHref } from "@/lib/routing/storefront-routes";
 import { useJewelleryLocale } from "@/components/jewellery/shared/JewelleryLocaleContext";
 import { JewelleryFiligreeCrest } from "@/components/jewellery/shared/JewelleryFiligreeFrame";
@@ -47,10 +47,9 @@ export function JewelleryCategoryGridV2() {
                 className="group flex flex-col overflow-hidden rounded-xl border border-gold/35 bg-white transition-all duration-300 hover:-translate-y-1 hover:border-burgundy hover:shadow-lg"
               >
                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F5EBDD]">
-                  <Image
+                  <CategoryImageFrame
                     src={cat.image}
                     alt={title}
-                    fill
                     sizes="(max-width: 768px) 46vw, 23vw"
                     className="object-cover object-center transition-transform duration-500 group-hover:scale-105"
                   />

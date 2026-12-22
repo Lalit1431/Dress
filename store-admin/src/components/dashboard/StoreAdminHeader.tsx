@@ -29,6 +29,7 @@ export interface StoreAdminHeaderProps {
   businessName: string;
   planLabel: string;
   websiteUrl: string | null;
+  websiteStatusMessage?: string | null;
   userFullName: string;
   roleName: string;
   showStoreSwitcher: boolean;
@@ -48,6 +49,7 @@ export function StoreAdminHeader({
   businessName,
   planLabel,
   websiteUrl,
+  websiteStatusMessage,
   userFullName,
   roleName,
   showStoreSwitcher,
@@ -139,7 +141,17 @@ export function StoreAdminHeader({
             <ExternalLink className="h-3.5 w-3.5 text-[#EA580C]" aria-hidden="true" />
             <span>{t.viewWebsite}</span>
           </a>
-        ) : null}
+        ) : (
+          <button
+            type="button"
+            disabled
+            title={websiteStatusMessage || "Website not configured. Contact WebBharari support."}
+            className="hidden cursor-not-allowed items-center gap-1.5 rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-[12px] font-medium text-[#64748B] opacity-60 dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#94A3B8] sm:inline-flex"
+          >
+            <ExternalLink className="h-3.5 w-3.5 text-[#94A3B8]" aria-hidden="true" />
+            <span>{t.viewWebsite}</span>
+          </button>
+        )}
 
         <button
           type="button"

@@ -24,9 +24,7 @@ const DEFAULT_FALLBACK_CONTEXT: ServerRoutingContext = {
   packageId: null,
 };
 
-export async function resolveTenantHostFromRuntime(
-  _hostname: string
-): Promise<TenantLookupOutcome> {
+export async function resolveTenantHostFromRuntime(): Promise<TenantLookupOutcome> {
   return { status: "unknown" };
 }
 

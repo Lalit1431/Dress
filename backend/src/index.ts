@@ -1,5 +1,7 @@
 import { runWithWorkerContext } from "@/utils/worker-context";
 import { toNextRequest, type NextRequest } from "@/utils/next-server-shim";
+import { getCloudflareDb } from "@/db";
+import { isTrustedTenantOrigin } from "@/services/storefront/customer-auth";
 
 import * as authForgotPassword from "./api/auth/forgot-password/route";
 import * as authLogin from "./api/auth/login/route";
@@ -17,13 +19,43 @@ import * as v1StorefrontBusiness from "./api/v1/storefront/[tenant]/business/rou
 import * as v1StorefrontCategories from "./api/v1/storefront/[tenant]/categories/route";
 import * as v1StorefrontProducts from "./api/v1/storefront/[tenant]/products/route";
 import * as v1StorefrontProductBySlug from "./api/v1/storefront/[tenant]/products/[slug]/route";
+import * as v1StorefrontAuthRegister from "./api/v1/storefront/[tenant]/auth/register/route";
+import * as v1StorefrontAuthLogin from "./api/v1/storefront/[tenant]/auth/login/route";
+import * as v1StorefrontAuthLogout from "./api/v1/storefront/[tenant]/auth/logout/route";
+import * as v1StorefrontAuthSession from "./api/v1/storefront/[tenant]/auth/session/route";
+import * as v1StorefrontAuthForgotPassword from "./api/v1/storefront/[tenant]/auth/forgot-password/route";
+import * as v1StorefrontAuthResetPassword from "./api/v1/storefront/[tenant]/auth/reset-password/route";
+import * as v1StorefrontAccountProfile from "./api/v1/storefront/[tenant]/account/profile/route";
+import * as v1StorefrontAccountOrders from "./api/v1/storefront/[tenant]/account/orders/route";
+import * as v1StorefrontPaymentsConfig from "./api/v1/storefront/[tenant]/payments/config/route";
+import * as v1StorefrontCheckoutQuote from "./api/v1/storefront/[tenant]/checkout/quote/route";
+import * as v1StorefrontCheckoutOrders from "./api/v1/storefront/[tenant]/checkout/orders/route";
+import * as v1StorefrontCheckoutOrderByNum from "./api/v1/storefront/[tenant]/checkout/orders/[orderNumber]/route";
+import * as v1StorefrontCheckoutOrderVerify from "./api/v1/storefront/[tenant]/checkout/orders/[orderNumber]/verify/route";
+import * as v1StorefrontCheckoutOrderRetry from "./api/v1/storefront/[tenant]/checkout/orders/[orderNumber]/retry/route";
+import * as v1StorefrontCheckoutOrderCancel from "./api/v1/storefront/[tenant]/checkout/orders/[orderNumber]/cancel/route";
+import * as webhooksRazorpay from "./api/webhooks/razorpay/[endpointId]/route";
 
 import * as storeAdminCategories from "./api/store-admin/categories/route";
 import * as storeAdminCategoryById from "./api/store-admin/categories/[id]/route";
 import * as storeAdminContext from "./api/store-admin/context/route";
+import * as storeAdminCustomers from "./api/store-admin/customers/route";
+import * as storeAdminCustomerById from "./api/store-admin/customers/[id]/route";
+import * as storeAdminOrders from "./api/store-admin/orders/route";
+import * as storeAdminOrderById from "./api/store-admin/orders/[id]/route";
+import * as storeAdminOrderFulfillment from "./api/store-admin/orders/[id]/fulfillment/route";
+import * as storeAdminOrderReconcile from "./api/store-admin/orders/[id]/reconcile/route";
+import * as storeAdminPayments from "./api/store-admin/payments/route";
+import * as storeAdminPaymentsConfig from "./api/store-admin/payments/config/route";
+import * as storeAdminPaymentsConfigTest from "./api/store-admin/payments/config/test/route";
+import * as storeAdminPaymentRefund from "./api/store-admin/payments/[id]/refund/route";
+import * as storeAdminSalesSummary from "./api/store-admin/sales/summary/route";
 import * as storeAdminCustomization from "./api/store-admin/customization/route";
 import * as storeAdminInventory from "./api/store-admin/inventory/route";
 import * as storeAdminProducts from "./api/store-admin/products/route";
+import * as storeAdminProductsBulkImport from "./api/store-admin/products/bulk-import/route";
+import * as storeAdminProductsBulkImportVariants from "./api/store-admin/products/bulk-import-variants/route";
+import * as storeAdminProductsBulkValidate from "./api/store-admin/products/bulk-validate/route";
 import * as storeAdminProductById from "./api/store-admin/products/[id]/route";
 import * as storeAdminStaff from "./api/store-admin/staff/route";
 import * as storeAdminStaffById from "./api/store-admin/staff/[id]/route";
@@ -32,6 +64,7 @@ import * as superAdminAuditLogs from "./api/super-admin/audit-logs/route";
 import * as superAdminContext from "./api/super-admin/context/route";
 import * as superAdminDomains from "./api/super-admin/domains/route";
 import * as superAdminDomainById from "./api/super-admin/domains/[id]/route";
+import * as superAdminMediaReconcile from "./api/super-admin/media/reconcile/route";
 import * as superAdminMemberships from "./api/super-admin/memberships/route";
 import * as superAdminOperations from "./api/super-admin/operations/route";
 import * as superAdminOverview from "./api/super-admin/overview/route";
@@ -69,13 +102,23 @@ const STATIC_ROUTES: Record<string, RouteModule> = {
   "/api/public/media": publicMedia as RouteModule,
   "/api/store-admin/categories": storeAdminCategories as RouteModule,
   "/api/store-admin/context": storeAdminContext as RouteModule,
+  "/api/store-admin/customers": storeAdminCustomers as RouteModule,
+  "/api/store-admin/orders": storeAdminOrders as RouteModule,
+  "/api/store-admin/payments": storeAdminPayments as RouteModule,
+  "/api/store-admin/payments/config": storeAdminPaymentsConfig as RouteModule,
+  "/api/store-admin/payments/config/test": storeAdminPaymentsConfigTest as RouteModule,
+  "/api/store-admin/sales/summary": storeAdminSalesSummary as RouteModule,
   "/api/store-admin/customization": storeAdminCustomization as RouteModule,
   "/api/store-admin/inventory": storeAdminInventory as RouteModule,
   "/api/store-admin/products": storeAdminProducts as RouteModule,
+  "/api/store-admin/products/bulk-import": storeAdminProductsBulkImport as RouteModule,
+  "/api/store-admin/products/bulk-import-variants": storeAdminProductsBulkImportVariants as RouteModule,
+  "/api/store-admin/products/bulk-validate": storeAdminProductsBulkValidate as RouteModule,
   "/api/store-admin/staff": storeAdminStaff as RouteModule,
   "/api/super-admin/audit-logs": superAdminAuditLogs as RouteModule,
   "/api/super-admin/context": superAdminContext as RouteModule,
   "/api/super-admin/domains": superAdminDomains as RouteModule,
+  "/api/super-admin/media/reconcile": superAdminMediaReconcile as RouteModule,
   "/api/super-admin/memberships": superAdminMemberships as RouteModule,
   "/api/super-admin/operations": superAdminOperations as RouteModule,
   "/api/super-admin/overview": superAdminOverview as RouteModule,
@@ -115,9 +158,114 @@ const DYNAMIC_ROUTES: DynamicRouteEntry[] = [
     mod: v1StorefrontProductBySlug as RouteModule,
   },
   {
+    pattern: /^\/api\/v1\/storefront\/([^/]+)\/auth\/register$/,
+    paramNames: ["tenant"],
+    mod: v1StorefrontAuthRegister as RouteModule,
+  },
+  {
+    pattern: /^\/api\/v1\/storefront\/([^/]+)\/auth\/login$/,
+    paramNames: ["tenant"],
+    mod: v1StorefrontAuthLogin as RouteModule,
+  },
+  {
+    pattern: /^\/api\/v1\/storefront\/([^/]+)\/auth\/logout$/,
+    paramNames: ["tenant"],
+    mod: v1StorefrontAuthLogout as RouteModule,
+  },
+  {
+    pattern: /^\/api\/v1\/storefront\/([^/]+)\/auth\/session$/,
+    paramNames: ["tenant"],
+    mod: v1StorefrontAuthSession as RouteModule,
+  },
+  {
+    pattern: /^\/api\/v1\/storefront\/([^/]+)\/auth\/forgot-password$/,
+    paramNames: ["tenant"],
+    mod: v1StorefrontAuthForgotPassword as RouteModule,
+  },
+  {
+    pattern: /^\/api\/v1\/storefront\/([^/]+)\/auth\/reset-password$/,
+    paramNames: ["tenant"],
+    mod: v1StorefrontAuthResetPassword as RouteModule,
+  },
+  {
+    pattern: /^\/api\/v1\/storefront\/([^/]+)\/account\/profile$/,
+    paramNames: ["tenant"],
+    mod: v1StorefrontAccountProfile as RouteModule,
+  },
+  {
+    pattern: /^\/api\/v1\/storefront\/([^/]+)\/account\/orders$/,
+    paramNames: ["tenant"],
+    mod: v1StorefrontAccountOrders as RouteModule,
+  },
+  {
+    pattern: /^\/api\/v1\/storefront\/([^/]+)\/payments\/config$/,
+    paramNames: ["tenant"],
+    mod: v1StorefrontPaymentsConfig as RouteModule,
+  },
+  {
+    pattern: /^\/api\/v1\/storefront\/([^/]+)\/checkout\/quote$/,
+    paramNames: ["tenant"],
+    mod: v1StorefrontCheckoutQuote as RouteModule,
+  },
+  {
+    pattern: /^\/api\/v1\/storefront\/([^/]+)\/checkout\/orders$/,
+    paramNames: ["tenant"],
+    mod: v1StorefrontCheckoutOrders as RouteModule,
+  },
+  {
+    pattern: /^\/api\/v1\/storefront\/([^/]+)\/checkout\/orders\/([^/]+)$/,
+    paramNames: ["tenant", "orderNumber"],
+    mod: v1StorefrontCheckoutOrderByNum as RouteModule,
+  },
+  {
+    pattern: /^\/api\/v1\/storefront\/([^/]+)\/checkout\/orders\/([^/]+)\/verify$/,
+    paramNames: ["tenant", "orderNumber"],
+    mod: v1StorefrontCheckoutOrderVerify as RouteModule,
+  },
+  {
+    pattern: /^\/api\/v1\/storefront\/([^/]+)\/checkout\/orders\/([^/]+)\/retry$/,
+    paramNames: ["tenant", "orderNumber"],
+    mod: v1StorefrontCheckoutOrderRetry as RouteModule,
+  },
+  {
+    pattern: /^\/api\/v1\/storefront\/([^/]+)\/checkout\/orders\/([^/]+)\/cancel$/,
+    paramNames: ["tenant", "orderNumber"],
+    mod: v1StorefrontCheckoutOrderCancel as RouteModule,
+  },
+  {
+    pattern: /^\/api\/webhooks\/razorpay\/([^/]+)$/,
+    paramNames: ["endpointId"],
+    mod: webhooksRazorpay as RouteModule,
+  },
+  {
+    pattern: /^\/api\/store-admin\/orders\/([^/]+)$/,
+    paramNames: ["id"],
+    mod: storeAdminOrderById as RouteModule,
+  },
+  {
+    pattern: /^\/api\/store-admin\/orders\/([^/]+)\/fulfillment$/,
+    paramNames: ["id"],
+    mod: storeAdminOrderFulfillment as RouteModule,
+  },
+  {
+    pattern: /^\/api\/store-admin\/orders\/([^/]+)\/reconcile$/,
+    paramNames: ["id"],
+    mod: storeAdminOrderReconcile as RouteModule,
+  },
+  {
+    pattern: /^\/api\/store-admin\/payments\/([^/]+)\/refund$/,
+    paramNames: ["id"],
+    mod: storeAdminPaymentRefund as RouteModule,
+  },
+  {
     pattern: /^\/api\/store-admin\/categories\/([^/]+)$/,
     paramNames: ["id"],
     mod: storeAdminCategoryById as RouteModule,
+  },
+  {
+    pattern: /^\/api\/store-admin\/customers\/([^/]+)$/,
+    paramNames: ["id"],
+    mod: storeAdminCustomerById as RouteModule,
   },
   {
     pattern: /^\/api\/store-admin\/products\/([^/]+)$/,
@@ -169,13 +317,35 @@ function isAllowedOrigin(origin: string, env: Record<string, unknown>): boolean 
   }
 }
 
+async function isAllowedOriginForRequest(
+  origin: string,
+  request: Request,
+  env: Record<string, unknown>
+): Promise<boolean> {
+  if (isAllowedOrigin(origin, env)) return true;
+  try {
+    const pathname = new URL(request.url).pathname;
+    const match = pathname.match(/^\/api\/v1\/storefront\/([^/]+)\/(?:auth|account|checkout|payments)\//);
+    if (!match) return false;
+    const tenantSlug = decodeURIComponent(match[1] ?? "");
+    if (!tenantSlug) return false;
+    return await runWithWorkerContext({ env, request }, async () => {
+      const db = await getCloudflareDb();
+      return isTrustedTenantOrigin(db, tenantSlug, origin);
+    });
+  } catch {
+    return false;
+  }
+}
+
 function applyCorsHeaders(
   response: Response,
   request: Request,
-  env: Record<string, unknown>
+  env: Record<string, unknown>,
+  allowDynamicTenantOrigin = false
 ): Response {
   const origin = request.headers.get("origin");
-  if (!origin || !isAllowedOrigin(origin, env)) {
+  if (!origin || (!allowDynamicTenantOrigin && !isAllowedOrigin(origin, env))) {
     return response;
   }
   const headers = new Headers(response.headers);
@@ -200,8 +370,13 @@ const worker = {
     env: Record<string, unknown>,
     _ctx: ExecutionContext
   ): Promise<Response> {
+    const reqOrigin = request.headers.get("origin");
+    const allowOrigin = reqOrigin
+      ? await isAllowedOriginForRequest(reqOrigin, request, env)
+      : false;
+
     if (request.method === "OPTIONS") {
-      return applyCorsHeaders(new Response(null, { status: 204 }), request, env);
+      return applyCorsHeaders(new Response(null, { status: 204 }), request, env, allowOrigin);
     }
 
     const url = new URL(request.url);
@@ -209,7 +384,8 @@ const worker = {
       return applyCorsHeaders(
         Response.json({ ok: true, service: "webbharari-api" }),
         request,
-        env
+        env,
+        allowOrigin
       );
     }
 
@@ -244,7 +420,7 @@ const worker = {
       return Response.json({ error: "Not Found" }, { status: 404 });
     });
 
-    return applyCorsHeaders(response, request, env);
+    return applyCorsHeaders(response, request, env, allowOrigin);
   },
 };
 

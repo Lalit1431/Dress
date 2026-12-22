@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { buildGuardInputFromRequest, toServiceNextResponse } from "@/lib/auth/http";
-import { updateStoreStaffMember } from "@/lib/store-admin/service";
+import { removeStoreStaffMember, updateStoreStaffMember } from "@/lib/store-admin/service";
 
 export async function PATCH(
   request: NextRequest,
@@ -15,5 +15,15 @@ export async function PATCH(
   }
   const { guardInput } = await buildGuardInputFromRequest(request);
   const result = await updateStoreStaffMember(guardInput, id, payload);
+  return toServiceNextResponse(result);
+}
+
+export async function DELETE(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+  const { guardInput } = await buildGuardInputFromRequest(request);
+  const result = await removeStoreStaffMember(guardInput, id);
   return toServiceNextResponse(result);
 }

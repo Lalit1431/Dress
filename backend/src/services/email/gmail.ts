@@ -249,3 +249,56 @@ export async function sendAdminResetNotificationEmail(params: {
     htmlBody,
   });
 }
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export async function sendCustomerPasswordResetEmail(params: {
+  toEmail: string;
+  businessName: string;
+  resetUrl: string;
+  expiresMinutes?: number;
+}): Promise<EmailSendResult> {
+  const mins = params.expiresMinutes ?? 15;
+  const safeName = params.businessName.replace(/[\r\n\0]/g, "").trim() || "Store";
+  const subject = `${safeName} — Password Reset`;
+  const textBody = [
+    `Hello,`,
+    ``,
+    `We received a request to reset your ${safeName} customer account password.`,
+    `Use the single-use link below within ${mins} minutes:`,
+    params.resetUrl,
+    ``,
+    `If you did not request this password reset, you can safely ignore this email.`,
+  ].join("\n");
+
+  const htmlBody = `
+    <div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0F172A;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;">
+      <h2 style="margin:0 0 12px;color:#0F172A;">${escapeHtml(safeName)} Password Reset</h2>
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#334155;">
+        We received a request to reset your customer account password. This single-use link expires in <strong>${mins} minutes</strong>.
+      </p>
+      <p style="margin:20px 0;">
+        <a href="${escapeHtml(params.resetUrl)}" style="display:inline-block;padding:12px 20px;background:#0F172A;color:#FFFFFF;text-decoration:none;font-weight:600;border-radius:8px;">
+          Reset Password
+        </a>
+      </p>
+      <p style="margin:16px 0 0;font-size:12px;color:#64748B;">
+        If you did not request this change, no action is required.
+      </p>
+    </div>
+  `.trim();
+
+  return sendGmailMessage({
+    to: params.toEmail,
+    subject,
+    textBody,
+    htmlBody,
+  });
+}

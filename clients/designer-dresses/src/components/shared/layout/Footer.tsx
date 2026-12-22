@@ -8,6 +8,7 @@ import { buildGeneralWhatsAppUrl } from "@/lib/utils";
 import { useStore } from "@/components/shared/providers/StoreProvider";
 import { useBrand, useFeatures, usePackage, usePlatform } from "@/components/shared/providers/PlatformProvider";
 import { OverrideSlotRenderer } from "@/lib/templates/component-registry";
+import { buildCareHref, buildCollectionHref } from "@/lib/routing/storefront-routes";
 
 export function Footer() {
   const { openResellerModal } = useStore();
@@ -20,21 +21,26 @@ export function Footer() {
     categories.length > 0
       ? categories.slice(0, 4).map((c) => ({
           label: c.title,
-          href: `/collections/${c.slug}`,
+          href: buildCollectionHref(c.slug, { isDemoMode }),
         }))
-      : [
-          { label: "Lehengas", href: "/collections/lehengas" },
-          { label: "Sarees", href: "/collections/sarees" },
-          { label: "Designer Gowns", href: "/collections/designer-gowns" },
-          { label: "Wedding Collection", href: "/collections/wedding-wear" },
-        ];
+      : isDemoMode
+        ? [
+            { label: "Lehengas", href: buildCollectionHref("lehengas", { isDemoMode }) },
+            { label: "Sarees", href: buildCollectionHref("sarees", { isDemoMode }) },
+            { label: "Designer Gowns", href: buildCollectionHref("designer-gowns", { isDemoMode }) },
+            { label: "Wedding Collection", href: buildCollectionHref("wedding-wear", { isDemoMode }) },
+          ]
+        : [];
 
   const canReseller = hasFeature("resellerEnquiries");
-  const generalWhatsappUrl = buildGeneralWhatsAppUrl(undefined, {
-    brandName: brand.businessName,
-    whatsappDigits: brand.contact.whatsappDigits,
-    defaultMessage: brand.contact.whatsappDefaultMessage,
-  });
+  const hasWhatsapp = Boolean(brand.contact.whatsappDigits?.trim());
+  const generalWhatsappUrl = hasWhatsapp
+    ? buildGeneralWhatsAppUrl(undefined, {
+        brandName: brand.businessName,
+        whatsappDigits: brand.contact.whatsappDigits,
+        defaultMessage: brand.contact.whatsappDefaultMessage,
+      })
+    : null;
 
   return (
     <OverrideSlotRenderer
@@ -59,32 +65,40 @@ export function Footer() {
             </p>
 
             <div className="mt-6 flex flex-wrap items-center gap-3">
-              <a
-                href={brand.social.instagramUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="border-gold/40 text-ivory hover:border-gold hover:bg-gold hover:text-deep-burgundy inline-flex items-center gap-2 border px-4 py-2 text-[11px] tracking-[0.18em] uppercase transition-colors"
-              >
-                <InstagramIcon className="h-3.5 w-3.5" />
-                <span>Instagram</span>
-              </a>
-              <a
-                href={generalWhatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="border-gold/40 text-ivory hover:border-gold hover:bg-gold hover:text-deep-burgundy inline-flex items-center gap-2 border px-4 py-2 text-[11px] tracking-[0.18em] uppercase transition-colors"
-              >
-                <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>WhatsApp</span>
-              </a>
+              {brand.social.instagramUrl ? (
+                <a
+                  href={brand.social.instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="border-gold/40 text-ivory hover:border-gold hover:bg-gold hover:text-deep-burgundy inline-flex items-center gap-2 border px-4 py-2 text-[11px] tracking-[0.18em] uppercase transition-colors"
+                >
+                  <InstagramIcon className="h-3.5 w-3.5" />
+                  <span>Instagram</span>
+                </a>
+              ) : null}
+              {generalWhatsappUrl ? (
+                <a
+                  href={generalWhatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="border-gold/40 text-ivory hover:border-gold hover:bg-gold hover:text-deep-burgundy inline-flex items-center gap-2 border px-4 py-2 text-[11px] tracking-[0.18em] uppercase transition-colors"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>WhatsApp</span>
+                </a>
+              ) : null}
             </div>
 
-            <div className="text-gold-light/90 mt-6 flex items-center gap-2 text-[11px]">
-              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>
-                {brand.contact.locationLabel} · {brand.contact.whatsappNumber}
-              </span>
-            </div>
+            {(brand.contact.locationLabel || brand.contact.whatsappNumber) ? (
+              <div className="text-gold-light/90 mt-6 flex items-center gap-2 text-[11px]">
+                <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {[brand.contact.locationLabel, brand.contact.whatsappNumber]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </div>
+            ) : null}
           </div>
 
           {/* Shop */}
@@ -95,7 +109,7 @@ export function Footer() {
             <ul className="text-ivory/80 mt-4 space-y-2.5 text-xs">
               <li>
                 <Link
-                  href="/collections/new-arrivals"
+                  href={buildCollectionHref("new-arrivals", { isDemoMode })}
                   className="hover:text-gold-light transition-colors"
                 >
                   New Arrivals
@@ -129,7 +143,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="/care/shipping-information"
+                  href={buildCareHref("shipping-information", { isDemoMode })}
                   className="hover:text-gold-light transition-colors"
                 >
                   Shipping Information
@@ -137,19 +151,25 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="/care/return-policy"
+                  href={buildCareHref("return-policy", { isDemoMode })}
                   className="hover:text-gold-light transition-colors"
                 >
                   Return Policy
                 </Link>
               </li>
               <li>
-                <Link href="/care/size-guide" className="hover:text-gold-light transition-colors">
+                <Link
+                  href={buildCareHref("size-guide", { isDemoMode })}
+                  className="hover:text-gold-light transition-colors"
+                >
                   Size Guide
                 </Link>
               </li>
               <li>
-                <Link href="/care/faqs" className="hover:text-gold-light transition-colors">
+                <Link
+                  href={buildCareHref("faqs", { isDemoMode })}
+                  className="hover:text-gold-light transition-colors"
+                >
                   FAQs
                 </Link>
               </li>
@@ -199,7 +219,7 @@ export function Footer() {
             <ul className="text-ivory/80 mt-4 space-y-2.5 text-xs">
               <li>
                 <Link
-                  href="/care/privacy-policy"
+                  href={buildCareHref("privacy-policy", { isDemoMode })}
                   className="hover:text-gold-light transition-colors"
                 >
                   Privacy Policy
@@ -207,7 +227,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="/care/terms-and-conditions"
+                  href={buildCareHref("terms-and-conditions", { isDemoMode })}
                   className="hover:text-gold-light transition-colors"
                 >
                   Terms and Conditions
@@ -222,7 +242,9 @@ export function Footer() {
           <p>
             © {brand.businessName}. All rights reserved. {brand.social.instagramHandle}
           </p>
-          <p className="max-w-lg sm:text-right">{brand.demoDisclaimer}</p>
+          {isDemoMode && brand.demoDisclaimer ? (
+            <p className="max-w-lg sm:text-right">{brand.demoDisclaimer}</p>
+          ) : null}
         </div>
       </div>
     </footer>

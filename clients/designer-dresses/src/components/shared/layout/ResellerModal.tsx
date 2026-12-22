@@ -120,27 +120,30 @@ export function ResellerModal() {
               <div className="py-8 text-center">
                 <CheckCircle2 className="text-burgundy mx-auto h-12 w-12" strokeWidth={1.5} />
                 <h3 className="font-display text-charcoal mt-4 text-2xl">
-                  Demonstration Enquiry Validated
+                  Enquiry Validated
                 </h3>
                 <p className="text-muted-text mx-auto mt-2 max-w-md text-xs leading-relaxed sm:text-sm">
-                  Thank you, <strong className="text-charcoal">{form.fullName}</strong>. In this
-                  prototype phase, enquiry forms validate locally and are not submitted to a live
-                  backend. Connect directly via WhatsApp to share your wholesale brief immediately.
+                  Thank you, <strong className="text-charcoal">{form.fullName}</strong>.
+                  {brand.contact.whatsappDigits?.trim()
+                    ? " Connect directly via WhatsApp below to send your wholesale brief to our team immediately."
+                    : " Our team can be reached through the contact details on this website."}
                 </p>
 
                 <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-                  <a
-                    href={buildGeneralWhatsAppUrl(whatsappPartnerMessage, {
-                      brandName: brand.businessName,
-                      whatsappDigits: brand.contact.whatsappDigits,
-                    })}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="bg-burgundy text-ivory hover:bg-deep-burgundy inline-flex items-center justify-center gap-2 px-6 py-3 text-xs font-medium tracking-[0.18em] uppercase"
-                  >
-                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                    <span>Send Brief on WhatsApp</span>
-                  </a>
+                  {brand.contact.whatsappDigits?.trim() ? (
+                    <a
+                      href={buildGeneralWhatsAppUrl(whatsappPartnerMessage, {
+                        brandName: brand.businessName,
+                        whatsappDigits: brand.contact.whatsappDigits,
+                      })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="bg-burgundy text-ivory hover:bg-deep-burgundy inline-flex items-center justify-center gap-2 px-6 py-3 text-xs font-medium tracking-[0.18em] uppercase"
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                      <span>Send Brief on WhatsApp</span>
+                    </a>
+                  ) : null}
                   <Button type="button" variant="secondary" onClick={handleResetAndClose}>
                     Done
                   </Button>
@@ -150,7 +153,7 @@ export function ResellerModal() {
               <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
                 <p className="text-muted-text text-xs">
                   Share your boutique or reseller profile below. Worldwide wholesale and bulk
-                  enquiries are welcome. (Frontend demonstration validation only.)
+                  enquiries are welcome.
                 </p>
 
                 <div className="grid gap-4 sm:grid-cols-2">

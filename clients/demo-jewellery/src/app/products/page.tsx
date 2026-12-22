@@ -29,89 +29,130 @@ function RuntimeProductView() {
   } = usePlatform();
   const { brand } = useBrand();
 
-  const [product, setProduct] = useState<RuntimeProduct | null>(null);
-  const [relatedLive, setRelatedLive] = useState<RuntimeProduct[]>([]);
-  const [status, setStatus] = useState<"loading" | "ready" | "not_found" | "error">("loading");
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [asyncState, setAsyncState] = useState<{
+    key: string;
+    status: "ready" | "not_found" | "error";
+    product: RuntimeProduct | null;
+    related: RuntimeProduct[];
+    errorMsg: string | null;
+  } | null>(null);
   const [retryTick, setRetryTick] = useState(0);
 
-  useEffect(() => {
-    if (!slug) {
-      setProduct(null);
-      setRelatedLive([]);
-      setStatus("not_found");
-      return;
-    }
+  const fetchKey = `${tenantId ?? ""}|${slug}|${retryTick}`;
+  const shouldFetchLive = Boolean(slug) && !isDemoMode && Boolean(tenantId);
 
-    if (isDemoMode || !tenantId) {
-      const found = platformProducts.find((p) => p.slug === slug) ?? null;
-      setProduct(found);
-      setRelatedLive([]);
-      setStatus(found ? "ready" : "not_found");
-      if (found) {
-        document.title = `${found.name} | ${brand.businessName}`;
-      }
+  useEffect(() => {
+    if (!shouldFetchLive || !tenantId || !slug) {
       return;
     }
 
     const controller = new AbortController();
-    setProduct(null);
-    setRelatedLive([]);
-    setStatus("loading");
-    setErrorMsg(null);
+    let active = true;
 
-    fetchPublicProductBySlug(tenantId, slug, controller.signal)
-      .then((res) => {
-        if (controller.signal.aborted) return;
+    void (async () => {
+      try {
+        const res = await fetchPublicProductBySlug(tenantId, slug, controller.signal);
+        if (!active || controller.signal.aborted) return;
         const mapped = mapPublicProductToProduct(res.product, tenantId);
-        setProduct(mapped);
-        setStatus("ready");
         registerRuntimeProducts([mapped]);
-        document.title = `${mapped.name} | ${brand.businessName}`;
+        let relMapped: RuntimeProduct[] = [];
 
         if (mapped.categorySlug && mapped.categorySlug !== "all") {
-          fetchPublicProducts(
-            tenantId,
-            { category: mapped.categorySlug, page: 1, pageSize: 5 },
-            controller.signal
-          )
-            .then((relRes) => {
-              if (controller.signal.aborted) return;
-              const relMapped = relRes.items
-                .map((p) => mapPublicProductToProduct(p, tenantId))
-                .filter((p) => p.slug !== mapped.slug)
-                .slice(0, 4);
-              setRelatedLive(relMapped);
+          try {
+            const relRes = await fetchPublicProducts(
+              tenantId,
+              { category: mapped.categorySlug, page: 1, pageSize: 5 },
+              controller.signal
+            );
+            if (!active || controller.signal.aborted) return;
+            relMapped = relRes.items
+              .map((p) => mapPublicProductToProduct(p, tenantId))
+              .filter((p) => p.slug !== mapped.slug)
+              .slice(0, 4);
+            if (relMapped.length > 0) {
               registerRuntimeProducts(relMapped);
-            })
-            .catch(() => {
-              // Related products are non-critical
-            });
+            }
+          } catch {
+            // Related products are non-critical
+          }
         }
-      })
-      .catch((err) => {
-        if (controller.signal.aborted) return;
+
+        if (!active || controller.signal.aborted) return;
+        setAsyncState({
+          key: fetchKey,
+          status: "ready",
+          product: mapped,
+          related: relMapped,
+          errorMsg: null,
+        });
+      } catch (err) {
+        if (!active || controller.signal.aborted) return;
         const message = err instanceof Error ? err.message : "Failed to load product.";
         if (message.toLowerCase().includes("not found") || message.includes("404")) {
           evictRuntimeProduct(slug);
-          setStatus("not_found");
+          setAsyncState({
+            key: fetchKey,
+            status: "not_found",
+            product: null,
+            related: [],
+            errorMsg: null,
+          });
         } else {
-          setErrorMsg(message);
-          setStatus("error");
+          setAsyncState({
+            key: fetchKey,
+            status: "error",
+            product: null,
+            related: [],
+            errorMsg: message,
+          });
         }
-      });
+      }
+    })();
 
-    return () => controller.abort();
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, [
+    shouldFetchLive,
+    fetchKey,
     slug,
-    isDemoMode,
     tenantId,
-    platformProducts,
-    brand.businessName,
-    retryTick,
     registerRuntimeProducts,
     evictRuntimeProduct,
   ]);
+
+  const demoProduct =
+    (isDemoMode || !tenantId) && slug
+      ? platformProducts.find((p) => p.slug === slug) ?? null
+      : null;
+
+  const status: "loading" | "ready" | "not_found" | "error" = !slug
+    ? "not_found"
+    : isDemoMode || !tenantId
+      ? demoProduct
+        ? "ready"
+        : "not_found"
+      : asyncState?.key === fetchKey
+        ? asyncState.status
+        : "loading";
+
+  const product =
+    isDemoMode || !tenantId
+      ? demoProduct
+      : asyncState?.key === fetchKey
+        ? asyncState.product
+        : null;
+  const relatedLive =
+    !isDemoMode && tenantId && asyncState?.key === fetchKey ? asyncState.related : [];
+  const errorMsg =
+    !isDemoMode && tenantId && asyncState?.key === fetchKey ? asyncState.errorMsg : null;
+
+  useEffect(() => {
+    if (product) {
+      document.title = `${product.name} | ${brand.businessName}`;
+    }
+  }, [product, brand.businessName]);
 
   const collectionsHref = buildCollectionHref("all", { isDemoMode });
 

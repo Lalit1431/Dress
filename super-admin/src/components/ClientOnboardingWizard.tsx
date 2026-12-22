@@ -40,7 +40,7 @@ const STEPS = [
   "Business Details",
   "Category",
   "Plan Selection",
-  "Website Config",
+  "Brand & Language",
   "Domain",
   "Store Admin",
   "Review",
@@ -95,9 +95,6 @@ export function ClientOnboardingWizard({ onCancel, onSuccess }: WizardProps) {
   const [packageId, setPackageId] = useState("premium");
 
   const [logoUrl, setLogoUrl] = useState("");
-  const [primaryColor, setPrimaryColor] = useState("#651C32");
-  const [secondaryColor, setSecondaryColor] = useState("#C5A46D");
-  const [backgroundColor, setBackgroundColor] = useState("#F9F5EF");
   const [defaultLocale, setDefaultLocale] = useState<"en" | "mr">("en");
   const [enableMarathi, setEnableMarathi] = useState(true);
   const [instagramUrl, setInstagramUrl] = useState("");
@@ -195,14 +192,8 @@ export function ClientOnboardingWizard({ onCancel, onSuccess }: WizardProps) {
         address,
         description,
         industryType,
-        templateId: null,
-        templateVersion: null,
-        themeId: null,
         packageId,
         logoUrl,
-        primaryColor,
-        secondaryColor,
-        backgroundColor,
         defaultLocale,
         enableMarathi,
         instagramUrl,
@@ -404,7 +395,7 @@ export function ClientOnboardingWizard({ onCancel, onSuccess }: WizardProps) {
                 </div>
               )}
               <p className="mt-4 text-[12px] text-[#64748B] dark:text-[#94A3B8]">
-                Custom client websites are developed and connected independently in <code className="rounded bg-black/5 px-1 py-0.5 dark:bg-white/10">clients/</code> without mandatory template selection.
+                Each client&apos;s website is designed and deployed independently in its own frontend project. Selected plans govern store features, storage, and product/staff quotas.
               </p>
             </div>
           </div>
@@ -419,20 +410,6 @@ export function ClientOnboardingWizard({ onCancel, onSuccess }: WizardProps) {
             <div>
               <label className={labelCls}>Instagram URL</label>
               <input value={instagramUrl} onChange={(e) => setInstagramUrl(e.target.value)} placeholder="https://instagram.com/..." className={inputCls} />
-            </div>
-            <div className="grid grid-cols-3 gap-2 sm:col-span-2">
-              <div>
-                <label className={labelCls}>Primary</label>
-                <input type="color" value={primaryColor} onChange={(e) => setPrimaryColor(e.target.value)} className="h-10 w-full cursor-pointer rounded-[8px] border border-[#E2E8F0]" />
-              </div>
-              <div>
-                <label className={labelCls}>Accent</label>
-                <input type="color" value={secondaryColor} onChange={(e) => setSecondaryColor(e.target.value)} className="h-10 w-full cursor-pointer rounded-[8px] border border-[#E2E8F0]" />
-              </div>
-              <div>
-                <label className={labelCls}>Background</label>
-                <input type="color" value={backgroundColor} onChange={(e) => setBackgroundColor(e.target.value)} className="h-10 w-full cursor-pointer rounded-[8px] border border-[#E2E8F0]" />
-              </div>
             </div>
             <div>
               <label className={labelCls}>Default Language</label>
@@ -559,7 +536,7 @@ export function ClientOnboardingWizard({ onCancel, onSuccess }: WizardProps) {
             <div className="grid grid-cols-1 gap-3 rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:grid-cols-2 dark:border-[#1E3557] dark:bg-[#0B1220]">
               <div><span className="text-[#64748B]">Business:</span> <strong className="text-[#0F172A] dark:text-white">{businessName}</strong></div>
               <div><span className="text-[#64748B]">Category:</span> <strong>{industryType}</strong></div>
-              <div><span className="text-[#64748B]">Frontend Assignment:</span> <strong>Custom / Independent (Unassigned)</strong></div>
+              <div><span className="text-[#64748B]">Website Architecture:</span> <strong>Independent Custom Frontend</strong></div>
               <div><span className="text-[#64748B]">Domain (pending):</span> <strong>{effectiveHostname}</strong></div>
               <div><span className="text-[#64748B]">Store Owner:</span> <strong>{ownerName} ({ownerEmail})</strong></div>
               <div><span className="text-[#64748B]">Languages:</span> <strong>{enableMarathi ? "EN + मराठी" : "EN"}</strong></div>

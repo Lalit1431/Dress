@@ -19,7 +19,12 @@ export interface RateLimitPolicy {
     | "media_upload"
     | "store_write"
     | "super_admin_write"
-    | "public_enquiry";
+    | "public_enquiry"
+    | "customer_register"
+    | "customer_login"
+    | "customer_forgot_password"
+    | "customer_reset_password"
+    | "customer_profile_update";
   limit: number;
   windowMs: number;
 }
@@ -34,6 +39,11 @@ export const RATE_LIMIT_POLICIES: Record<RateLimitPolicy["scope"], RateLimitPoli
   store_write: { scope: "store_write", limit: 120, windowMs: 60 * 1000 },
   super_admin_write: { scope: "super_admin_write", limit: 180, windowMs: 60 * 1000 },
   public_enquiry: { scope: "public_enquiry", limit: 10, windowMs: 15 * 60 * 1000 },
+  customer_register: { scope: "customer_register", limit: 5, windowMs: 15 * 60 * 1000 },
+  customer_login: { scope: "customer_login", limit: 5, windowMs: 15 * 60 * 1000 },
+  customer_forgot_password: { scope: "customer_forgot_password", limit: 3, windowMs: 15 * 60 * 1000 },
+  customer_reset_password: { scope: "customer_reset_password", limit: 5, windowMs: 15 * 60 * 1000 },
+  customer_profile_update: { scope: "customer_profile_update", limit: 20, windowMs: 5 * 60 * 1000 },
 };
 
 export function createInMemoryRateLimitStore(): RateLimitStore {

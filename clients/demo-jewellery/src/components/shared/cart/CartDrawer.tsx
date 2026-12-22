@@ -9,6 +9,7 @@ import { useStore } from "@/components/shared/providers/StoreProvider";
 import { useBrand, usePlatform } from "@/components/shared/providers/PlatformProvider";
 import { buildCollectionHref, buildProductHref } from "@/lib/routing/storefront-routes";
 import { buildBagWhatsAppUrl, formatINR } from "@/lib/utils";
+import { fetchPaymentAvailability } from "@/lib/storefront/checkout-api";
 import { Button } from "@/components/shared/ui/Button";
 
 export function CartDrawer() {
@@ -34,40 +35,68 @@ export function CartDrawer() {
   const { tenantId } = usePlatform();
   const prefersReduced = useReducedMotion();
   const [orderNotice, setOrderNotice] = useState<string | null>(null);
-  const [confirmedPriceSignature, setConfirmedPriceSignature] = useState<string | null>(null);
-  const [pendingFallback, setPendingFallback] = useState<{
+  const [confirmedState, setConfirmedState] = useState<{
+    signature: string;
+    fingerprint: string;
+  } | null>(null);
+  const [pendingFallbackState, setPendingFallbackState] = useState<{
     url: string;
     signature: string;
+    fingerprint: string;
   } | null>(null);
   const [isCheckingOrder, setIsCheckingOrder] = useState(false);
+  const [onlineCheckoutAvailable, setOnlineCheckoutAvailable] = useState(false);
+
+  useEffect(() => {
+    if (!isCartOpen || isDemoMode) return;
+    let cancelled = false;
+    void fetchPaymentAvailability().then((res) => {
+      if (!cancelled) {
+        setOnlineCheckoutAvailable(Boolean(res.ok && res.data.available));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isCartOpen, isDemoMode]);
 
   const cartFingerprint = `${tenantId}|${cartSubtotal}|${cartItems
     .map((item) => `${item.key}:${item.quantity}:${item.price}`)
     .join(";")}`;
 
-  useEffect(() => {
-    setPendingFallback(null);
-    setConfirmedPriceSignature(null);
-  }, [cartFingerprint]);
+  const confirmedPriceSignature =
+    isCartOpen &&
+    !hasBlockedCartItems &&
+    confirmedState?.fingerprint === cartFingerprint
+      ? confirmedState.signature
+      : null;
+
+  const pendingFallback =
+    isCartOpen &&
+    !hasBlockedCartItems &&
+    revalidationStatus !== "error" &&
+    pendingFallbackState?.fingerprint === cartFingerprint
+      ? pendingFallbackState
+      : null;
+
+  const visibleOrderNotice = isCartOpen ? orderNotice : null;
+
+  const handleCloseCart = () => {
+    setOrderNotice(null);
+    setConfirmedState(null);
+    setPendingFallbackState(null);
+    closeCart();
+  };
 
   useEffect(() => {
-    if (revalidationStatus === "error" || hasBlockedCartItems) {
-      setPendingFallback(null);
-      if (hasBlockedCartItems) {
-        setConfirmedPriceSignature(null);
-      }
-    }
-  }, [revalidationStatus, hasBlockedCartItems]);
-
-  useEffect(() => {
-    if (!isCartOpen) {
-      setOrderNotice(null);
-      setConfirmedPriceSignature(null);
-      setPendingFallback(null);
-      return;
-    }
+    if (!isCartOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeCart();
+      if (e.key === "Escape") {
+        setOrderNotice(null);
+        setConfirmedState(null);
+        setPendingFallbackState(null);
+        closeCart();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -84,7 +113,7 @@ export function CartDrawer() {
           role="dialog"
           aria-modal="true"
           aria-label="Shopping Bag"
-          onClick={closeCart}
+          onClick={handleCloseCart}
         >
           <motion.aside
             initial={prefersReduced ? { x: 0 } : { x: "100%" }}
@@ -104,7 +133,7 @@ export function CartDrawer() {
               </div>
               <button
                 type="button"
-                onClick={closeCart}
+                onClick={handleCloseCart}
                 aria-label="Close shopping bag"
                 className="border-charcoal/15 text-charcoal hover:border-burgundy hover:text-burgundy flex h-9 w-9 cursor-pointer items-center justify-center border transition-colors"
               >
@@ -260,10 +289,10 @@ export function CartDrawer() {
                 </p>
 
                 <div className="mt-4 space-y-2.5">
-                  {orderNotice ? (
+                  {visibleOrderNotice ? (
                     <p className="border-burgundy/30 bg-burgundy/5 text-burgundy flex items-center gap-2 border px-3 py-2 text-xs">
                       <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{orderNotice}</span>
+                      <span>{visibleOrderNotice}</span>
                     </p>
                   ) : null}
                   {revalidationStatus === "error" && revalidationError ? (
@@ -291,10 +320,10 @@ export function CartDrawer() {
                             confirmedPriceSignature: pendingFallback.signature,
                           });
                           if (!res.ok || !res.result) {
-                            setPendingFallback(null);
-                            setConfirmedPriceSignature(
+                            setPendingFallbackState(null);
+                            setConfirmedState(
                               res.requiresPriceConfirmation && res.result
-                                ? res.result.signature
+                                ? { signature: res.result.signature, fingerprint: cartFingerprint }
                                 : null
                             );
                             setOrderNotice(
@@ -303,7 +332,7 @@ export function CartDrawer() {
                             return;
                           }
                           if (res.result.signature !== pendingFallback.signature) {
-                            setPendingFallback(null);
+                            setPendingFallbackState(null);
                             setOrderNotice(
                               "Your bag or live prices changed. Please click Enquire again."
                             );
@@ -329,7 +358,7 @@ export function CartDrawer() {
                               hasAllHiddenPriceItems: res.result.hasAllHiddenPriceItems,
                             }
                           );
-                          setPendingFallback(null);
+                          setPendingFallbackState(null);
                           window.open(freshUrl, "_blank", "noopener,noreferrer");
                         } finally {
                           setIsCheckingOrder(false);
@@ -341,22 +370,31 @@ export function CartDrawer() {
                       <span>Open Verified WhatsApp Enquiry</span>
                     </button>
                   ) : null}
+                  {onlineCheckoutAvailable && !isDemoMode ? (
+                    <Link
+                      href="/checkout"
+                      onClick={handleCloseCart}
+                      className="flex w-full items-center justify-center rounded-full border border-gold bg-[#2A1116] px-5 py-3 text-xs font-semibold tracking-wider text-gold-light uppercase transition-colors hover:bg-[#3B1820]"
+                    >
+                      Proceed to Secure Checkout
+                    </Link>
+                  ) : null}
                   <button
                     type="button"
                     disabled={cartItems.length === 0 || hasBlockedCartItems || isCheckingOrder}
                     onClick={async () => {
                       if (isCheckingOrder || cartItems.length === 0) return;
                       setOrderNotice(null);
-                      setPendingFallback(null);
+                      setPendingFallbackState(null);
                       setIsCheckingOrder(true);
                       try {
                         const res = await revalidateBeforeOrder({
                           confirmedPriceSignature: confirmedPriceSignature ?? undefined,
                         });
                         if (!res.ok || !res.result) {
-                          setConfirmedPriceSignature(
+                          setConfirmedState(
                             res.requiresPriceConfirmation && res.result
-                              ? res.result.signature
+                              ? { signature: res.result.signature, fingerprint: cartFingerprint }
                               : null
                           );
                           setOrderNotice(
@@ -364,7 +402,7 @@ export function CartDrawer() {
                           );
                           return;
                         }
-                        setConfirmedPriceSignature(null);
+                        setConfirmedState(null);
                         const freshUrl = buildBagWhatsAppUrl(
                           res.result.validatedItems.map((item) => ({
                             name: item.name,
@@ -387,9 +425,10 @@ export function CartDrawer() {
                         );
                         const popup = window.open(freshUrl, "_blank", "noopener,noreferrer");
                         if (!popup || popup.closed) {
-                          setPendingFallback({
+                          setPendingFallbackState({
                             url: freshUrl,
                             signature: res.result.signature,
+                            fingerprint: cartFingerprint,
                           });
                           setOrderNotice(
                             "Popup was blocked by your browser. Click \"Open Verified WhatsApp Enquiry\" above to verify and continue."
@@ -422,7 +461,7 @@ export function CartDrawer() {
                     </button>
                     <button
                       type="button"
-                      onClick={closeCart}
+                      onClick={handleCloseCart}
                       className="text-charcoal hover:text-burgundy cursor-pointer text-[11px] font-medium tracking-[0.16em] uppercase underline-offset-4 hover:underline"
                     >
                       Continue Browsing
