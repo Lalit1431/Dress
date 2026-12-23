@@ -43,6 +43,13 @@ import {
 import { classifyHostAndRoute } from "@/lib/routing/host-classifier";
 import { getPackageFeatures } from "@/config/features.config";
 import type { BusinessMode, FeatureKey, PackageType } from "@/types/platform";
+import { resolveAllExtensionsForTenant, resolveExtensionAvailability } from "@/extensions/resolver";
+import {
+  getProductCustomFieldsMap,
+  listTenantCustomFieldDefinitions,
+  validateAndSaveProductCustomFields,
+} from "@/extensions/custom-fields/service";
+import { CUSTOM_PRODUCT_FIELDS_EXTENSION_KEY } from "@shared/extensions/types";
 import {
   normalizeColorEntries,
   resolveColorHexByName,
@@ -397,6 +404,23 @@ export async function getStoreAdminContext(
     tenantDomains,
   });
 
+  const resolvedExtensions = await resolveAllExtensionsForTenant(guardInput.db, {
+    tenantId: memberCheck.tenant.id,
+    tenantStatus: memberCheck.tenant.status,
+    packageId: packageType,
+    enabledFeatures: entitlements,
+    userPermissions: memberCheck.permissions,
+  });
+  const assignedExtensions = resolvedExtensions.filter((ext) => ext.assigned);
+  const customFieldsExt = resolvedExtensions.find(
+    (ext) => ext.key === CUSTOM_PRODUCT_FIELDS_EXTENSION_KEY
+  );
+  const activeCustomFieldDefs = customFieldsExt?.effectiveEnabled
+    ? await listTenantCustomFieldDefinitions(guardInput.db, memberCheck.tenant.id, {
+        activeOnly: true,
+      })
+    : [];
+
   return {
     status: 200,
     body: {
@@ -433,6 +457,8 @@ export async function getStoreAdminContext(
       },
       permissions: Array.from(memberCheck.permissions),
       enabledFeatures: Array.from(entitlements),
+      extensions: assignedExtensions,
+      customFieldDefinitions: activeCustomFieldDefs,
       stores: stores.map((s) => ({
         tenantId: s.tenant.id,
         slug: s.tenant.slug,
@@ -532,10 +558,24 @@ export async function listAdminProducts(
 
   // Fetch images & inventory ONLY for the current page's product IDs (prevents N+1 & full-table hydration)
   const pagedIds = paged.map((p) => p.id);
-  const [pagedImages, pagedInventory] = await Promise.all([
+  const [pagedImages, pagedInventory, customFieldsExt] = await Promise.all([
     member.tenantDb.listProductImagesByProductIds(pagedIds),
     member.tenantDb.listInventoryByProductIds(pagedIds),
+    resolveExtensionAvailability(
+      guardInput.db,
+      {
+        tenantId: member.tenant.id,
+        tenantStatus: member.tenant.status,
+        packageId: member.tenant.packageId,
+        userPermissions: member.permissions,
+      },
+      CUSTOM_PRODUCT_FIELDS_EXTENSION_KEY
+    ),
   ]);
+  const customFieldsByProd =
+    customFieldsExt?.effectiveEnabled && pagedIds.length > 0
+      ? await getProductCustomFieldsMap(guardInput.db, member.tenant.id, pagedIds)
+      : new Map();
 
   const imagesByProd = new Map<string, typeof pagedImages>();
   for (const img of pagedImages) {
@@ -610,6 +650,7 @@ export async function listAdminProducts(
         })),
         variants: variantsByProd.get(p.id) ?? [],
         totalStock: stockByProd.get(p.id) ?? 0,
+        customFields: customFieldsByProd.get(p.id) ?? {},
       })),
     },
   };
@@ -906,6 +947,38 @@ export async function createAdminProduct(
   }
 
   try {
+    const customFieldsExt = await resolveExtensionAvailability(
+      guardInput.db,
+      {
+        tenantId: member.tenant.id,
+        tenantStatus: member.tenant.status,
+        packageId: member.tenant.packageId,
+        userPermissions: member.permissions,
+      },
+      CUSTOM_PRODUCT_FIELDS_EXTENSION_KEY
+    );
+    if (payload.customFields !== undefined && !customFieldsExt?.effectiveEnabled) {
+      throw Object.assign(new Error("Custom Product Fields extension is not enabled."), {
+        extStatus: 403,
+        extCode: customFieldsExt?.reasonCode ?? "EXTENSION_NOT_ENABLED",
+      });
+    }
+    if (customFieldsExt?.effectiveEnabled) {
+      const cfSave = await validateAndSaveProductCustomFields({
+        db: guardInput.db,
+        tenantId: member.tenant.id,
+        productId,
+        rawCustomFields: payload.customFields,
+        mode: "create",
+      });
+      if (!cfSave.ok) {
+        throw Object.assign(new Error(cfSave.error), {
+          extStatus: cfSave.status,
+          extCode: cfSave.code,
+        });
+      }
+    }
+
     if (imageCheck.images.length > 0) {
       await member.tenantDb.replaceProductImages(productId, imageCheck.images);
     }
@@ -947,6 +1020,10 @@ export async function createAdminProduct(
     }
   } catch (err) {
     await member.tenantDb.deleteProduct(productId).catch(() => undefined);
+    const e = err as { extStatus?: number; extCode?: string; message?: string };
+    if (e?.extStatus && e?.extCode) {
+      return { status: e.extStatus, body: { error: e.message ?? "Validation error", code: e.extCode } };
+    }
     throw err;
   }
 
@@ -1199,10 +1276,23 @@ export async function bulkImportAdminProducts(
     index: number;
     code: string;
     slug: string;
+    rawCustomFields?: unknown;
     productRow: typeof products.$inferInsert;
     imageRows: Array<typeof productImages.$inferInsert>;
     inventoryRow: typeof inventory.$inferInsert;
   }
+
+  const customFieldsExt = await resolveExtensionAvailability(
+    guardInput.db,
+    {
+      tenantId: member.tenant.id,
+      tenantStatus: member.tenant.status,
+      packageId: member.tenant.packageId,
+      userPermissions: member.permissions,
+    },
+    CUSTOM_PRODUCT_FIELDS_EXTENSION_KEY
+  );
+  const customFieldsEnabled = Boolean(customFieldsExt?.effectiveEnabled);
 
   const results: BatchItemResult[] = new Array(rawItems.length);
   const prepared: PreparedProductInsert[] = [];
@@ -1238,6 +1328,17 @@ export async function bulkImportAdminProducts(
         code,
         ok: false,
         error: "Category does not exist or has not been approved for this store.",
+      };
+      continue;
+    }
+
+    if (item.customFields !== undefined && !customFieldsEnabled) {
+      results[i] = {
+        index: i,
+        code,
+        ok: false,
+        error: "Custom Product Fields extension is not enabled for this store.",
+        codeName: customFieldsExt?.reasonCode ?? "EXTENSION_NOT_ENABLED",
       };
       continue;
     }
@@ -1299,6 +1400,7 @@ export async function bulkImportAdminProducts(
       index: i,
       code,
       slug,
+      rawCustomFields: item.customFields,
       productRow: {
         id: productId,
         tenantId: member.tenant.id,
@@ -1420,6 +1522,20 @@ export async function bulkImportAdminProducts(
         reservedQuantity: 0,
         lowStockThreshold: 5,
       });
+      if (customFieldsEnabled) {
+        const cfSave = await validateAndSaveProductCustomFields({
+          db: guardInput.db,
+          tenantId: member.tenant.id,
+          productId: p.productRow.id,
+          rawCustomFields: p.rawCustomFields,
+          mode: "create",
+        });
+        if (!cfSave.ok) {
+          throw Object.assign(new Error(cfSave.error), {
+            cfCode: cfSave.code,
+          });
+        }
+      }
       results[p.index] = {
         index: p.index,
         code: p.code,
@@ -1649,6 +1765,38 @@ export async function updateAdminProduct(
     }
   }
 
+  if (payload.customFields !== undefined) {
+    const customFieldsExt = await resolveExtensionAvailability(
+      guardInput.db,
+      {
+        tenantId: member.tenant.id,
+        tenantStatus: member.tenant.status,
+        packageId: member.tenant.packageId,
+        userPermissions: member.permissions,
+      },
+      CUSTOM_PRODUCT_FIELDS_EXTENSION_KEY
+    );
+    if (!customFieldsExt?.effectiveEnabled) {
+      return {
+        status: 403,
+        body: {
+          error: "Custom Product Fields extension is not enabled.",
+          code: customFieldsExt?.reasonCode ?? "EXTENSION_NOT_ENABLED",
+        },
+      };
+    }
+    const cfSave = await validateAndSaveProductCustomFields({
+      db: guardInput.db,
+      tenantId: member.tenant.id,
+      productId,
+      rawCustomFields: payload.customFields,
+      mode: "update",
+    });
+    if (!cfSave.ok) {
+      return { status: cfSave.status, body: { error: cfSave.error, code: cfSave.code } };
+    }
+  }
+
   await recordAuditLog(guardInput.db, {
     actorUserId: member.user.id,
     tenantId: member.tenant.id,
@@ -1793,6 +1941,51 @@ function validateCategoryImageForTenant(
   };
 }
 
+function computeRebalancedCategoryOrders(
+  others: Array<{ id: string; sortOrder: number; title: string }>,
+  targetSortOrder: number
+): Array<{ id: string; sortOrder: number }> {
+  const sorted = [...others].sort(
+    (a, b) =>
+      a.sortOrder - b.sortOrder ||
+      a.title.localeCompare(b.title) ||
+      a.id.localeCompare(b.id)
+  );
+  const rawBefore = sorted.filter((c) => c.sortOrder < targetSortOrder);
+  const rawAfter = sorted.filter((c) => c.sortOrder >= targetSortOrder);
+
+  const updates: Array<{ id: string; sortOrder: number }> = [];
+  const overflowAfter: typeof rawAfter = [];
+
+  let prev = -1;
+  for (const cat of rawBefore) {
+    const candidate = cat.sortOrder <= prev ? prev + 1 : cat.sortOrder;
+    if (candidate >= targetSortOrder) {
+      overflowAfter.push(cat);
+      continue;
+    }
+    prev = candidate;
+    if (candidate !== cat.sortOrder) {
+      updates.push({ id: cat.id, sortOrder: candidate });
+    }
+  }
+
+  let afterPrev = targetSortOrder;
+  for (const cat of [...overflowAfter, ...rawAfter]) {
+    const minNeeded = afterPrev + 1;
+    const candidate =
+      cat.sortOrder >= targetSortOrder
+        ? Math.max(cat.sortOrder + 1, minNeeded)
+        : minNeeded;
+    afterPrev = candidate;
+    if (candidate !== cat.sortOrder) {
+      updates.push({ id: cat.id, sortOrder: candidate });
+    }
+  }
+
+  return updates;
+}
+
 export async function createAdminCategory(
   guardInput: AuthGuardInput,
   payload: Record<string, unknown>
@@ -1820,12 +2013,17 @@ export async function createAdminCategory(
     return { status: 400, body: { error: "Category title and slug are required." } };
   }
 
+  const existingCategories = await member.tenantDb.listCategories(false);
+  const maxExistingSort = existingCategories.reduce(
+    (max, cat) => (cat.sortOrder > max ? cat.sortOrder : max),
+    0
+  );
   const parsedSortOrder =
     typeof payload.sortOrder === "number" && Number.isFinite(payload.sortOrder)
       ? Math.max(0, Math.round(payload.sortOrder))
-      : 0;
-
-  const existingCategories = await member.tenantDb.listCategories(false);
+      : existingCategories.length > 0
+        ? maxExistingSort + 1
+        : 1;
   const normalizedTargetTitle = title.replace(/\s+/g, " ").toLowerCase();
   const duplicateExisting = existingCategories.find(
     (c) =>
@@ -1841,6 +2039,11 @@ export async function createAdminCategory(
         category: duplicateExisting,
       },
     };
+  }
+
+  const rebalanced = computeRebalancedCategoryOrders(existingCategories, parsedSortOrder);
+  for (const item of rebalanced) {
+    await member.tenantDb.updateCategory(item.id, { sortOrder: item.sortOrder });
   }
 
   const id = `cat_${generateSecureToken(10)}`;
@@ -1929,7 +2132,16 @@ export async function updateAdminCategory(
   }
   if (typeof payload.isActive === "boolean") patch.isActive = payload.isActive;
   if (typeof payload.sortOrder === "number" && Number.isFinite(payload.sortOrder)) {
-    patch.sortOrder = Math.max(0, Math.round(payload.sortOrder));
+    const nextOrder = Math.max(0, Math.round(payload.sortOrder));
+    patch.sortOrder = nextOrder;
+    const allCats = await member.tenantDb.listCategories(false);
+    const rebalanced = computeRebalancedCategoryOrders(
+      allCats.filter((c) => c.id !== categoryId),
+      nextOrder
+    );
+    for (const item of rebalanced) {
+      await member.tenantDb.updateCategory(item.id, { sortOrder: item.sortOrder });
+    }
   }
 
   if (Object.keys(patch).length > 0) {

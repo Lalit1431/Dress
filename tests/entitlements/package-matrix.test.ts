@@ -19,9 +19,9 @@ test("ENT-CTX-001: Starter (basic), Business (premium), and Premium (advanced) a
   const ctx = await setupEntitlementsTestContext();
   try {
     for (const [email, expectedPkg] of [
-      ["starter@test.example", "basic"],
-      ["business@test.example", "premium"],
-      ["premium@test.example", "advanced"],
+      ["starter@test.example", "starter"],
+      ["business@test.example", "business"],
+      ["premium@test.example", "premium"],
     ] as const) {
       const { res: loginRes, cookies } = await loginStoreOwner(ctx.env, email);
       assert.equal(loginRes.status, 200);

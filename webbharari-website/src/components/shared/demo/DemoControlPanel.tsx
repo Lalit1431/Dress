@@ -395,7 +395,7 @@ export function DemoControlPanel({
               isMobileExpanded ? "flex" : "hidden lg:flex"
             )}
           >
-            {packageType === "advanced" ? (
+            {packageType === "premium" ? (
               <Link
                 href="/demo/admin"
                 data-testid="demo-open-admin"

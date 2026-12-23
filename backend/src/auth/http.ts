@@ -19,6 +19,7 @@ export interface WorkerRuntimeBindings {
   mfaEncryptionKey?: string;
   mediaSigningKey?: string;
   mediaBucket?: R2Bucket;
+  privateDocsBucket?: R2Bucket;
 }
 
 export async function getWorkerRuntimeBindings(): Promise<WorkerRuntimeBindings> {
@@ -27,6 +28,7 @@ export async function getWorkerRuntimeBindings(): Promise<WorkerRuntimeBindings>
   const typed = env as {
     TENANT_CACHE?: KVNamespace;
     MEDIA_BUCKET?: R2Bucket;
+    PRIVATE_DOCS_BUCKET?: R2Bucket;
     TURNSTILE_SECRET_KEY?: string;
     AUTH_MFA_ENCRYPTION_KEY?: string;
     AUTH_MEDIA_SIGNING_KEY?: string;
@@ -37,6 +39,7 @@ export async function getWorkerRuntimeBindings(): Promise<WorkerRuntimeBindings>
     mfaEncryptionKey: typed.AUTH_MFA_ENCRYPTION_KEY,
     mediaSigningKey: typed.AUTH_MEDIA_SIGNING_KEY,
     mediaBucket: typed.MEDIA_BUCKET,
+    privateDocsBucket: typed.PRIVATE_DOCS_BUCKET,
   };
 }
 

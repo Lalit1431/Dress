@@ -5,9 +5,9 @@ function resolveAppMode(): AppMode {
   return raw === "production" ? "production" : "demo";
 }
 
-function resolveDefaultPackage(fallback: PackageType = "premium"): PackageType {
+function resolveDefaultPackage(fallback: PackageType = "business"): PackageType {
   const raw = process.env.NEXT_PUBLIC_DEFAULT_PACKAGE?.trim().toLowerCase();
-  if (raw === "basic" || raw === "premium" || raw === "advanced") {
+  if (raw === "starter" || raw === "business" || raw === "premium") {
     return raw;
   }
   return fallback;
@@ -15,7 +15,7 @@ function resolveDefaultPackage(fallback: PackageType = "premium"): PackageType {
 
 export const APP_CONFIG = {
   mode: resolveAppMode(),
-  defaultPackage: resolveDefaultPackage("premium"),
+  defaultPackage: resolveDefaultPackage("business"),
   activeClientId: process.env.NEXT_PUBLIC_CLIENT_ID?.trim() || "designer-dresses",
   /**
    * Agency / platform sales WhatsApp contact for package purchase enquiries.

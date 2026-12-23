@@ -1,3 +1,5 @@
+import type { PublicStorefrontExtensionsResponse } from "@shared/extensions/contracts";
+import type { PublicCustomFieldValue } from "@shared/extensions/types";
 import { getConfiguredTenantSlug, resolveApiUrl } from "@/lib/clientApi";
 import { applyBusinessModeToEntitlements, resolveTenantTemplateSelection } from "@/lib/templates/metadata";
 import { getPackageFeatures } from "@/config/features.config";
@@ -90,6 +92,7 @@ export interface PublicBusinessResponse {
   };
   policies?: Record<string, PolicyPageContent>;
   enabledFeatures: FeatureKey[];
+  extensions?: PublicStorefrontExtensionsResponse;
 }
 
 export interface PublicCategoryRecord {
@@ -124,6 +127,7 @@ export interface PublicProductRecord {
   priceVisible: boolean;
   shortDescription: string;
   craftDetails?: string[];
+  publicCustomFields?: PublicCustomFieldValue[];
   fabric: string;
   colors: Array<{
     id?: string;
@@ -296,6 +300,7 @@ export function fetchPublicProducts(
     bestSeller?: boolean;
     trending?: boolean;
     sort?: "newest" | "price_asc" | "price_desc";
+    customFieldFilters?: Record<string, string>;
   } = {},
   signal?: AbortSignal
 ): Promise<PublicProductsResponse> {
@@ -311,6 +316,15 @@ export function fetchPublicProducts(
   if (params.bestSeller) qs.set("bestSeller", "true");
   if (params.trending) qs.set("trending", "true");
   if (params.sort) qs.set("sort", params.sort);
+  if (params.customFieldFilters) {
+    for (const [key, val] of Object.entries(params.customFieldFilters)) {
+      const cleanKey = key.trim();
+      const cleanVal = val.trim();
+      if (cleanKey && cleanVal) {
+        qs.set(cleanKey.startsWith("cf.") ? cleanKey : `cf.${cleanKey}`, cleanVal);
+      }
+    }
+  }
   const queryStr = qs.toString();
   return fetchPublicJson<PublicProductsResponse>(
     `/api/v1/storefront/${encodeURIComponent(tenantSlug)}/products${queryStr ? `?${queryStr}` : ""}`,
@@ -483,6 +497,7 @@ export function mapPublicProductToProduct(
     isTrending: prod.isTrending,
     shortDescription: prod.shortDescription,
     craftDetails: prod.craftDetails ?? [],
+    publicCustomFields: Array.isArray(prod.publicCustomFields) ? prod.publicCustomFields : [],
     fabric: prod.fabric ?? "",
     colors: mappedColors,
     sizes: prod.sizes,

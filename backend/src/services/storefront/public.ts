@@ -17,6 +17,12 @@ import {
 } from "@/lib/routing/host-classifier";
 import type { BusinessMode, FeatureKey, PackageType } from "@/types/platform";
 import { normalizeColorEntries, resolveColorHexByName, slugifyColorId } from "@shared/contracts/variants";
+import { resolveAllExtensionsForTenant, resolveExtensionAvailability } from "@/extensions/resolver";
+import {
+  findProductIdsMatchingCustomFilters,
+  getPublicProductCustomFieldsMap,
+} from "@/extensions/custom-fields/service";
+import { CUSTOM_PRODUCT_FIELDS_EXTENSION_KEY } from "@shared/extensions/types";
 
 export interface PublicStorefrontDeps {
   db: AppDatabase;
@@ -445,7 +451,11 @@ export async function getPublicStorefrontBusiness(
   const rawPolicies = safeJsonParse<Record<string, unknown>>(settings?.policiesJson, {});
   const rawSocial = asRecord(rawContact.social);
 
-  const whatsappRaw = asString(rawContact.whatsappNumber) || asString(rawContact.phoneNumber);
+  const phoneNumberRaw = asString(rawContact.phoneNumber) || asString(rawContact.mobile);
+  const whatsappRaw =
+    asString(rawContact.whatsappNumber) ||
+    asString(rawContact.whatsapp) ||
+    phoneNumberRaw;
   const whatsappDigits =
     asString(rawContact.whatsappDigits) || normalizeWhatsappDigits(whatsappRaw);
 
@@ -492,7 +502,7 @@ export async function getPublicStorefrontBusiness(
       },
       contact: {
         email: asString(rawContact.email),
-        phoneNumber: asString(rawContact.phoneNumber),
+        phoneNumber: phoneNumberRaw,
         whatsappNumber: whatsappRaw,
         whatsappDigits,
         whatsappDefaultMessage: asString(rawContact.whatsappDefaultMessage),
@@ -501,7 +511,7 @@ export async function getPublicStorefrontBusiness(
         businessHours: asString(rawContact.businessHours),
         social: {
           instagramHandle: asString(rawSocial.instagramHandle),
-          instagramUrl: asString(rawSocial.instagramUrl),
+          instagramUrl: asString(rawSocial.instagramUrl) || asString(rawContact.instagramUrl),
         },
       },
       homepage: {
@@ -519,6 +529,29 @@ export async function getPublicStorefrontBusiness(
       },
       policies: rawPolicies,
       enabledFeatures: tenant.enabledFeatures,
+      extensions: await (async () => {
+        const exts = await resolveAllExtensionsForTenant(deps.db, {
+          tenantId: tenant.id,
+          tenantStatus: "active",
+          packageId: tenant.packageId,
+          enabledFeatures: new Set(tenant.enabledFeatures),
+        });
+        const enabled = exts.filter((e) => e.effectiveEnabled);
+        const cfExt = enabled.find((e) => e.key === CUSTOM_PRODUCT_FIELDS_EXTENSION_KEY);
+        const cfInfo = cfExt
+          ? await getPublicProductCustomFieldsMap(deps.db, tenant.id, [])
+          : { filterableFields: [] };
+        return {
+          enabledExtensions: enabled.map((e) => e.key),
+          capabilities: Array.from(
+            new Set(enabled.flatMap((e) => [...e.manifest.publicCapabilities]))
+          ),
+          customProductFields: {
+            enabled: Boolean(cfExt),
+            filterableFields: cfInfo.filterableFields,
+          },
+        };
+      })(),
     },
   };
 }
@@ -587,6 +620,7 @@ export interface PublicProductListQuery {
   bestSeller?: boolean;
   trending?: boolean;
   sort?: "newest" | "price_asc" | "price_desc";
+  customFilters?: Record<string, string>;
 }
 
 export async function listPublicStorefrontProducts(
@@ -712,7 +746,50 @@ export async function listPublicStorefrontProducts(
     }
   }
 
+  const customFieldsExt = await resolveExtensionAvailability(
+    deps.db,
+    {
+      tenantId: tenant.id,
+      tenantStatus: "active",
+      packageId: tenant.packageId,
+      enabledFeatures: new Set(tenant.enabledFeatures),
+    },
+    CUSTOM_PRODUCT_FIELDS_EXTENSION_KEY
+  );
+  const customFieldsEnabled = Boolean(customFieldsExt?.effectiveEnabled);
+
+  let customMatchedIds: Set<string> | null = null;
+  const customFilterEntries = Object.entries(query.customFilters ?? {}).filter(
+    ([, v]) => v.trim() !== ""
+  );
+  if (customFilterEntries.length > 0) {
+    if (!customFieldsEnabled) {
+      return {
+        status: 400,
+        body: {
+          error: "Custom field filtering is not enabled for this store.",
+          code: "UNSUPPORTED_CUSTOM_FILTER",
+        },
+      };
+    }
+    const matchRes = await findProductIdsMatchingCustomFilters({
+      db: deps.db,
+      tenantId: tenant.id,
+      filters: query.customFilters!,
+    });
+    if (!matchRes.ok) {
+      return {
+        status: matchRes.status,
+        body: { error: matchRes.error, code: matchRes.code },
+      };
+    }
+    customMatchedIds = matchRes.matchedProductIds;
+  }
+
   const filtered = baseFiltered.filter((p) => {
+    if (customMatchedIds !== null && !customMatchedIds.has(p.id)) {
+      return false;
+    }
     if (fabricFilter && !p.fabric.trim().toLowerCase().includes(fabricFilter)) {
       return false;
     }
@@ -828,6 +905,11 @@ export async function listPublicStorefrontProducts(
     }
   }
 
+  const publicCustomFieldsMap =
+    customFieldsEnabled && pageIds.length > 0
+      ? (await getPublicProductCustomFieldsMap(deps.db, tenant.id, pageIds)).valuesByProduct
+      : new Map();
+
   return {
     status: 200,
     body: {
@@ -870,6 +952,7 @@ export async function listPublicStorefrontProducts(
           inStock: mv.inStock,
           availableQuantity: mv.availableQuantity,
           variants: mv.variants,
+          publicCustomFields: publicCustomFieldsMap.get(p.id) ?? [],
         };
       }),
       facets: {
@@ -1179,6 +1262,22 @@ export async function getPublicStorefrontProductBySlug(
     rawInventory: invRows,
   });
 
+  const customFieldsExt = await resolveExtensionAvailability(
+    deps.db,
+    {
+      tenantId: tenant.id,
+      tenantStatus: "active",
+      packageId: tenant.packageId,
+      enabledFeatures: new Set(tenant.enabledFeatures),
+    },
+    CUSTOM_PRODUCT_FIELDS_EXTENSION_KEY
+  );
+  const publicCustomFields = customFieldsExt?.effectiveEnabled
+    ? (await getPublicProductCustomFieldsMap(deps.db, tenant.id, [product.id])).valuesByProduct.get(
+        product.id
+      ) ?? []
+    : [];
+
   return {
     status: 200,
     body: {
@@ -1212,6 +1311,7 @@ export async function getPublicStorefrontProductBySlug(
         inStock: mv.inStock,
         availableQuantity: mv.availableQuantity,
         variants: mv.variants,
+        publicCustomFields,
       },
     },
   };

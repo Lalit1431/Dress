@@ -4,6 +4,9 @@ import path from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import test from "node:test";
 import { eq } from "drizzle-orm";
+import { getTableName, is } from "drizzle-orm";
+import { SQLiteTable } from "drizzle-orm/sqlite-core";
+import * as schema from "../backend/src/database/schema.ts";
 import { createDb } from "../backend/src/database/index.ts";
 import { domains, memberships, sessions, tenants, users } from "../backend/src/database/schema.ts";
 import { seedPackagesAndRoles } from "../backend/src/database/seed.ts";
@@ -149,7 +152,7 @@ function applyAllMigrations(sqlite: DatabaseSync) {
   }
 }
 
-test("All D1 migrations create all 24 application tables and normalized package/role/permission seeds", async () => {
+test("All D1 migrations create all schema-defined application tables and normalized package/role/permission seeds", async () => {
   const { d1, rawDb } = createInMemoryD1();
   applyAllMigrations(rawDb);
   const db = createDb(d1);
@@ -160,32 +163,16 @@ test("All D1 migrations create all 24 application tables and normalized package/
     )
     .all() as Array<{ name: string }>;
 
-  const expectedTables = [
-    "audit_logs",
-    "categories",
-    "customers",
-    "domains",
-    "inventory",
-    "memberships",
-    "order_items",
-    "orders",
-    "package_features",
-    "packages",
-    "password_reset_tokens",
-    "payments",
-    "permissions",
-    "platform_settings",
-    "product_images",
-    "products",
-    "role_permissions",
-    "roles",
-    "sessions",
-    "subscriptions",
-    "tenant_media_objects",
-    "tenant_settings",
-    "tenants",
-    "users",
-  ];
+  const expectedTables = Object.values(schema)
+    .filter((entry): entry is SQLiteTable => is(entry, SQLiteTable))
+    .map((table) => getTableName(table))
+    .sort();
+
+  assert.ok(expectedTables.includes("customer_sessions"));
+  assert.ok(expectedTables.includes("customer_password_reset_tokens"));
+  assert.ok(expectedTables.includes("tenant_payment_configs"));
+  assert.ok(expectedTables.includes("payment_webhook_events"));
+  assert.ok(expectedTables.includes("tenant_media_objects"));
 
   assert.deepEqual(
     tableRows.map((r) => r.name),
@@ -195,9 +182,9 @@ test("All D1 migrations create all 24 application tables and normalized package/
   // Verify idempotent seed helper over normalized package_features, roles & permissions
   await seedPackagesAndRoles(db);
 
-  const basicEntitlements = await getPackageEntitlements(db, "basic");
-  const premiumEntitlements = await getPackageEntitlements(db, "premium");
-  const advancedEntitlements = await getPackageEntitlements(db, "advanced");
+  const basicEntitlements = await getPackageEntitlements(db, "starter");
+  const premiumEntitlements = await getPackageEntitlements(db, "business");
+  const advancedEntitlements = await getPackageEntitlements(db, "premium");
 
   assert.equal(basicEntitlements.has("whatsappEnquiry"), true);
   assert.equal(basicEntitlements.has("adminDashboard"), true);
@@ -227,7 +214,7 @@ test("Domain verification security, multi-store memberships, host-only sessions,
       slug: "shop-a",
       businessName: "Aanya Silk Couture",
       industryType: "clothing",
-      packageId: "basic",
+      packageId: "starter",
       status: "active",
     },
     {
@@ -235,7 +222,7 @@ test("Domain verification security, multi-store memberships, host-only sessions,
       slug: "shop-b",
       businessName: "Zaveri Royal Jewels",
       industryType: "jewellery",
-      packageId: "premium",
+      packageId: "business",
       status: "active",
     },
     {
@@ -243,7 +230,7 @@ test("Domain verification security, multi-store memberships, host-only sessions,
       slug: "shop-c",
       businessName: "Suspended Boutique",
       industryType: "clothing",
-      packageId: "advanced",
+      packageId: "premium",
       status: "suspended",
     },
   ]);
@@ -281,7 +268,7 @@ test("Domain verification security, multi-store memberships, host-only sessions,
   // Only verified domain + active tenant resolves
   const resolvedA = await resolveTenantByHostname(db, "SHOP-A.COM:8787");
   assert.equal(resolvedA?.tenant.id, "tenant_a");
-  assert.equal(resolvedA?.pkg.id, "basic");
+  assert.equal(resolvedA?.pkg.id, "starter");
 
   // Unverified domain & suspended tenant & unknown domain are strictly rejected
   assert.equal(await resolveTenantByHostname(db, "shop-b.com"), null);
@@ -454,7 +441,7 @@ test("Strict tenant-scoped repository prevents cross-tenant reads and mutations"
       slug: "shop-a",
       businessName: "Aanya Silk Couture",
       industryType: "clothing",
-      packageId: "basic",
+      packageId: "starter",
       status: "active",
     },
     {
@@ -462,7 +449,7 @@ test("Strict tenant-scoped repository prevents cross-tenant reads and mutations"
       slug: "shop-b",
       businessName: "Zaveri Royal Jewels",
       industryType: "jewellery",
-      packageId: "premium",
+      packageId: "business",
       status: "active",
     },
   ]);

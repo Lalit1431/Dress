@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   index,
   integer,
+  real,
   sqliteTable,
   text,
   uniqueIndex,
@@ -13,7 +14,7 @@ const nowIso = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
  * 1. packages — Platform subscription tiers (basic, premium, advanced)
  */
 export const packages = sqliteTable("packages", {
-  id: text("id").primaryKey(), // "basic" | "premium" | "advanced"
+  id: text("id").primaryKey(), // "starter" | "business" | "premium"
   name: text("name").notNull(),
   badge: text("badge").notNull(),
   oneTimePriceInr: integer("one_time_price_inr").notNull(),
@@ -897,10 +898,21 @@ export const tenantMediaObjects = sqliteTable(
       .notNull()
       .references(() => tenants.id, { onDelete: "cascade" }),
     r2Key: text("r2_key").notNull(),
-    folder: text("folder").notNull(), // products | categories | branding | hero
+    folder: text("folder").notNull(), // canonical or legacy folder
+    bucketId: text("bucket_id").notNull().default("public"), // public | private
+    originalFilename: text("original_filename").notNull().default(""),
+    displayName: text("display_name").notNull().default(""),
     contentType: text("content_type").notNull(),
+    fileExtension: text("file_extension").notNull().default(""),
     reservedBytes: integer("reserved_bytes").notNull().default(0),
     actualBytes: integer("actual_bytes").notNull().default(0),
+    visibility: text("visibility").notNull().default("public"), // public | private
+    ownerType: text("owner_type").notNull().default("tenant"),
+    ownerId: text("owner_id"),
+    uploaderActorType: text("uploader_actor_type").notNull().default("staff"),
+    uploaderId: text("uploader_id"),
+    checksumSha256: text("checksum_sha256"),
+    retentionPolicy: text("retention_policy").notNull().default("persistent"),
     status: text("status").notNull().default("pending_upload"), // pending_upload | finalizing | active | deleting | expired | failed
     grantTokenHash: text("grant_token_hash"),
     expiresAt: text("expires_at"),
@@ -912,8 +924,170 @@ export const tenantMediaObjects = sqliteTable(
     uniqueIndex("uq_tenant_media_r2_key").on(t.r2Key),
     index("idx_tenant_media_tenant_status").on(t.tenantId, t.status, t.expiresAt),
     index("idx_tenant_media_tenant_folder").on(t.tenantId, t.folder),
+    index("idx_tenant_media_visibility_status").on(t.tenantId, t.visibility, t.status),
+    index("idx_tenant_media_owner").on(t.tenantId, t.ownerType, t.ownerId),
+    index("idx_tenant_media_bucket_status").on(t.tenantId, t.bucketId, t.status),
   ]
 );
+
+/**
+ * 24b. media_entity_references — Tracks authorized entity links to a physical media object without double-counting storage
+ */
+export const mediaEntityReferences = sqliteTable(
+  "media_entity_references",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    mediaId: text("media_id")
+      .notNull()
+      .references(() => tenantMediaObjects.id, { onDelete: "cascade" }),
+    entityType: text("entity_type").notNull(),
+    entityId: text("entity_id").notNull(),
+    context: text("context").notNull().default(""),
+    createdAt: text("created_at").notNull().default(nowIso),
+  },
+  (t) => [
+    uniqueIndex("uq_media_entity_ref").on(t.tenantId, t.mediaId, t.entityType, t.entityId),
+    index("idx_media_entity_ref_lookup").on(t.tenantId, t.entityType, t.entityId),
+  ]
+);
+
+/**
+ * 32. extension_registry — Trusted compile-time registered extension metadata
+ */
+export const extensionRegistry = sqliteTable("extension_registry", {
+  key: text("key").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  version: text("version").notNull().default("1.0.0"),
+  category: text("category").notNull().default("catalogue"),
+  globalStatus: text("global_status").notNull().default("active"), // available | active | disabled | deprecated
+  createdAt: text("created_at").notNull().default(nowIso),
+  updatedAt: text("updated_at").notNull().default(nowIso),
+});
+
+/**
+ * 33. tenant_extensions — Tenant-specific extension assignments & validated config
+ */
+export const tenantExtensions = sqliteTable(
+  "tenant_extensions",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    extensionKey: text("extension_key")
+      .notNull()
+      .references(() => extensionRegistry.key, { onDelete: "restrict" }),
+    isEnabled: integer("is_enabled", { mode: "boolean" }).notNull().default(false),
+    configJson: text("config_json").notNull().default("{}"),
+    configVersion: integer("config_version").notNull().default(1),
+    notes: text("notes").notNull().default(""),
+    assignedByUserId: text("assigned_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    assignedAt: text("assigned_at").notNull().default(nowIso),
+    updatedAt: text("updated_at").notNull().default(nowIso),
+  },
+  (t) => [
+    uniqueIndex("uq_tenant_extensions_tenant_key").on(t.tenantId, t.extensionKey),
+    index("idx_tenant_extensions_key_enabled").on(t.extensionKey, t.isEnabled),
+  ]
+);
+
+/**
+ * 34. custom_field_definitions — Tenant-scoped custom attribute definitions
+ */
+export const customFieldDefinitions = sqliteTable(
+  "custom_field_definitions",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    entityType: text("entity_type").notNull().default("product"),
+    fieldKey: text("field_key").notNull(),
+    label: text("label").notNull(),
+    description: text("description").notNull().default(""),
+    fieldType: text("field_type").notNull(),
+    isRequired: integer("is_required", { mode: "boolean" }).notNull().default(false),
+    defaultValueJson: text("default_value_json"),
+    optionsJson: text("options_json").notNull().default("[]"),
+    validationRulesJson: text("validation_rules_json").notNull().default("{}"),
+    displayOrder: integer("display_order").notNull().default(0),
+    isPublic: integer("is_public", { mode: "boolean" }).notNull().default(true),
+    isFilterable: integer("is_filterable", { mode: "boolean" }).notNull().default(false),
+    isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+    createdAt: text("created_at").notNull().default(nowIso),
+    updatedAt: text("updated_at").notNull().default(nowIso),
+  },
+  (t) => [
+    uniqueIndex("uq_custom_field_defs_tenant_entity_key").on(
+      t.tenantId,
+      t.entityType,
+      t.fieldKey
+    ),
+    index("idx_custom_field_defs_tenant_active_order").on(
+      t.tenantId,
+      t.entityType,
+      t.isActive,
+      t.displayOrder
+    ),
+  ]
+);
+
+/**
+ * 35. custom_field_values — Typed entity values for tenant custom fields
+ */
+export const customFieldValues = sqliteTable(
+  "custom_field_values",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    fieldDefinitionId: text("field_definition_id")
+      .notNull()
+      .references(() => customFieldDefinitions.id, { onDelete: "cascade" }),
+    entityType: text("entity_type").notNull().default("product"),
+    entityId: text("entity_id").notNull(),
+    textValue: text("text_value"),
+    numberValue: real("number_value"),
+    booleanValue: integer("boolean_value", { mode: "boolean" }),
+    jsonValue: text("json_value"),
+    createdAt: text("created_at").notNull().default(nowIso),
+    updatedAt: text("updated_at").notNull().default(nowIso),
+  },
+  (t) => [
+    uniqueIndex("uq_custom_field_values_def_entity").on(
+      t.tenantId,
+      t.fieldDefinitionId,
+      t.entityId
+    ),
+    index("idx_custom_field_values_tenant_entity").on(
+      t.tenantId,
+      t.entityType,
+      t.entityId
+    ),
+    index("idx_custom_field_values_filter_text").on(
+      t.tenantId,
+      t.fieldDefinitionId,
+      t.textValue
+    ),
+    index("idx_custom_field_values_filter_bool").on(
+      t.tenantId,
+      t.fieldDefinitionId,
+      t.booleanValue
+    ),
+  ]
+);
+
+export type ExtensionRegistryRow = typeof extensionRegistry.$inferSelect;
+export type TenantExtensionRow = typeof tenantExtensions.$inferSelect;
+export type CustomFieldDefinitionRow = typeof customFieldDefinitions.$inferSelect;
+export type CustomFieldValueRow = typeof customFieldValues.$inferSelect;
 
 export type PackageRow = typeof packages.$inferSelect;
 export type PackageFeatureRow = typeof packageFeatures.$inferSelect;

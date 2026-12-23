@@ -5,6 +5,7 @@ export type SuperAdminTab =
   | "domains"
   | "packages"
   | "features"
+  | "extensions"
   | "media"
   | "subscriptions"
   | "payments"

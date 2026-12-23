@@ -18,6 +18,22 @@ import {
 } from "@/lib/storefront/variant-selection";
 import type { Product, ProductColorSwatch } from "@/types";
 
+function isLightHexColor(hex: string): boolean {
+  const cleaned = hex.trim().replace(/^#/, "");
+  const full =
+    cleaned.length === 3
+      ? cleaned
+          .split("")
+          .map((ch) => ch + ch)
+          .join("")
+      : cleaned;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return false;
+  const r = Number.parseInt(full.slice(0, 2), 16);
+  const g = Number.parseInt(full.slice(2, 4), 16);
+  const b = Number.parseInt(full.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 > 180;
+}
+
 export function ProductDetailClient({ product }: { product: Product }) {
   const { addToCart, isInWishlist, toggleWishlist, isHydrated } = useStore();
   const { brand } = useBrand();
@@ -261,34 +277,33 @@ export function ProductDetailClient({ product }: { product: Product }) {
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-3">
                     {product.colors.map((color) => {
-                      const isSelected = selectedColor.name === color.name;
-                      const thumb = resolveColorGalleryImages(product, color, null, "")[0];
+                      const isSelected =
+                        selectedColor.name.trim().toLowerCase() === color.name.trim().toLowerCase();
+                      const isLight = isLightHexColor(color.hex);
                       return (
                         <button
                           key={color.name}
                           type="button"
                           onClick={() => handleSelectColor(color)}
                           aria-label={`Select colour ${color.name}`}
+                          aria-pressed={isSelected}
                           title={color.name}
                           className={cn(
-                            "relative flex cursor-pointer items-center justify-center overflow-hidden border transition-all",
-                            thumb ? "h-12 w-10 rounded-xs" : "h-8 w-8 rounded-full",
+                            "relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition-all",
                             isSelected
                               ? "border-burgundy ring-burgundy/30 ring-2 ring-offset-2"
-                              : "border-charcoal/25"
+                              : "border-charcoal/25 hover:border-burgundy/60"
                           )}
-                          style={!thumb ? { backgroundColor: color.hex } : undefined}
+                          style={{ backgroundColor: color.hex }}
                         >
-                          {thumb ? (
-                            <Image
-                              src={thumb}
-                              alt={color.name}
-                              fill
-                              sizes="40px"
-                              className="object-cover object-top"
+                          {isSelected ? (
+                            <Check
+                              className={cn(
+                                "h-4 w-4",
+                                isLight ? "text-charcoal" : "text-white drop-shadow"
+                              )}
                             />
                           ) : null}
-                          {isSelected ? <Check className="relative z-10 h-4 w-4 text-white drop-shadow" /> : null}
                         </button>
                       );
                     })}
@@ -479,6 +494,32 @@ export function ProductDetailClient({ product }: { product: Product }) {
                         ) : null}
                         {product.deliveryNote ? <p className="mt-0.5">{product.deliveryNote}</p> : null}
                       </div>
+                    </div>
+                  ) : null}
+
+                  {product.publicCustomFields && product.publicCustomFields.length > 0 ? (
+                    <div className="border-gold/15 border-t pt-4">
+                      <h2 className="text-charcoal text-[11px] font-semibold tracking-[0.2em] uppercase">
+                        Additional Product Details
+                      </h2>
+                      <dl className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {product.publicCustomFields.map((cf) => (
+                          <div key={cf.fieldKey} className="border-gold/20 rounded border bg-white/60 px-3 py-2">
+                            <dt className="text-[10px] font-semibold tracking-[0.14em] text-muted-text uppercase">
+                              {cf.label}
+                            </dt>
+                            <dd className="text-charcoal mt-0.5 text-xs font-medium">
+                              {Array.isArray(cf.value)
+                                ? cf.value.join(", ")
+                                : typeof cf.value === "boolean"
+                                  ? cf.value
+                                    ? "Yes"
+                                    : "No"
+                                  : String(cf.value)}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
                     </div>
                   ) : null}
                 </div>

@@ -4,9 +4,9 @@ import { isProductionMode } from "@/config/app.config";
 import { AdminDemoDashboard } from "@/components/shared/demo/AdminDemoDashboard";
 
 export const metadata: Metadata = {
-  title: "Admin Dashboard Preview (Advanced Demo)",
+  title: "Admin Dashboard Preview (Premium Demo)",
   description:
-    "Interactive Advanced package demonstration showing product, category, inventory, order, customer, and analytics modules with simulated sample data.",
+    "Interactive Premium package demonstration showing product, category, inventory, order, customer, and analytics modules with simulated sample data.",
   robots: { index: false, follow: false },
 };
 

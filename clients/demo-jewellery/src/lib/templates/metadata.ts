@@ -28,9 +28,9 @@ export const VALID_OVERRIDE_SLOTS = new Set<TemplateOverrideSlot>([
 ]);
 
 const PACKAGE_RANK: Record<PackageType, number> = {
-  basic: 1,
-  premium: 2,
-  advanced: 3,
+  starter: 1,
+  business: 2,
+  premium: 3,
 };
 
 /**
@@ -46,7 +46,7 @@ export const TEMPLATE_METADATA_REGISTRY: Record<string, TemplateMetadataEntry> =
     defaultThemeId: "burgundy-gold",
     supportedBusinessModes: ["catalogue_only", "catalogue_whatsapp", "ecommerce"],
     supportedLocales: ["en"],
-    minPackage: "basic",
+    minPackage: "starter",
     supportedOverrideSlots: ["Hero", "Header", "Footer", "ProductCard", "ProductDetailLayout"],
     defaultVersion: "1.0.0",
     versions: {
@@ -66,7 +66,7 @@ export const TEMPLATE_METADATA_REGISTRY: Record<string, TemplateMetadataEntry> =
     defaultThemeId: "burgundy-gold",
     supportedBusinessModes: ["catalogue_only", "catalogue_whatsapp", "ecommerce"],
     supportedLocales: ["en"],
-    minPackage: "premium",
+    minPackage: "business",
     supportedOverrideSlots: [
       "Hero",
       "Header",
@@ -100,7 +100,7 @@ export const TEMPLATE_METADATA_REGISTRY: Record<string, TemplateMetadataEntry> =
     defaultThemeId: "royal-maharashtrian",
     supportedBusinessModes: ["catalogue_only", "catalogue_whatsapp", "ecommerce"],
     supportedLocales: ["en", "mr", "hi"],
-    minPackage: "basic",
+    minPackage: "starter",
     supportedOverrideSlots: [
       "Hero",
       "Header",
@@ -278,7 +278,7 @@ export function selectDefaultReusableTemplateId(params: {
     return pickReusable("fashion-couture") ?? "fashion-couture";
   }
 
-  if (params.packageType === "basic") {
+  if (params.packageType === "starter") {
     return pickReusable("basic-essential") ?? "basic-essential";
   }
 

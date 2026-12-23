@@ -11,7 +11,7 @@ import { OverrideSlotRenderer } from "@/lib/templates/component-registry";
 import { buildProductHref } from "@/lib/routing/storefront-routes";
 import { DEFAULT_FALLBACK_IMAGE, type RuntimeProduct } from "@/lib/storefront/public-api";
 import {
-  resolveColorGalleryImages,
+  resolveListingCardImages,
   resolveProductPriceDisplay,
   resolveProductVariantState,
 } from "@/lib/storefront/variant-selection";
@@ -32,6 +32,7 @@ export function ProductCard({ product, showNewBadge = false, index = 0 }: Produc
   const [selectedColor, setSelectedColor] = useState<ProductColorSwatch | null>(
     product.colors[0] ?? null
   );
+  const [hasExplicitColorChoice, setHasExplicitColorChoice] = useState(false);
   const prefersReduced = useReducedMotion();
 
   const canCart = hasFeature("shoppingCart");
@@ -53,9 +54,9 @@ export function ProductCard({ product, showNewBadge = false, index = 0 }: Produc
     resolveProductPriceDisplay(product, matchedVariant);
 
   const wishlisted = isHydrated && canWishlist && isInWishlist(product.id);
-  const displayImages = resolveColorGalleryImages(
+  const displayImages = resolveListingCardImages(
     product,
-    selectedColor,
+    hasExplicitColorChoice ? selectedColor : null,
     matchedVariant,
     DEFAULT_FALLBACK_IMAGE
   );
@@ -348,7 +349,10 @@ export function ProductCard({ product, showNewBadge = false, index = 0 }: Produc
                       <button
                         key={color.name}
                         type="button"
-                        onClick={() => setSelectedColor(color)}
+                        onClick={() => {
+                          setHasExplicitColorChoice(true);
+                          setSelectedColor(color);
+                        }}
                         aria-label={`Select ${color.name} colour for ${product.name}`}
                         title={color.name}
                         className={cn(

@@ -21,7 +21,7 @@ const TENANT_MAP: Record<string, TenantLookupOutcome> = {
     tenant: {
       tenantId: "ten_vastra",
       tenantSlug: "vastraudyog",
-      packageId: "premium",
+      packageId: "business",
       hostname: "vastraudyog.localhost",
     },
   },
@@ -30,7 +30,7 @@ const TENANT_MAP: Record<string, TenantLookupOutcome> = {
     tenant: {
       tenantId: "ten_two",
       tenantSlug: "tenant2",
-      packageId: "basic",
+      packageId: "starter",
       hostname: "tenant2.localhost",
     },
   },

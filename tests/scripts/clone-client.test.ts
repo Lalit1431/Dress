@@ -92,14 +92,14 @@ function createSyntheticHarness(options: {
   prodDb
     .prepare(
       `INSERT INTO tenants (id, slug, business_name, industry_type, package_id, status, business_mode, default_locale, supported_locales_json, dev_status)
-       VALUES (?, ?, ?, 'clothing', 'premium', 'active', 'ecommerce', 'en', '["en","mr"]', 'live')`
+       VALUES (?, ?, ?, 'clothing', 'business', 'active', 'ecommerce', 'en', '["en","mr"]', 'live')`
     )
     .run(prodTenantId, "sai-collection", "Sai Collection");
 
   prodDb
     .prepare(
       `INSERT INTO tenants (id, slug, business_name, industry_type, package_id, status)
-       VALUES (?, ?, ?, 'jewellery', 'basic', 'active')`
+       VALUES (?, ?, ?, 'jewellery', 'starter', 'active')`
     )
     .run(otherTenantId, "other-store", "Other Store");
 
@@ -156,7 +156,7 @@ function createSyntheticHarness(options: {
   prodDb
     .prepare(
       `INSERT INTO subscriptions (id, tenant_id, package_id, status, setup_fee_paid_inr, monthly_fee_inr)
-       VALUES (?, ?, 'premium', 'active', 22000, 1000)`
+       VALUES (?, ?, 'business', 'active', 22000, 1000)`
     )
     .run("sub_sai01", prodTenantId);
 
@@ -319,7 +319,7 @@ function createSyntheticHarness(options: {
       const sqlContent = fs.readFileSync(sqlFilePath, "utf8");
       if (options.failSqlExec) {
         // Re-open or inject failure mid-execution AFTER partial mutation if testing rollback
-        localDb.exec("INSERT INTO tenants (id, slug, business_name, package_id) VALUES ('ten_partial_corrupt', 'partial', 'Partial', 'basic');");
+        localDb.exec("INSERT INTO tenants (id, slug, business_name, package_id) VALUES ('ten_partial_corrupt', 'partial', 'Partial', 'starter');");
         throw new Error("Simulated SQLite import failure during transaction.");
       }
       localDb.exec(sqlContent);
@@ -545,11 +545,11 @@ describe("Production-to-Local Client Clone Utility — Security & Verification S
     const h = createSyntheticHarness();
     try {
       h.localDb
-        .prepare("UPDATE packages SET max_products = 999 WHERE id = 'premium'")
+        .prepare("UPDATE packages SET max_products = 999 WHERE id = 'business'")
         .run();
       await assert.rejects(
         () => runClientClone(["--tenant=sai-collection"], h.deps),
-        /Shared package "premium" quota mismatch/i
+        /Shared package "business" quota mismatch/i
       );
     } finally {
       h.cleanup();
@@ -763,6 +763,60 @@ describe("Production-to-Local Client Clone Utility — Security & Verification S
       assert.equal(countInBackup.c, 0);
     } finally {
       hSuccess.cleanup();
+    }
+  });
+
+  it("22: --include-extensions clones tenant_extensions and custom fields, redacts secrets, and disables missing destination extensions", async () => {
+    const h = createSyntheticHarness();
+    try {
+      // Seed extension registry, tenant_extensions (with a secret config key + an unknown extension), custom_field_definitions, and custom_field_values in prodDb
+      h.prodDb.prepare(
+        `INSERT OR IGNORE INTO extension_registry (key, name, version, global_status) VALUES ('unknown-prod-ext', 'Unknown Prod Ext', '1.0.0', 'active')`
+      ).run();
+      h.prodDb.prepare(
+        `INSERT INTO tenant_extensions (id, tenant_id, extension_key, is_enabled, config_json, config_version, notes)
+         VALUES ('te_1', 'ten_saiProd001', 'custom-product-fields', 1, ?, 1, 'Enabled')`
+      ).run(JSON.stringify({ maxFieldsPerProduct: 15, apiSecret: "prod_super_secret_123" }));
+      h.prodDb.prepare(
+        `INSERT INTO tenant_extensions (id, tenant_id, extension_key, is_enabled, config_json, config_version, notes)
+         VALUES ('te_2', 'ten_saiProd001', 'unknown-prod-ext', 1, '{}', 1, 'Not in local registry')`
+      ).run();
+      h.prodDb.prepare(
+        `INSERT INTO custom_field_definitions (id, tenant_id, entity_type, field_key, label, description, field_type, is_required, options_json, validation_rules_json, display_order, is_public, is_filterable, is_active)
+         VALUES ('cfd_1', 'ten_saiProd001', 'product', 'fabric_origin', 'Fabric Origin', '', 'single_select', 0, '["Banaras","Paithani"]', '{}', 1, 1, 1, 1)`
+      ).run();
+      h.prodDb.prepare(
+        `INSERT INTO custom_field_values (id, tenant_id, field_definition_id, entity_type, entity_id, text_value)
+         VALUES ('cfv_1', 'ten_saiProd001', 'cfd_1', 'product', 'prod_sai_1', 'Banaras')`
+      ).run();
+
+      await runClientClone(["--tenant=sai-collection", "--include-catalogue", "--include-extensions"], h.deps);
+
+      const te1 = h.localDb
+        .prepare("SELECT is_enabled, config_json FROM tenant_extensions WHERE id = 'te_1'")
+        .get() as { is_enabled: number; config_json: string } | undefined;
+      assert.ok(te1);
+      assert.equal(te1.is_enabled, 1);
+      const parsedCfg = JSON.parse(te1.config_json) as Record<string, unknown>;
+      assert.equal(parsedCfg.maxFieldsPerProduct, 15);
+      assert.equal("apiSecret" in parsedCfg, false);
+
+      const te2 = h.localDb
+        .prepare("SELECT is_enabled FROM tenant_extensions WHERE id = 'te_2'")
+        .get() as { is_enabled: number } | undefined;
+      assert.equal(te2, undefined);
+
+      const cfd = h.localDb
+        .prepare("SELECT field_key FROM custom_field_definitions WHERE id = 'cfd_1'")
+        .get() as { field_key: string } | undefined;
+      assert.equal(cfd?.field_key, "fabric_origin");
+
+      const cfv = h.localDb
+        .prepare("SELECT text_value FROM custom_field_values WHERE id = 'cfv_1'")
+        .get() as { text_value: string } | undefined;
+      assert.equal(cfv?.text_value, "Banaras");
+    } finally {
+      h.cleanup();
     }
   });
 });

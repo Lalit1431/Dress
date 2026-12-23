@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   Link as LinkIcon,
   Package,
+  Puzzle,
   Repeat,
   ScrollText,
   Settings,
@@ -53,6 +54,7 @@ export const SIDEBAR_NAV_GROUPS: Array<{
     items: [
       { id: "packages", groupKey: "platform", icon: Package },
       { id: "features", groupKey: "platform", icon: SlidersHorizontal },
+      { id: "extensions", groupKey: "platform", icon: Puzzle },
       { id: "media", groupKey: "platform", icon: ImageIcon },
     ],
   },

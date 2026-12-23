@@ -107,6 +107,22 @@ export function isPrivateAgencyDocumentKey(r2Key: string): boolean {
   return parts[0] === "tenants" && parts[2] === "agency-docs";
 }
 
+const PRIVATE_TENANT_KEY_PREFIXES = new Set([
+  "agency-docs",
+  "business-documents",
+  "customers",
+  "orders",
+  "extensions",
+  "imports",
+  "exports",
+  "temporary",
+]);
+
+export function isPrivateTenantMediaKey(r2Key: string): boolean {
+  const parts = r2Key.split("/");
+  return parts[0] === "tenants" && PRIVATE_TENANT_KEY_PREFIXES.has(parts[2] ?? "");
+}
+
 export function buildPrivateAgencyDocumentKey(params: {
   tenantId: string;
   docKind: string;
@@ -984,8 +1000,18 @@ export async function readPublicStorefrontMediaObject(params: {
     targetTenantId = decision.tenantContext.tenantId;
   }
 
-  if (!assertTenantOwnedR2Key(targetTenantId, params.r2Key) || isPrivateAgencyDocumentKey(params.r2Key)) {
+  if (!assertTenantOwnedR2Key(targetTenantId, params.r2Key) || isPrivateTenantMediaKey(params.r2Key)) {
     return { status: 403 as const, error: "Private or cross-tenant public media access denied.", object: null };
+  }
+
+  const [ledgerRow] = await params.db
+    .select({ visibility: tenantMediaObjects.visibility, bucketId: tenantMediaObjects.bucketId, status: tenantMediaObjects.status })
+    .from(tenantMediaObjects)
+    .where(and(eq(tenantMediaObjects.tenantId, targetTenantId), eq(tenantMediaObjects.r2Key, params.r2Key)))
+    .limit(1);
+
+  if (ledgerRow && (ledgerRow.visibility === "private" || ledgerRow.bucketId === "private")) {
+    return { status: 403 as const, error: "Private files cannot be served via public storefront endpoints.", object: null };
   }
 
   const subCheck = await assertActiveStorefrontSubscription(params.db, targetTenantId);

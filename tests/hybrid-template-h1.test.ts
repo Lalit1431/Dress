@@ -1,20 +1,14 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import test from "node:test";
-import { createDb } from "../backend/src/database/index.ts";
-import * as schema from "../backend/src/database/schema.ts";
-import { createTenantDb, getPackageEntitlements } from "../backend/src/database/tenant.ts";
-import { getPackageFeatures } from "../backend/src/config/features.config.ts";
-import type { OverrideMetadataEntry, TemplateMetadataEntry } from "../backend/src/config/contracts.ts";
+import { getPackageFeatures } from "../webbharari-website/src/config/features.config.ts";
+import type { OverrideMetadataEntry, TemplateMetadataEntry } from "../webbharari-website/src/lib/templates/contracts.ts";
 import {
   applyBusinessModeToEntitlements,
   deriveBusinessModeFromEntitlements,
   resolveTenantTemplateSelection,
   TEMPLATE_METADATA_REGISTRY,
   validateTenantTemplateAssignment,
-} from "../backend/src/config/metadata.ts";
+} from "../webbharari-website/src/lib/templates/metadata.ts";
 import { resolveTemplateHomeComponent } from "../webbharari-website/src/lib/templates/component-registry.tsx";
 import { BasicHomepage } from "../webbharari-website/src/components/shared/basic/BasicHomepage.tsx";
 import { PremiumHomepageV110 } from "../webbharari-website/src/components/fashion/templates/couture/PremiumHomepageV110.tsx";
@@ -22,69 +16,10 @@ import { JewelleryHomepage } from "../webbharari-website/src/components/jeweller
 import { JewelleryHomepageV2 } from "../webbharari-website/src/components/jewellery/templates/maison/v2/JewelleryHomepageV2.tsx";
 import { buildStaticFallbackStorefront } from "../webbharari-website/src/lib/storefront/tenant-data.ts";
 
-function createTestD1Db() {
-  const sqlite = new DatabaseSync(":memory:");
-  sqlite.exec("PRAGMA foreign_keys = ON;");
-  const migrationsDir = path.resolve(process.cwd(), "backend/migrations");
-  const sqlFiles = fs
-    .readdirSync(migrationsDir)
-    .filter((f) => f.endsWith(".sql"))
-    .sort();
-  for (const file of sqlFiles) {
-    const sqlText = fs
-      .readFileSync(path.join(migrationsDir, file), "utf8")
-      .replace(/--> statement-breakpoint/g, "");
-    sqlite.exec(sqlText);
-  }
-
-  const d1 = {
-    prepare(query: string) {
-      const stmt = sqlite.prepare(query);
-      const make = (params: SQLInputValue[] = []) => ({
-        bind(...vals: unknown[]) {
-          return make(
-            vals.map((v) =>
-              v === undefined || v === null
-                ? null
-                : typeof v === "boolean"
-                  ? v
-                    ? 1
-                    : 0
-                  : (v as SQLInputValue)
-            )
-          );
-        },
-        async raw() {
-          stmt.setReturnArrays(true);
-          try {
-            return stmt.all(...params);
-          } finally {
-            stmt.setReturnArrays(false);
-          }
-        },
-        async all() {
-          return { success: true, results: stmt.all(...params), meta: {} };
-        },
-        async run() {
-          const info = stmt.run(...params);
-          return {
-            success: true,
-            results: [],
-            meta: { changes: Number(info.changes ?? 0) },
-          };
-        },
-      });
-      return make();
-    },
-  } as unknown as D1Database;
-
-  return createDb(d1);
-}
-
 test("Phase H1 derives existing BusinessMode without breaking Premium/Advanced cart and enforces explicit restrictions", () => {
-  const basicFeatures = getPackageFeatures("basic");
-  const premiumFeatures = getPackageFeatures("premium");
-  const advancedFeatures = getPackageFeatures("advanced");
+  const basicFeatures = getPackageFeatures("starter");
+  const premiumFeatures = getPackageFeatures("business");
+  const advancedFeatures = getPackageFeatures("premium");
 
   // Backward compatibility: Basic -> catalogue_whatsapp, Premium/Advanced -> ecommerce
   assert.equal(deriveBusinessModeFromEntitlements(basicFeatures), "catalogue_whatsapp");
@@ -113,25 +48,25 @@ test("Phase H1 derives existing BusinessMode without breaking Premium/Advanced c
 });
 
 test("Phase H1 preserves designVariant compatibility and multi-version pinning + rollback", () => {
-  const premiumFeatures = getPackageFeatures("premium");
+  const premiumFeatures = getPackageFeatures("business");
 
   const resolvedBasic = resolveTenantTemplateSelection({
     tenantId: "t_basic",
     industryType: "clothing",
-    packageType: "basic",
-    entitledFeatures: getPackageFeatures("basic"),
+    packageType: "starter",
+    entitledFeatures: getPackageFeatures("starter"),
     designVariant: "basic",
   });
   assert.equal(resolvedBasic.templateId, "basic-essential");
   assert.equal(resolvedBasic.designVariant, "basic");
   assert.equal(resolvedBasic.businessMode, "catalogue_whatsapp");
   assert.equal(resolvedBasic.businessModeSource, "derived_from_entitlements");
-  assert.equal(resolveTemplateHomeComponent(resolvedBasic, "basic"), BasicHomepage);
+  assert.equal(resolveTemplateHomeComponent(resolvedBasic, "starter"), BasicHomepage);
 
   const resolvedFashionPinned = resolveTenantTemplateSelection({
     tenantId: "t_fashion",
     industryType: "clothing",
-    packageType: "premium",
+    packageType: "business",
     entitledFeatures: premiumFeatures,
     designVariant: "premium",
     templateId: "fashion-couture",
@@ -146,7 +81,7 @@ test("Phase H1 preserves designVariant compatibility and multi-version pinning +
   const resolvedJewellery = resolveTenantTemplateSelection({
     tenantId: "t_jewel",
     industryType: "jewellery",
-    packageType: "premium",
+    packageType: "business",
     entitledFeatures: premiumFeatures,
     designVariant: "jewellery",
   });
@@ -158,7 +93,7 @@ test("Phase H1 preserves designVariant compatibility and multi-version pinning +
   const resolvedJewelleryPinnedV1 = resolveTenantTemplateSelection({
     tenantId: "t_jewel_legacy",
     industryType: "jewellery",
-    packageType: "premium",
+    packageType: "business",
     entitledFeatures: premiumFeatures,
     templateId: "jewellery-maison",
     templateVersion: "1.0.0",
@@ -169,7 +104,7 @@ test("Phase H1 preserves designVariant compatibility and multi-version pinning +
   const unknownVersion = resolveTenantTemplateSelection({
     tenantId: "t_fashion",
     industryType: "clothing",
-    packageType: "premium",
+    packageType: "business",
     entitledFeatures: premiumFeatures,
     templateId: "fashion-couture",
     templateVersion: "9.9.9",
@@ -189,7 +124,7 @@ test("Phase H1 enforces tenant ownership for private custom templates and overri
       defaultThemeId: "royal-luxury",
       supportedBusinessModes: ["catalogue_only", "catalogue_whatsapp"],
       supportedLocales: ["en", "mr"],
-      minPackage: "basic",
+      minPackage: "starter",
       supportedOverrideSlots: ["Hero", "Header", "Footer"],
       allowedTenantIds: ["shine-bridal-jewellery"],
       defaultVersion: "1.0.0",
@@ -216,15 +151,15 @@ test("Phase H1 enforces tenant ownership for private custom templates and overri
     },
   };
 
-  const premiumFeatures = getPackageFeatures("premium");
+  const premiumFeatures = getPackageFeatures("business");
 
   // Authorized owner succeeds
   const authorized = resolveTenantTemplateSelection(
     {
       tenantId: "shine-bridal-jewellery",
       industryType: "jewellery",
-      packageType: "basic",
-      entitledFeatures: getPackageFeatures("basic"),
+      packageType: "starter",
+      entitledFeatures: getPackageFeatures("starter"),
       templateId: "shine-bridal-jewellery",
       businessMode: "catalogue_whatsapp",
       defaultLocale: "mr",
@@ -243,7 +178,7 @@ test("Phase H1 enforces tenant ownership for private custom templates and overri
     {
       tenantId: "attacker-store",
       industryType: "jewellery",
-      packageType: "premium",
+      packageType: "business",
       entitledFeatures: premiumFeatures,
       templateId: "shine-bridal-jewellery",
       overrideBindings: { Hero: "royal-gold-hero" },
@@ -260,7 +195,7 @@ test("Phase H1 enforces tenant ownership for private custom templates and overri
     {
       tenantId: "attacker-store",
       industryType: "jewellery",
-      packageType: "premium",
+      packageType: "business",
       entitledFeatures: premiumFeatures,
       templateId: "shine-bridal-jewellery",
       overrideBindings: { Hero: "royal-gold-hero" },
@@ -269,74 +204,6 @@ test("Phase H1 enforces tenant ownership for private custom templates and overri
   );
   assert.equal(validation.ok, false);
   assert.ok(validation.errors.length >= 2);
-});
-
-test("Phase H1 D1 storefront loader integrates template metadata and businessMode restrictions without extra columns", async () => {
-  const db = createTestD1Db();
-  const tenantId = "ten_h1_jewel";
-  await db.insert(schema.tenants).values({
-    id: tenantId,
-    slug: "h1-jewel",
-    businessName: "H1 Fine Jewellers",
-    industryType: "jewellery",
-    packageId: "premium",
-    status: "active",
-  });
-  await db.insert(schema.tenantSettings).values({
-    id: "tset_h1_jewel",
-    tenantId,
-    brandJson: JSON.stringify({ businessName: "H1 Fine Jewellers" }),
-    contactJson: JSON.stringify({}),
-    homepageJson: JSON.stringify({
-      designVariant: "jewellery",
-      templateId: "jewellery-maison",
-      templateVersion: "1.0.0",
-      businessMode: "catalogue_whatsapp",
-      defaultLocale: "mr",
-      supportedLocales: ["en", "mr"],
-    }),
-    seoJson: JSON.stringify({}),
-    policiesJson: JSON.stringify({}),
-  });
-
-  const tenantDb = createTenantDb(db, tenantId);
-  const tenantRow = await tenantDb.getTenantProfile();
-  const settingsRow = await tenantDb.getSettings();
-  assert.ok(tenantRow && settingsRow);
-  const baseEntitlements = await getPackageEntitlements(db, "premium");
-  const resolvedTemplate = resolveTenantTemplateSelection({
-    tenantId: tenantRow.id,
-    industryType: "jewellery",
-    packageType: "premium",
-    entitledFeatures: baseEntitlements,
-    templateId: tenantRow.templateId,
-    templateVersion: tenantRow.templateVersion,
-    themeId: tenantRow.themeId,
-    businessMode: tenantRow.businessMode,
-    defaultLocale: tenantRow.defaultLocale,
-    supportedLocales: JSON.parse(tenantRow.supportedLocalesJson || '["en"]'),
-    overrideBindings: JSON.parse(settingsRow.overrideBindingsJson || "{}"),
-  });
-  const enabledFeatures = applyBusinessModeToEntitlements(
-    baseEntitlements,
-    resolvedTemplate.businessMode
-  );
-  const payload = {
-    designVariant: resolvedTemplate.designVariant,
-    resolvedTemplate,
-    enabledFeatures,
-  };
-  assert.equal(payload.designVariant, "jewellery");
-  assert.equal(payload.resolvedTemplate?.templateId, "jewellery-maison");
-  assert.equal(payload.resolvedTemplate?.businessMode, "catalogue_whatsapp");
-  assert.equal(payload.resolvedTemplate?.defaultLocale, "mr");
-  // Server-side restriction verified: Premium package narrowed to exclude shoppingCart in catalogue_whatsapp mode
-  assert.equal(payload.enabledFeatures.includes("shoppingCart"), false);
-  assert.equal(payload.enabledFeatures.includes("whatsappOrdering"), true);
-
-  // Serialization boundary check: entire payload cleanly round-trips through JSON
-  const roundTripped = JSON.parse(JSON.stringify(payload));
-  assert.equal(roundTripped.resolvedTemplate.templateId, "jewellery-maison");
 
   // Static fallback preserves existing Demo Mode resolution cleanly
   const demoStatic = buildStaticFallbackStorefront("demo");

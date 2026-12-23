@@ -273,7 +273,7 @@ export function buildStaticFallbackStorefront(
     entitledFeatures: baseEntitlements,
     designVariant:
       hp.designVariant ??
-      (packageType === "basic" ? "basic" : "premium"),
+      (packageType === "starter" ? "basic" : "premium"),
     templateId: hp.templateId,
     templateVersion: hp.templateVersion,
     themeId: hp.themeId,

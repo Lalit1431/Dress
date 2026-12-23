@@ -246,7 +246,7 @@ export function AboutAgencySection() {
               </h3>
               <p className="text-[14px] leading-relaxed text-[var(--platform-text-secondary)]">
                 {isMr
-                  ? "Basic, Premium आणि Advanced पॅकेजेस — कोणतेही छुपे शुल्क नाही."
+                  ? "Starter, Business आणि Premium पॅकेजेस — कोणतेही छुपे शुल्क नाही."
                   : "Clear one-time setup and monthly care plans with zero hidden surprises."}
               </p>
             </article>

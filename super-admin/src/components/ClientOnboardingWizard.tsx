@@ -92,7 +92,7 @@ export function ClientOnboardingWizard({ onCancel, onSuccess }: WizardProps) {
   const [description, setDescription] = useState("");
 
   const [industryType, setIndustryType] = useState("clothing");
-  const [packageId, setPackageId] = useState("premium");
+  const [packageId, setPackageId] = useState("business");
 
   const [logoUrl, setLogoUrl] = useState("");
   const [defaultLocale, setDefaultLocale] = useState<"en" | "mr">("en");

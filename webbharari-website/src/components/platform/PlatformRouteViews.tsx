@@ -54,7 +54,7 @@ function TemplateDetailInner({ item }: { item: PlatformTemplateShowcaseItem }) {
   const featuresList = lang === "mr" ? item.featuresMr : item.features;
   const themeId =
     DETAIL_DEFAULT_THEME[item.id] ?? item.defaultThemePresetId ?? "burgundy-gold";
-  const highestTierPkg = PACKAGE_ORDER[PACKAGE_ORDER.length - 1] ?? "advanced";
+  const highestTierPkg = PACKAGE_ORDER[PACKAGE_ORDER.length - 1] ?? "premium";
   const embedSrc = item.demoPath
     ? `${item.demoPath}?embed=1&pkg=${highestTierPkg}&theme=${encodeURIComponent(themeId)}`
     : null;
@@ -308,7 +308,7 @@ export function PlatformFeaturesView() {
 }
 
 export function PlatformPricingView() {
-  const [selectedPlan, setSelectedPlan] = useState<PackageType>("premium");
+  const [selectedPlan, setSelectedPlan] = useState<PackageType>("business");
   return (
     <PlatformShell>
       <PricingSection onSelectPlan={setSelectedPlan} />

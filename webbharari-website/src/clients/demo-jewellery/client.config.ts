@@ -9,7 +9,7 @@ import { demoJewelleryProducts } from "@/clients/demo-jewellery/products";
 export const demoJewelleryClientConfig: ClientConfig = {
   clientId: "shine-bridal-jewellery",
   domain: "shinebridaljewellery.example",
-  purchasedPackage: "premium",
+  purchasedPackage: "business",
   appMode: "production",
   brand: demoJewelleryBrand,
   categories: demoJewelleryCategories,

@@ -1,11 +1,32 @@
 "use client";
 
 let inMemoryCsrfToken = "";
+const unauthorizedListeners = new Set<() => void>();
+
+export function subscribeUnauthorized(listener: () => void): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+}
+
+function isAuthChallengeEndpoint(url: string): boolean {
+  return (
+    url.includes("/api/auth/login") ||
+    url.includes("/api/auth/forgot-password") ||
+    url.includes("/api/auth/reset-password") ||
+    url.includes("/api/auth/mfa")
+  );
+}
+
+function notifyUnauthorized(): void {
+  for (const listener of unauthorizedListeners) {
+    listener();
+  }
+}
 
 export function setInMemoryCsrfToken(token: string) {
-  if (token) {
-    inMemoryCsrfToken = token;
-  }
+  inMemoryCsrfToken = token;
 }
 
 export function getCsrfToken(): string {
@@ -84,6 +105,9 @@ export async function adminApiFetch<T = Record<string, unknown>>(
     const possibleCsrf = (data as { csrfToken?: unknown }).csrfToken;
     if (typeof possibleCsrf === "string" && possibleCsrf) {
       setInMemoryCsrfToken(possibleCsrf);
+    }
+    if (res.status === 401 && !isAuthChallengeEndpoint(url)) {
+      notifyUnauthorized();
     }
 
     return { status: res.status, ok: res.ok, data };

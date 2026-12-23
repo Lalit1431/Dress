@@ -365,7 +365,7 @@ export const PLATFORM_TRANSLATIONS: Record<PlatformLang, PlatformDictionary> = {
         {
           step: "02",
           title: "Pick a Plan",
-          desc: "Choose Basic, Premium, or Advanced based on your catalogue size, animations, and management tools.",
+          desc: "Choose Starter, Business, or Premium based on your catalogue size, animations, and management tools.",
         },
         {
           step: "03",
@@ -673,7 +673,7 @@ export const PLATFORM_TRANSLATIONS: Record<PlatformLang, PlatformDictionary> = {
         {
           step: "०२",
           title: "योग्य प्लॅन निवडा",
-          desc: "गरजेनुसार Basic, Premium किंवा Advanced पॅकेजची निवड करा.",
+          desc: "गरजेनुसार Starter, Business किंवा Premium पॅकेजची निवड करा.",
         },
         {
           step: "०३",

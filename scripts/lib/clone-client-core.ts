@@ -47,6 +47,7 @@ export interface CliOptions {
   dryRun: boolean;
   includeCatalogue: boolean;
   includeMedia: boolean;
+  includeExtensions?: boolean;
   autoConfirm: boolean;
   promptOwnerPassword: boolean;
   envName?: string;
@@ -401,6 +402,7 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
   let dryRun = false;
   let includeCatalogue = false;
   let includeMedia = false;
+  let includeExtensions = false;
   let autoConfirm = false;
   let promptOwnerPassword = false;
   let envName: string | undefined;
@@ -417,6 +419,10 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
     }
     if (arg === "--include-media") {
       includeMedia = true;
+      continue;
+    }
+    if (arg === "--include-extensions") {
+      includeExtensions = true;
       continue;
     }
     if (arg === "--yes" || arg === "--confirm") {
@@ -480,6 +486,7 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
     dryRun,
     includeCatalogue,
     includeMedia,
+    includeExtensions,
     autoConfirm,
     promptOwnerPassword,
     envName,
@@ -885,7 +892,17 @@ export function assertSafeTenantR2Key(tenantId: string, candidate: unknown): str
   if (parts[0] !== "tenants" || parts[1] !== tenantId || !parts[2]) {
     return null;
   }
-  if (parts[2] === "agency-docs") {
+  const privateClonePrefixes = new Set([
+    "agency-docs",
+    "business-documents",
+    "customers",
+    "orders",
+    "extensions",
+    "imports",
+    "exports",
+    "temporary",
+  ]);
+  if (privateClonePrefixes.has(parts[2] ?? "")) {
     return null;
   }
   return extractedKey;
@@ -1211,6 +1228,49 @@ export async function runClientClone(
   let prodProducts: ProductRecord[] = [];
   let prodImages: ProductImageRecord[] = [];
   let prodInventory: InventoryRecord[] = [];
+  let prodExtensions: Array<{
+    id: string;
+    tenant_id: string;
+    extension_key: string;
+    is_enabled: number;
+    config_json: string;
+    config_version: number;
+    notes: string;
+    assigned_at: string;
+    updated_at: string;
+  }> = [];
+  let prodFieldDefs: Array<{
+    id: string;
+    tenant_id: string;
+    entity_type: string;
+    field_key: string;
+    label: string;
+    description: string;
+    field_type: string;
+    is_required: number;
+    default_value_json: string | null;
+    options_json: string;
+    validation_rules_json: string;
+    display_order: number;
+    is_public: number;
+    is_filterable: number;
+    is_active: number;
+    created_at: string;
+    updated_at: string;
+  }> = [];
+  let prodFieldValues: Array<{
+    id: string;
+    tenant_id: string;
+    field_definition_id: string;
+    entity_type: string;
+    entity_id: string;
+    text_value: string | null;
+    number_value: number | null;
+    boolean_value: number | null;
+    json_value: string | null;
+    created_at: string;
+    updated_at: string;
+  }> = [];
 
   if (opts.includeCatalogue) {
     prodCategories = executor.queryD1Json<CategoryRecord>({
@@ -1243,6 +1303,32 @@ export async function runClientClone(
     });
   }
 
+  if (opts.includeExtensions) {
+    prodExtensions = executor.queryD1Json({
+      target: "remote",
+      sql: `SELECT id, tenant_id, extension_key, is_enabled, config_json, config_version, notes, assigned_at, updated_at FROM tenant_extensions WHERE tenant_id = ${tenantIdSql}`,
+      envName: opts.envName,
+      persistDir: localPersistDir,
+      remoteToken,
+    });
+    prodFieldDefs = executor.queryD1Json({
+      target: "remote",
+      sql: `SELECT id, tenant_id, entity_type, field_key, label, description, field_type, is_required, default_value_json, options_json, validation_rules_json, display_order, is_public, is_filterable, is_active, created_at, updated_at FROM custom_field_definitions WHERE tenant_id = ${tenantIdSql}`,
+      envName: opts.envName,
+      persistDir: localPersistDir,
+      remoteToken,
+    });
+    if (opts.includeCatalogue) {
+      prodFieldValues = executor.queryD1Json({
+        target: "remote",
+        sql: `SELECT id, tenant_id, field_definition_id, entity_type, entity_id, text_value, number_value, boolean_value, json_value, created_at, updated_at FROM custom_field_values WHERE tenant_id = ${tenantIdSql}`,
+        envName: opts.envName,
+        persistDir: localPersistDir,
+        remoteToken,
+      });
+    }
+  }
+
   // Enforce strict tenant isolation on extracted rows (defend against misbehaving source filters)
   const crossTenantRows = [
     ...(prodSettings && prodSettings.tenant_id !== prodTenant.id ? ["tenant_settings"] : []),
@@ -1251,6 +1337,9 @@ export async function runClientClone(
     ...prodProducts.filter((p) => p.tenant_id !== prodTenant.id).map(() => "products"),
     ...prodImages.filter((i) => i.tenant_id !== prodTenant.id).map(() => "product_images"),
     ...prodInventory.filter((i) => i.tenant_id !== prodTenant.id).map(() => "inventory"),
+    ...prodExtensions.filter((e) => e.tenant_id !== prodTenant.id).map(() => "tenant_extensions"),
+    ...prodFieldDefs.filter((d) => d.tenant_id !== prodTenant.id).map(() => "custom_field_definitions"),
+    ...prodFieldValues.filter((v) => v.tenant_id !== prodTenant.id).map(() => "custom_field_values"),
   ];
   if (crossTenantRows.length > 0) {
     throw new Error(
@@ -1683,6 +1772,50 @@ export async function runClientClone(
       sqlLines.push(
         `INSERT INTO inventory (id, tenant_id, product_id, sku, size, color_name, color_id, color_hex, price_override_inr, original_price_override_inr, is_active, quantity, reserved_quantity, low_stock_threshold, updated_at) VALUES (${sqlVal(inv.id)}, ${sqlVal(inv.tenant_id)}, ${sqlVal(inv.product_id)}, ${sqlVal(inv.sku)}, ${sqlVal(inv.size)}, ${sqlVal(inv.color_name)}, ${sqlVal(inv.color_id ?? null)}, ${sqlVal(inv.color_hex ?? null)}, ${sqlVal(inv.price_override_inr ?? null)}, ${sqlVal(inv.original_price_override_inr ?? null)}, ${sqlVal(inv.is_active === false || inv.is_active === 0 ? 0 : 1)}, ${sqlVal(inv.quantity)}, 0, ${sqlVal(inv.low_stock_threshold)}, ${sqlVal(inv.updated_at)});`
       );
+    }
+
+    if (opts.includeExtensions && prodExtensions.length > 0) {
+      const localRegRows = executor.queryD1Json<{ key: string; global_status: string }>({
+        target: "local",
+        sql: "SELECT key, global_status FROM extension_registry;",
+        persistDir: localPersistDir,
+      });
+      const localRegMap = new Map(localRegRows.map((r) => [r.key, r.global_status]));
+
+      const sensitiveKeyPattern = /(secret|token|password|api_?key|private_?key|webhook|credential|auth)/i;
+      for (const ext of prodExtensions) {
+        const regStatus = localRegMap.get(ext.extension_key);
+        const safeConfig = (() => {
+          try {
+            const parsed = JSON.parse(ext.config_json) as Record<string, unknown>;
+            const cleaned: Record<string, unknown> = {};
+            for (const [k, v] of Object.entries(parsed)) {
+              if (!sensitiveKeyPattern.test(k)) cleaned[k] = v;
+            }
+            return JSON.stringify(cleaned);
+          } catch {
+            return "{}";
+          }
+        })();
+        // Disable cloned extension if missing or disabled in destination registry
+        const effectiveCloneEnabled =
+          regStatus && regStatus !== "disabled" ? (ext.is_enabled ? 1 : 0) : 0;
+        if (regStatus) {
+          sqlLines.push(
+            `INSERT INTO tenant_extensions (id, tenant_id, extension_key, is_enabled, config_json, config_version, notes, assigned_by_user_id, assigned_at, updated_at) VALUES (${sqlVal(ext.id)}, ${sqlVal(ext.tenant_id)}, ${sqlVal(ext.extension_key)}, ${effectiveCloneEnabled}, ${sqlVal(safeConfig)}, ${sqlVal(ext.config_version)}, ${sqlVal(ext.notes)}, NULL, ${sqlVal(ext.assigned_at)}, ${sqlVal(ext.updated_at)});`
+          );
+        }
+      }
+      for (const def of prodFieldDefs) {
+        sqlLines.push(
+          `INSERT INTO custom_field_definitions (id, tenant_id, entity_type, field_key, label, description, field_type, is_required, default_value_json, options_json, validation_rules_json, display_order, is_public, is_filterable, is_active, created_at, updated_at) VALUES (${sqlVal(def.id)}, ${sqlVal(def.tenant_id)}, ${sqlVal(def.entity_type)}, ${sqlVal(def.field_key)}, ${sqlVal(def.label)}, ${sqlVal(def.description)}, ${sqlVal(def.field_type)}, ${sqlVal(def.is_required)}, ${sqlVal(def.default_value_json)}, ${sqlVal(def.options_json)}, ${sqlVal(def.validation_rules_json)}, ${sqlVal(def.display_order)}, ${sqlVal(def.is_public)}, ${sqlVal(def.is_filterable)}, ${sqlVal(def.is_active)}, ${sqlVal(def.created_at)}, ${sqlVal(def.updated_at)});`
+        );
+      }
+      for (const val of prodFieldValues) {
+        sqlLines.push(
+          `INSERT INTO custom_field_values (id, tenant_id, field_definition_id, entity_type, entity_id, text_value, number_value, boolean_value, json_value, created_at, updated_at) VALUES (${sqlVal(val.id)}, ${sqlVal(val.tenant_id)}, ${sqlVal(val.field_definition_id)}, ${sqlVal(val.entity_type)}, ${sqlVal(val.entity_id)}, ${sqlVal(val.text_value)}, ${sqlVal(val.number_value)}, ${sqlVal(val.boolean_value)}, ${sqlVal(val.json_value)}, ${sqlVal(val.created_at)}, ${sqlVal(val.updated_at)});`
+        );
+      }
     }
 
     // Record accurate active ledger rows ONLY for R2 objects actually copied locally (never pending reservations or stale usage counters)

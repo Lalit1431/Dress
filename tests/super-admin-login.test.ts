@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import React from "../super-admin/node_modules/react/index.js";
+import { renderToStaticMarkup } from "../super-admin/node_modules/react-dom/server.js";
 import { SuperAdminAuthPortal } from "../super-admin/src/components/SuperAdminAuthPortal.tsx";
 import { ADMIN_AUTH_TRANSLATIONS } from "../super-admin/src/components/adminAuthI18n.ts";
 import { classifyHostAndRoute, getHostConfigFromEnv } from "../backend/src/middleware/host-classifier.ts";
@@ -29,17 +29,16 @@ test("SuperAdminAuthPortal renders split-screen production login safely without 
   assert.ok(html.includes("#FF7900"));
   assert.ok(html.includes("#FFFFFF"));
 
-  // Existing platform branding + /admin/login indicator + controls
+  // Existing platform branding + Super Admin portal title + controls
   assert.ok(html.includes("WebBharari"));
-  assert.ok(html.includes("/admin/login"));
-  assert.ok(html.includes("Super Admin Portal"));
+  assert.ok(html.includes("WebBharari Platform Administration"));
+  assert.ok(html.includes("WebBharari Super Admin"));
   assert.ok(html.includes("EN / मराठी"));
   assert.ok(html.includes("Toggle light or dark mode"));
   assert.ok(html.includes("Forgot password?"));
   assert.ok(html.includes("Toggle") || html.includes("Show password"));
   assert.ok(html.includes("Sign In Securely"));
-  assert.ok(html.includes("8h Session"));
-  assert.ok(html.includes("TOTP + PBKDF2"));
+  assert.ok(html.includes("Secure Super Admin access"));
 
   // Zero prototype / fabricated / unsafe remnants
   assert.equal(html.includes("AgencyForge"), false);
@@ -104,7 +103,7 @@ test("SuperAdminAuthPortal renders matching MFA setup and verification views cle
       onResetSession: noopAsync,
     })
   );
-  assert.ok(noMfaHtml.includes("MFA Deferred (Testing)"));
+  assert.ok(noMfaHtml.includes("Sign In Securely"));
   assert.equal(noMfaHtml.includes("Generate Authenticator Secret"), false);
 });
 
@@ -163,7 +162,7 @@ test("/admin/login routes strictly on platform primary host and rejects tenant/d
       tenant: {
         tenantId: "ten_a",
         tenantSlug: "shop-a",
-        packageId: "premium",
+        packageId: "business",
         hostname: "shop-a.example",
       },
     }),
@@ -205,7 +204,7 @@ test("/admin/login routes strictly on platform primary host and rejects tenant/d
         tenant: {
           tenantId: "ten_a",
           tenantSlug: "shop-a",
-          packageId: "premium",
+          packageId: "business",
           hostname: "shop-a.example",
         },
       }),
@@ -217,7 +216,7 @@ test("/admin/login routes strictly on platform primary host and rejects tenant/d
 
 test("Super Admin layout and tokens do not introduce external CDN dependencies or alter storefront auth", () => {
   const portalSrc = fs.readFileSync(
-    path.resolve(process.cwd(), "components/shared/super-admin/SuperAdminAuthPortal.tsx"),
+    path.resolve(process.cwd(), "super-admin/src/components/SuperAdminAuthPortal.tsx"),
     "utf8"
   );
   assert.equal(portalSrc.includes("cdn.tailwindcss.com"), false);

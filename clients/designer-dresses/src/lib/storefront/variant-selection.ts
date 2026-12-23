@@ -137,6 +137,34 @@ export function resolveProductVariantState(
   };
 }
 
+export function resolveListingCardImages(
+  product: Product | RuntimeProduct,
+  explicitlySelectedColor: ProductColorSwatch | null,
+  matchedVariant: PublicProductVariant | null,
+  fallbackImage: string
+): string[] {
+  if (explicitlySelectedColor) {
+    return resolveColorGalleryImages(product, explicitlySelectedColor, matchedVariant, fallbackImage);
+  }
+  const rp = product as RuntimeProduct;
+  if (rp.defaultImages && rp.defaultImages.length > 0) {
+    return rp.defaultImages;
+  }
+  const galleries = rp.colorGalleries ?? {};
+  for (const color of product.colors ?? []) {
+    const key = normalizeToken(color.name);
+    if (key && galleries[key] && galleries[key].length > 0) {
+      return galleries[key];
+    }
+  }
+  for (const list of Object.values(galleries)) {
+    if (Array.isArray(list) && list.length > 0) {
+      return list;
+    }
+  }
+  return product.images.length > 0 ? product.images : [fallbackImage];
+}
+
 export function resolveColorGalleryImages(
   product: Product | RuntimeProduct,
   selectedColor: ProductColorSwatch | null,

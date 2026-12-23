@@ -1,5 +1,7 @@
 export * from "./platform";
 
+import type { PublicCustomFieldValue } from "../extensions/types";
+
 export type CategorySlug = string;
 
 export type OccasionSlug = string;
@@ -38,6 +40,7 @@ export interface Product {
   images: [string, ...string[]];
   colors: ProductColorSwatch[];
   sizes: string[];
+  publicCustomFields?: PublicCustomFieldValue[];
 }
 
 export interface CategoryItem {

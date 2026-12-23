@@ -165,7 +165,7 @@ export const ROLE_SEEDS: RoleSeedDefinition[] = [
 ];
 
 export const PACKAGE_LIMITS: Record<
-  "basic" | "premium" | "advanced",
+  "starter" | "business" | "premium",
   {
     maxProducts: number | null;
     maxStaffUsers: number;
@@ -173,9 +173,9 @@ export const PACKAGE_LIMITS: Record<
     freeHostingMonths: number;
   }
 > = {
-  basic: { maxProducts: 50, maxStaffUsers: 1, storageLimitMb: 500, freeHostingMonths: 3 },
-  premium: { maxProducts: 250, maxStaffUsers: 2, storageLimitMb: 2048, freeHostingMonths: 3 },
-  advanced: { maxProducts: 1000, maxStaffUsers: 10, storageLimitMb: 5120, freeHostingMonths: 3 },
+  starter: { maxProducts: 50, maxStaffUsers: 1, storageLimitMb: 500, freeHostingMonths: 3 },
+  business: { maxProducts: 250, maxStaffUsers: 2, storageLimitMb: 2048, freeHostingMonths: 3 },
+  premium: { maxProducts: 1000, maxStaffUsers: 10, storageLimitMb: 5120, freeHostingMonths: 3 },
 };
 
 /**

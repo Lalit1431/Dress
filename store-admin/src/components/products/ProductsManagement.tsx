@@ -14,6 +14,7 @@ import {
   Upload,
 } from "lucide-react";
 import type { CountResourceUsageContract, StorageResourceUsageContract } from "@shared/contracts/api";
+import type { CustomFieldDefinition } from "@shared/extensions/types";
 import { adminApiFetch } from "@/components/clientApi";
 import { QuotaBanner } from "@/components/dashboard/QuotaBanner";
 import type { DashboardLang } from "@/components/dashboard/types";
@@ -54,6 +55,7 @@ interface ProductsManagementProps {
   onCategoriesRefresh: () => Promise<AdminCategoryItem[] | void>;
   onRefresh: () => Promise<void>;
   onStatusNotice: (message: string) => void;
+  customFieldDefinitions?: CustomFieldDefinition[];
 }
 
 export function ProductsManagement({
@@ -81,6 +83,7 @@ export function ProductsManagement({
   onCategoriesRefresh,
   onRefresh,
   onStatusNotice,
+  customFieldDefinitions = [],
 }: ProductsManagementProps) {
   const copy = PRODUCTS_COPY[lang];
 
@@ -556,6 +559,7 @@ export function ProductsManagement({
         canCreateCategory={canCreateCategory}
         storageUsage={storageUsage}
         editingProduct={editingProduct}
+        customFieldDefinitions={customFieldDefinitions}
         onCategoriesRefresh={onCategoriesRefresh}
         onClose={() => {
           setFormOpen(false);
@@ -575,6 +579,7 @@ export function ProductsManagement({
         maxProducts={effectiveMax ?? Number.MAX_SAFE_INTEGER}
         categories={categories}
         canCreateCategory={canCreateCategory}
+        customFieldDefinitions={customFieldDefinitions}
         onCategoriesRefresh={onCategoriesRefresh}
         onClose={() => setBulkUploadOpen(false)}
         onImported={async (message) => {
@@ -596,6 +601,7 @@ export function ProductsManagement({
         }}
         totalCount={totalStoreProducts}
         filteredTotalCount={total}
+        customFieldDefinitions={customFieldDefinitions}
         onClose={() => setBulkExportOpen(false)}
       />
     </div>

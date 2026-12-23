@@ -156,7 +156,7 @@ async function seedStandardUsersAndTenants(db: ReturnType<typeof createDb>) {
       slug: "shop-a",
       businessName: "Aanya Silk Couture",
       industryType: "clothing",
-      packageId: "premium",
+      packageId: "business",
       status: "active",
     },
     {
@@ -164,7 +164,7 @@ async function seedStandardUsersAndTenants(db: ReturnType<typeof createDb>) {
       slug: "shop-b",
       businessName: "Zaveri Royal Jewels",
       industryType: "jewellery",
-      packageId: "advanced",
+      packageId: "premium",
       status: "active",
     },
   ]);

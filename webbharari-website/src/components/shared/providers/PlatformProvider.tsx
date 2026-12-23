@@ -118,9 +118,9 @@ const PlatformContext = createContext<PlatformContextValue | null>(null);
 
 function resolveProductionPackage(): PackageType {
   if (
-    process.env.NEXT_PUBLIC_DEFAULT_PACKAGE === "basic" ||
-    process.env.NEXT_PUBLIC_DEFAULT_PACKAGE === "premium" ||
-    process.env.NEXT_PUBLIC_DEFAULT_PACKAGE === "advanced"
+    process.env.NEXT_PUBLIC_DEFAULT_PACKAGE === "starter" ||
+    process.env.NEXT_PUBLIC_DEFAULT_PACKAGE === "business" ||
+    process.env.NEXT_PUBLIC_DEFAULT_PACKAGE === "premium"
   ) {
     return process.env.NEXT_PUBLIC_DEFAULT_PACKAGE;
   }
@@ -128,7 +128,7 @@ function resolveProductionPackage(): PackageType {
 }
 
 function isValidPackage(val: unknown): val is PackageType {
-  return val === "basic" || val === "premium" || val === "advanced";
+  return val === "starter" || val === "business" || val === "premium";
 }
 
 export function PlatformProvider({
@@ -242,7 +242,7 @@ export function PlatformProvider({
         : undefined;
 
   const routeForcedPackage: PackageType | undefined = pathname?.startsWith("/demo/basic-essential")
-    ? "basic"
+    ? "starter"
     : undefined;
 
   const effectivePackage: PackageType =
@@ -454,7 +454,7 @@ export function PlatformProvider({
         : isDemo
           ? activeDemoTemplate === "jewellery" || effectiveBrand.homepage.designVariant === "jewellery"
             ? "jewellery"
-            : effectivePackage === "basic"
+            : effectivePackage === "starter"
               ? "basic"
               : "premium"
           : effectiveBrand.homepage.designVariant;
@@ -468,7 +468,7 @@ export function PlatformProvider({
       templateId:
         !isTenantRuntime && isDemo && activeDemoTemplate === "jewellery"
           ? "jewellery-maison"
-          : !isTenantRuntime && isDemo && effectivePackage === "basic"
+          : !isTenantRuntime && isDemo && effectivePackage === "starter"
             ? "basic-essential"
             : effectiveBrand.homepage.templateId,
       templateVersion: effectiveBrand.homepage.templateVersion,

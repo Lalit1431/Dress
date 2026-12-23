@@ -1,14 +1,19 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { GripVertical, ImageOff, Loader2, Plus, Star, Trash2, Upload, X } from "lucide-react";
+import { GripVertical, Image as ImageIcon, ImageOff, Loader2, Plus, Star, Trash2, Upload, X } from "lucide-react";
 import type { StorageResourceUsageContract } from "@shared/contracts/api";
+import type {
+  CustomFieldDefinition,
+  CustomFieldPrimitiveValue,
+} from "@shared/extensions/types";
 import {
   buildVariantSku,
   resolveColorHexByName,
   slugifyColorId,
 } from "@shared/contracts/variants";
 import { CategoryFormModal } from "@/components/categories/CategoryFormModal";
+import { MediaPickerModal } from "@/components/media/MediaPickerModal";
 import { adminApiFetch, uploadTenantMedia } from "@/components/clientApi";
 import { formatStorageBytes, type DashboardLang } from "@/components/dashboard/types";
 import { adminTheme } from "@/components/ui/admin-theme";
@@ -32,6 +37,7 @@ interface ProductFormModalProps {
   canCreateCategory: boolean;
   storageUsage?: StorageResourceUsageContract | null;
   editingProduct: AdminProductItem | null;
+  customFieldDefinitions?: CustomFieldDefinition[];
   onCategoriesRefresh: () => Promise<AdminCategoryItem[] | void>;
   onClose: () => void;
   onSaved: (message: string) => Promise<void>;
@@ -44,6 +50,7 @@ export function ProductFormModal({
   canCreateCategory,
   storageUsage,
   editingProduct,
+  customFieldDefinitions = [],
   onCategoriesRefresh,
   onClose,
   onSaved,
@@ -53,6 +60,7 @@ export function ProductFormModal({
 
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
+  const [customValues, setCustomValues] = useState<Record<string, CustomFieldPrimitiveValue>>({});
   const [categoryId, setCategoryId] = useState("");
   const [shortDescription, setShortDescription] = useState("");
   const [fabric, setFabric] = useState("");
@@ -77,6 +85,7 @@ export function ProductFormModal({
   const [images, setImages] = useState<AdminProductImageInput[]>([]);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
+  const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
 
   const [isActive, setIsActive] = useState(true);
@@ -153,7 +162,9 @@ export function ProductFormModal({
       setIsNewArrival(editingProduct.isNewArrival);
       setIsBestSeller(editingProduct.isBestSeller);
       setIsTrending(editingProduct.isTrending);
+      setCustomValues({ ...(editingProduct.customFields ?? {}) });
     } else {
+      setCustomValues({});
       setName("");
       setCode("");
       setCategoryId(latestCategoriesRef.current[0]?.id ?? "");
@@ -547,6 +558,7 @@ export function ProductFormModal({
         ? { initialStock: Math.max(0, Math.round(Number(initialStock || 0))) }
         : {}),
       images,
+      ...(customFieldDefinitions.length > 0 ? { customFields: customValues } : {}),
     };
 
     setSubmitting(true);
@@ -893,21 +905,31 @@ export function ProductFormModal({
                     : `Storage limit reached (${formatStorageBytes(storageUsage.effectiveUsedBytes)} / ${formatStorageBytes(storageUsage.limitBytes)}).`}
                 </div>
               ) : (
-                <label className={adminTheme.dropzone}>
-                  <Upload className="h-5 w-5 text-[#F97316]" />
-                  <span className="text-[13px] font-medium text-[#0F172A] dark:text-[#F8FAFC]">
-                    {activeImageColorId === "__default__"
-                      ? copy.uploadImage
-                      : `Upload image for ${colors.find((c) => c.id === activeImageColorId)?.name ?? "selected colour"}`}
-                  </span>
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/avif"
-                    disabled={uploadPct !== null}
-                    onChange={handleImageUpload}
-                    className="hidden"
-                  />
-                </label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <label className={`${adminTheme.dropzone} flex-1`}>
+                    <Upload className="h-5 w-5 text-[#F97316]" />
+                    <span className="text-[13px] font-medium text-[#0F172A] dark:text-[#F8FAFC]">
+                      {activeImageColorId === "__default__"
+                        ? copy.uploadImage
+                        : `Upload image for ${colors.find((c) => c.id === activeImageColorId)?.name ?? "selected colour"}`}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/avif"
+                      disabled={uploadPct !== null}
+                      onChange={handleImageUpload}
+                      className="hidden"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setMediaPickerOpen(true)}
+                    className={`${adminTheme.secondaryButton} shrink-0 justify-center`}
+                  >
+                    <ImageIcon className="h-4 w-4 text-[#F97316]" />
+                    <span>{lang === "mr" ? "मीडिया लायब्ररीमधून निवडा" : "Choose from Media Library"}</span>
+                  </button>
+                </div>
               )}
 
               {uploadPct !== null ? (
@@ -1227,6 +1249,109 @@ export function ProductFormModal({
               )}
             </section>
 
+            {/* 5.5 Additional Product Details (Custom Product Fields Extension) */}
+            {customFieldDefinitions.length > 0 ? (
+              <section className="space-y-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 dark:border-[#1E293B] dark:bg-[#0B1120]">
+                <h3 className={adminTheme.groupHeading}>Additional Product Details</h3>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {customFieldDefinitions.map((def) => {
+                    const val = customValues[def.fieldKey];
+                    const setField = (next: CustomFieldPrimitiveValue) =>
+                      setCustomValues((prev) => ({ ...prev, [def.fieldKey]: next }));
+
+                    return (
+                      <div
+                        key={def.id}
+                        className={def.fieldType === "long_text" ? "sm:col-span-2" : ""}
+                      >
+                        <label className="mb-1 block text-[12px] font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                          {def.label}
+                          {def.isRequired ? <span className="ml-1 text-[#DC2626]">*</span> : null}
+                        </label>
+                        {def.description ? (
+                          <p className="mb-1 text-[11px] text-[#64748B]">{def.description}</p>
+                        ) : null}
+
+                        {def.fieldType === "long_text" ? (
+                          <textarea
+                            rows={2}
+                            value={typeof val === "string" ? val : ""}
+                            onChange={(e) => setField(e.target.value)}
+                            className={adminTheme.input}
+                          />
+                        ) : def.fieldType === "boolean" ? (
+                          <label className="flex cursor-pointer items-center gap-2 text-[13px]">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(val)}
+                              onChange={(e) => setField(e.target.checked)}
+                              className="h-4 w-4 accent-[#F97316]"
+                            />
+                            <span>Yes</span>
+                          </label>
+                        ) : def.fieldType === "single_select" ? (
+                          <select
+                            value={typeof val === "string" ? val : ""}
+                            onChange={(e) => setField(e.target.value || null)}
+                            className={adminTheme.input}
+                          >
+                            <option value="">Select...</option>
+                            {def.options.map((opt) => (
+                              <option key={opt} value={opt}>
+                                {opt}
+                              </option>
+                            ))}
+                          </select>
+                        ) : def.fieldType === "multi_select" ? (
+                          <div className="flex flex-wrap gap-2">
+                            {def.options.map((opt) => {
+                              const arr = Array.isArray(val) ? val : [];
+                              const checked = arr.includes(opt);
+                              return (
+                                <label
+                                  key={opt}
+                                  className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-[#CBD5E1] bg-white px-2.5 py-1 text-[12px] dark:border-[#1E293B] dark:bg-[#0F172A]"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={(e) => {
+                                      const next = e.target.checked
+                                        ? [...arr, opt]
+                                        : arr.filter((x) => x !== opt);
+                                      setField(next);
+                                    }}
+                                    className="accent-[#F97316]"
+                                  />
+                                  <span>{opt}</span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <input
+                            type={
+                              def.fieldType === "integer" || def.fieldType === "decimal"
+                                ? "number"
+                                : def.fieldType === "date"
+                                  ? "date"
+                                  : def.fieldType === "url"
+                                    ? "url"
+                                    : "text"
+                            }
+                            step={def.fieldType === "decimal" ? "any" : def.fieldType === "integer" ? "1" : undefined}
+                            value={val !== null && val !== undefined ? String(val) : ""}
+                            onChange={(e) => setField(e.target.value === "" ? null : e.target.value)}
+                            className={adminTheme.input}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            ) : null}
+
             {/* 6. Product Status & Flags */}
             <section className="space-y-3">
               <h3 className={adminTheme.groupHeading}>{copy.statusSection}</h3>
@@ -1287,6 +1412,40 @@ export function ProductFormModal({
           }
           setCategoryModalOpen(false);
         }}
+      />
+      <MediaPickerModal
+        open={mediaPickerOpen}
+        lang={lang}
+        uploadFolder="products"
+        ownerId={editingProduct?.id}
+        colorId={activeImageColorId === "__default__" ? undefined : activeImageColorId}
+        multiple
+        onSelect={(picked) => {
+          const activeColor =
+            activeImageColorId === "__default__"
+              ? null
+              : colors.find((c) => c.id === activeImageColorId) ?? null;
+          setImages((prev) => {
+            const next = [...prev];
+            for (const p of picked) {
+              const hasPrimaryInScope = next.some((img) =>
+                activeColor ? img.colorId === activeColor.id && img.isPrimary : !img.colorId && img.isPrimary
+              );
+              next.push({
+                r2Key: p.r2Key,
+                url: p.url,
+                altText: activeColor
+                  ? `${name.trim() || "Product"} - ${activeColor.name}`
+                  : name.trim() || p.displayName || "Product image",
+                colorId: activeColor?.id ?? null,
+                colorName: activeColor?.name ?? null,
+                isPrimary: !hasPrimaryInScope,
+              });
+            }
+            return next;
+          });
+        }}
+        onClose={() => setMediaPickerOpen(false)}
       />
     </>
   );

@@ -5,9 +5,10 @@ import { Download, FileSpreadsheet, Loader2, X } from "lucide-react";
 import type { DashboardLang } from "@/components/dashboard/types";
 import { adminTheme } from "@/components/ui/admin-theme";
 import { generateCsv, generateXlsxBlob } from "@/lib/spreadsheet";
+import type { CustomFieldDefinition } from "@shared/extensions/types";
 import {
   ADVANCED_VARIANT_SPREADSHEET_HEADERS,
-  PRODUCT_SPREADSHEET_HEADERS,
+  getProductSpreadsheetHeaders,
   fetchAllMatchingProducts,
   productsToSpreadsheetRows,
   variantsToSpreadsheetRows,
@@ -27,6 +28,7 @@ interface BulkExportModalProps {
   };
   totalCount: number;
   filteredTotalCount: number;
+  customFieldDefinitions?: CustomFieldDefinition[];
   onClose: () => void;
 }
 
@@ -43,6 +45,7 @@ export function BulkExportModal({
   filteredFilters,
   totalCount,
   filteredTotalCount,
+  customFieldDefinitions,
   onClose,
 }: BulkExportModalProps) {
   const [scope, setScope] = useState<ExportScope>(
@@ -98,10 +101,10 @@ export function BulkExportModal({
       const isVariantMode = exportMode === "variants";
       const headers = isVariantMode
         ? ADVANCED_VARIANT_SPREADSHEET_HEADERS
-        : PRODUCT_SPREADSHEET_HEADERS;
+        : getProductSpreadsheetHeaders(customFieldDefinitions);
       const rows = isVariantMode
         ? variantsToSpreadsheetRows(exportItems)
-        : productsToSpreadsheetRows(exportItems, categoryTitleById);
+        : productsToSpreadsheetRows(exportItems, categoryTitleById, customFieldDefinitions);
       const stamp = new Date().toISOString().slice(0, 10);
       const baseName = `${tenantSlug || "store"}-${isVariantMode ? "variants" : "products"}-${scope}-${stamp}`;
 

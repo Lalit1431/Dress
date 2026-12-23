@@ -4,7 +4,7 @@ export interface ApiErrorResponse {
 }
 
 export interface PackageSummaryContract {
-  id: "basic" | "premium" | "advanced";
+  id: "starter" | "business" | "premium";
   name: string;
   badge: string;
   oneTimePriceInr: number;
@@ -39,10 +39,13 @@ export interface StorageResourceUsageContract {
   overQuota: boolean;
   accountingComplete: boolean;
   unaccountedKeysCount: number;
+  publicBytes?: number;
+  privateBytes?: number;
+  fileCount?: number;
 }
 
 export interface TenantResourceUsageContract {
-  packageId: "basic" | "premium" | "advanced";
+  packageId: "starter" | "business" | "premium";
   packageName: string;
   products: CountResourceUsageContract;
   staff: CountResourceUsageContract;

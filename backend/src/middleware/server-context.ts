@@ -103,6 +103,6 @@ export async function getServerRoutingContext(): Promise<ServerRoutingContext> {
     tenantId: h.get("x-resolved-tenant-id"),
     tenantSlug: h.get("x-resolved-tenant-slug"),
     packageId:
-      pkg === "basic" || pkg === "premium" || pkg === "advanced" ? pkg : null,
+      pkg === "starter" || pkg === "business" || pkg === "premium" ? pkg : null,
   };
 }

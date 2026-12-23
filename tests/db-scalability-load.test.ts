@@ -174,7 +174,7 @@ test("Multi-tenant D1 scalability, indexes, cursor pagination, caching, and conc
   const tenantCount = 50;
   for (let t = 0; t < tenantCount; t += 1) {
     const tid = `ten_scale_${String(t).padStart(3, "0")}`;
-    const pkgId = t % 3 === 0 ? "advanced" : t % 2 === 0 ? "premium" : "basic";
+    const pkgId = t % 3 === 0 ? "premium" : t % 2 === 0 ? "business" : "starter";
     await db.insert(tenants).values({
       id: tid,
       slug: `store-${t}`,

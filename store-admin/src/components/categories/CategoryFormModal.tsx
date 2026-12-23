@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { ImageOff, Loader2, Trash2, Upload, X } from "lucide-react";
+import { Image as ImageIcon, ImageOff, Loader2, Trash2, Upload, X } from "lucide-react";
 import type { StorageResourceUsageContract } from "@shared/contracts/api";
 import { adminApiFetch, uploadTenantMedia } from "@/components/clientApi";
+import { MediaPickerModal } from "@/components/media/MediaPickerModal";
 import { formatStorageBytes, type DashboardLang } from "@/components/dashboard/types";
 import { resolveAdminImagePreviewUrl, type AdminCategoryItem } from "@/components/products/types";
 import { adminTheme } from "@/components/ui/admin-theme";
@@ -12,6 +13,7 @@ interface CategoryFormModalProps {
   open: boolean;
   lang: DashboardLang;
   editingCategory: AdminCategoryItem | null;
+  nextSortOrder?: number;
   initialTitle?: string;
   zIndexClass?: string;
   storageUsage?: StorageResourceUsageContract | null;
@@ -41,6 +43,7 @@ export function CategoryFormModal({
   open,
   lang,
   editingCategory,
+  nextSortOrder = 1,
   initialTitle,
   zIndexClass = "z-50",
   storageUsage,
@@ -60,6 +63,7 @@ export function CategoryFormModal({
 
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
 
   const tempUploadedKeysRef = useRef<Set<string>>(new Set());
 
@@ -82,12 +86,12 @@ export function CategoryFormModal({
     } else {
       setTitle(initialTitle?.trim() ?? "");
       setSubtitle("");
-      setSortOrder("0");
+      setSortOrder(String(Math.max(1, nextSortOrder)));
       setIsActive(true);
       setImageUrl("");
       setOriginalPersistedKey("");
     }
-  }, [open, editingCategory, initialTitle]);
+  }, [open, editingCategory, initialTitle, nextSortOrder]);
 
   if (!open) return null;
 
@@ -354,6 +358,15 @@ export function CategoryFormModal({
                     <button
                       type="button"
                       disabled={uploadPct !== null || submitting}
+                      onClick={() => setMediaPickerOpen(true)}
+                      className={adminTheme.compactButton}
+                    >
+                      <ImageIcon className="h-3.5 w-3.5 text-[#F97316]" />
+                      <span>{lang === "mr" ? "लायब्ररी" : "Media Library"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={uploadPct !== null || submitting}
                       onClick={handleRemoveCurrentImage}
                       className={adminTheme.dangerCompactButton}
                     >
@@ -370,7 +383,8 @@ export function CategoryFormModal({
                   : `Storage limit reached (${formatStorageBytes(storageUsage.effectiveUsedBytes)} / ${formatStorageBytes(storageUsage.limitBytes)}). Remove unused media or upgrade your plan.`}
               </div>
             ) : (
-              <label className={adminTheme.dropzone}>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <label className={`${adminTheme.dropzone} flex-1`}>
                 <Upload className="h-5 w-5 text-[#F97316]" />
                 <span className="text-[13px] font-medium text-[#0F172A] dark:text-[#F8FAFC]">
                   {lang === "mr"
@@ -385,6 +399,16 @@ export function CategoryFormModal({
                   className="hidden"
                 />
               </label>
+              <button
+                type="button"
+                disabled={uploadPct !== null || submitting}
+                onClick={() => setMediaPickerOpen(true)}
+                className={`${adminTheme.secondaryButton} shrink-0 justify-center`}
+              >
+                <ImageIcon className="h-4 w-4 text-[#F97316]" />
+                <span>{lang === "mr" ? "मीडिया लायब्ररीमधून निवडा" : "Media Library"}</span>
+              </button>
+            </div>
             )}
 
             {uploadPct !== null ? (
@@ -453,6 +477,20 @@ export function CategoryFormModal({
           </div>
         </form>
       </div>
+      <MediaPickerModal
+        open={mediaPickerOpen}
+        lang={lang}
+        uploadFolder="categories"
+        ownerId={editingCategory?.id}
+        onSelect={(picked) => {
+          const first = picked[0];
+          if (first) {
+            setBrokenPreview(false);
+            setImageUrl(first.url);
+          }
+        }}
+        onClose={() => setMediaPickerOpen(false)}
+      />
     </div>
   );
 }

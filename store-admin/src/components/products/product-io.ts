@@ -7,6 +7,12 @@ import {
   slugifyColorId,
   splitMultiValueList,
 } from "@shared/contracts/variants";
+import {
+  CUSTOM_FIELD_COLUMN_PREFIX,
+  parseCustomFieldSpreadsheetColumn,
+  toCustomFieldSpreadsheetColumn,
+} from "@shared/extensions/contracts";
+import type { CustomFieldDefinition, CustomFieldPrimitiveValue } from "@shared/extensions/types";
 import type {
   AdminCategoryItem,
   AdminProductColor,
@@ -84,8 +90,29 @@ export interface ValidatedProductImportRow {
     variants?: AdminProductVariant[];
     images: AdminProductImageInput[];
     isActive: boolean;
+    customFields?: Record<string, CustomFieldPrimitiveValue>;
   };
   needsStockAllocationChoice?: boolean;
+}
+
+export function getActiveCustomFieldsForSpreadsheet(
+  customFieldDefinitions?: CustomFieldDefinition[]
+): CustomFieldDefinition[] {
+  if (!Array.isArray(customFieldDefinitions)) return [];
+  return customFieldDefinitions
+    .filter((d) => d.isActive)
+    .slice()
+    .sort((a, b) => a.displayOrder - b.displayOrder || a.fieldKey.localeCompare(b.fieldKey));
+}
+
+export function getProductSpreadsheetHeaders(
+  customFieldDefinitions?: CustomFieldDefinition[]
+): string[] {
+  const activeFields = getActiveCustomFieldsForSpreadsheet(customFieldDefinitions);
+  return [
+    ...PRODUCT_SPREADSHEET_HEADERS,
+    ...activeFields.map((f) => toCustomFieldSpreadsheetColumn(f.fieldKey)),
+  ];
 }
 
 export function normalizeCategoryLookupKey(input: string): string {
@@ -102,10 +129,35 @@ export function slugifyProductIdentifier(input: string): string {
 }
 
 export function getSampleImportRows(
-  categories: AdminCategoryItem[]
+  categories: AdminCategoryItem[],
+  customFieldDefinitions?: CustomFieldDefinition[]
 ): Array<Array<string | number>> {
   const activeCat = categories.find((c) => c.isActive) ?? categories[0];
   const categoryName = activeCat ? activeCat.title : "Featured Collection";
+  const activeFields = getActiveCustomFieldsForSpreadsheet(customFieldDefinitions);
+  const customSamples = activeFields.map((def) => {
+    if (def.defaultValue !== null && def.defaultValue !== undefined) {
+      return Array.isArray(def.defaultValue) ? def.defaultValue.join(" | ") : String(def.defaultValue);
+    }
+    switch (def.fieldType) {
+      case "boolean":
+        return "false";
+      case "integer":
+        return 1;
+      case "decimal":
+        return 1.5;
+      case "single_select":
+        return def.options[0] ?? "";
+      case "multi_select":
+        return def.options.slice(0, 2).join(" | ");
+      case "date":
+        return "2026-01-15";
+      case "url":
+        return "https://example.com";
+      default:
+        return "";
+    }
+  });
   return [
     [
       "Sample Product",
@@ -119,27 +171,40 @@ export function getSampleImportRows(
       20,
       "",
       "active",
+      ...customSamples,
     ],
   ];
 }
 
 export function productsToSpreadsheetRows(
   items: AdminProductItem[],
-  categoryTitleById: Map<string, string>
+  categoryTitleById: Map<string, string>,
+  customFieldDefinitions?: CustomFieldDefinition[]
 ): Array<Array<string | number | null | undefined>> {
-  return items.map((p) => [
-    p.name,
-    p.code,
-    categoryTitleById.get(p.categoryId) ?? p.categoryId,
-    p.priceInr,
-    p.originalPriceInr ?? "",
-    p.shortDescription ?? "",
-    (p.sizes ?? []).join(" | "),
-    (p.colors ?? []).map((c) => `${c.name}:${c.hex}`).join(" | "),
-    p.totalStock ?? 0,
-    (p.images ?? []).map((img) => img.r2Key || img.url).filter(Boolean).join(" | "),
-    p.isActive ? "active" : "hidden",
-  ]);
+  const activeFields = getActiveCustomFieldsForSpreadsheet(customFieldDefinitions);
+  return items.map((p) => {
+    const customCols = activeFields.map((def) => {
+      const val = p.customFields?.[def.fieldKey];
+      if (val === null || val === undefined) return "";
+      if (Array.isArray(val)) return val.join(" | ");
+      if (typeof val === "boolean") return val ? "true" : "false";
+      return String(val);
+    });
+    return [
+      p.name,
+      p.code,
+      categoryTitleById.get(p.categoryId) ?? p.categoryId,
+      p.priceInr,
+      p.originalPriceInr ?? "",
+      p.shortDescription ?? "",
+      (p.sizes ?? []).join(" | "),
+      (p.colors ?? []).map((c) => `${c.name}:${c.hex}`).join(" | "),
+      p.totalStock ?? 0,
+      (p.images ?? []).map((img) => img.r2Key || img.url).filter(Boolean).join(" | "),
+      p.isActive ? "active" : "hidden",
+      ...customCols,
+    ];
+  });
 }
 
 export async function fetchAllMatchingProducts(
@@ -193,9 +258,14 @@ export async function fetchAllMatchingProducts(
 }
 
 function normalizeHeaderKey(header: string): string {
-  const cleaned = unsanitizeImportedCell(header)
+  const rawTrimmed = unsanitizeImportedCell(header).trim();
+  const customKey = parseCustomFieldSpreadsheetColumn(rawTrimmed);
+  if (customKey) return toCustomFieldSpreadsheetColumn(customKey);
+  if (rawTrimmed.toLowerCase().startsWith(CUSTOM_FIELD_COLUMN_PREFIX)) {
+    return rawTrimmed.toLowerCase();
+  }
+  const cleaned = rawTrimmed
     .toLowerCase()
-    .trim()
     .replace(/[\s-]+/g, "_");
   if (cleaned === "name" || cleaned === "title") return "product_name";
   if (cleaned === "code" || cleaned === "sku_code") return "sku";
@@ -521,6 +591,117 @@ export async function bulkImportProductBatch(
   };
 }
 
+function parseSpreadsheetCustomFieldValue(
+  def: CustomFieldDefinition,
+  raw: string
+): { value: CustomFieldPrimitiveValue | undefined; error?: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    if (def.isRequired && (def.defaultValue === null || def.defaultValue === undefined)) {
+      return { value: undefined, error: `Custom field "${def.label}" (${def.fieldKey}) is required.` };
+    }
+    return { value: undefined };
+  }
+
+  switch (def.fieldType) {
+    case "short_text":
+    case "long_text": {
+      if (/<script\b|on\w+\s*=|javascript:/i.test(trimmed)) {
+        return { value: undefined, error: `Custom field "${def.label}" contains unsafe HTML or script content.` };
+      }
+      const maxLen = def.validationRules?.maxLength ?? (def.fieldType === "short_text" ? 200 : 2000);
+      if (trimmed.length > maxLen) {
+        return { value: undefined, error: `Custom field "${def.label}" exceeds max length ${maxLen}.` };
+      }
+      return { value: trimmed };
+    }
+    case "integer": {
+      const n = Number(trimmed);
+      if (!Number.isInteger(n)) {
+        return { value: undefined, error: `Custom field "${def.label}" must be a whole integer.` };
+      }
+      if (typeof def.validationRules?.min === "number" && n < def.validationRules.min) {
+        return { value: undefined, error: `Custom field "${def.label}" must be >= ${def.validationRules.min}.` };
+      }
+      if (typeof def.validationRules?.max === "number" && n > def.validationRules.max) {
+        return { value: undefined, error: `Custom field "${def.label}" must be <= ${def.validationRules.max}.` };
+      }
+      return { value: n };
+    }
+    case "decimal": {
+      const n = Number(trimmed);
+      if (!Number.isFinite(n)) {
+        return { value: undefined, error: `Custom field "${def.label}" must be a valid number.` };
+      }
+      if (typeof def.validationRules?.min === "number" && n < def.validationRules.min) {
+        return { value: undefined, error: `Custom field "${def.label}" must be >= ${def.validationRules.min}.` };
+      }
+      if (typeof def.validationRules?.max === "number" && n > def.validationRules.max) {
+        return { value: undefined, error: `Custom field "${def.label}" must be <= ${def.validationRules.max}.` };
+      }
+      return { value: n };
+    }
+    case "boolean": {
+      const lower = trimmed.toLowerCase();
+      if (lower === "true" || lower === "1" || lower === "yes") return { value: true };
+      if (lower === "false" || lower === "0" || lower === "no") return { value: false };
+      return { value: undefined, error: `Custom field "${def.label}" must be true/false or yes/no.` };
+    }
+    case "single_select": {
+      const matched = def.options.find((opt) => opt.toLowerCase() === trimmed.toLowerCase());
+      if (!matched) {
+        return {
+          value: undefined,
+          error: `Custom field "${def.label}" value "${trimmed}" is not an allowed option (${def.options.join(", ")}).`,
+        };
+      }
+      return { value: matched };
+    }
+    case "multi_select": {
+      const parts = trimmed
+        .split(/[|,]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const selected: string[] = [];
+      const seen = new Set<string>();
+      for (const part of parts) {
+        const matched = def.options.find((opt) => opt.toLowerCase() === part.toLowerCase());
+        if (!matched) {
+          return {
+            value: undefined,
+            error: `Custom field "${def.label}" option "${part}" is not allowed (${def.options.join(", ")}).`,
+          };
+        }
+        if (!seen.has(matched)) {
+          seen.add(matched);
+          selected.push(matched);
+        }
+      }
+      if (def.isRequired && selected.length === 0) {
+        return { value: undefined, error: `Custom field "${def.label}" requires at least one option.` };
+      }
+      return { value: selected };
+    }
+    case "date": {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed) || Number.isNaN(Date.parse(`${trimmed}T00:00:00Z`))) {
+        return { value: undefined, error: `Custom field "${def.label}" must be a valid YYYY-MM-DD date.` };
+      }
+      return { value: trimmed };
+    }
+    case "url": {
+      try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          return { value: undefined, error: `Custom field "${def.label}" URL must use http:// or https://.` };
+        }
+        return { value: parsed.toString() };
+      } catch {
+        return { value: undefined, error: `Custom field "${def.label}" must be a valid URL.` };
+      }
+    }
+  }
+}
+
 export function validateImportedSpreadsheetRows(params: {
   matrix: string[][];
   categories: AdminCategoryItem[];
@@ -533,6 +714,7 @@ export function validateImportedSpreadsheetRows(params: {
   categoryMappings?: Record<string, string>;
   rejectMissingCategories?: boolean;
   rejectedCategoryErrors?: Record<string, string>;
+  customFieldDefinitions?: CustomFieldDefinition[];
 }): {
   headerError: string | null;
   rows: ValidatedProductImportRow[];
@@ -550,6 +732,7 @@ export function validateImportedSpreadsheetRows(params: {
     categoryMappings = {},
     rejectMissingCategories = false,
     rejectedCategoryErrors = {},
+    customFieldDefinitions = [],
   } = params;
 
   if (matrix.length === 0) {
@@ -577,6 +760,28 @@ export function validateImportedSpreadsheetRows(params: {
         lang === "mr"
           ? `गहाळ आवश्यक कॉलम्स: ${missingCols.join(", ")}`
           : `Missing required spreadsheet columns: ${missingCols.join(", ")}`,
+      rows: [],
+      missingCategories: [],
+    };
+  }
+
+  const activeCustomFields = getActiveCustomFieldsForSpreadsheet(customFieldDefinitions);
+  const activeCustomFieldMap = new Map(activeCustomFields.map((f) => [f.fieldKey, f]));
+  const unknownCustomColumns: string[] = [];
+  for (const h of rawHeaders) {
+    if (h.startsWith(CUSTOM_FIELD_COLUMN_PREFIX)) {
+      const parsedKey = parseCustomFieldSpreadsheetColumn(h);
+      if (!parsedKey || !activeCustomFieldMap.has(parsedKey)) {
+        unknownCustomColumns.push(h);
+      }
+    }
+  }
+  if (unknownCustomColumns.length > 0) {
+    return {
+      headerError:
+        lang === "mr"
+          ? `अज्ञात किंवा निष्क्रिय कस्टम फील्ड कॉलम्स: ${unknownCustomColumns.join(", ")}`
+          : `Unknown or inactive custom field columns: ${unknownCustomColumns.join(", ")}. Create them in Custom Product Fields before importing.`,
       rows: [],
       missingCategories: [],
     };
@@ -709,6 +914,19 @@ export function validateImportedSpreadsheetRows(params: {
       errors.push(imageResult.error);
     }
 
+    const rowCustomFields: Record<string, CustomFieldPrimitiveValue> = {};
+    for (const def of activeCustomFields) {
+      const colHeader = toCustomFieldSpreadsheetColumn(def.fieldKey);
+      const hasCol = idxMap.has(colHeader);
+      const rawCustomVal = hasCol ? readCell(rawRow, colHeader) : "";
+      const parsedCustom = parseSpreadsheetCustomFieldValue(def, rawCustomVal);
+      if (parsedCustom.error) {
+        errors.push(parsedCustom.error);
+      } else if (parsedCustom.value !== undefined) {
+        rowCustomFields[def.fieldKey] = parsedCustom.value;
+      }
+    }
+
     const lowerStatus = (rawStatus || "active").toLowerCase();
     let isActive = true;
     if (lowerStatus === "active" || lowerStatus === "visible" || lowerStatus === "1" || lowerStatus === "true") {
@@ -796,6 +1014,7 @@ export function validateImportedSpreadsheetRows(params: {
               initialStock: parsedStock,
               images: imageResult.images,
               isActive,
+              ...(Object.keys(rowCustomFields).length > 0 ? { customFields: rowCustomFields } : {}),
             }
           : undefined,
     });

@@ -40,7 +40,7 @@ export function BasicHomepage() {
     : null;
 
   return (
-    <div data-package-view="basic">
+    <div data-package-view="starter">
       {/* 1. Standard Professional Hero Banner */}
       <BasicHeroSection />
 

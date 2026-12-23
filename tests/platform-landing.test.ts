@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import React from "../webbharari-website/node_modules/react/index.js";
+import { renderToStaticMarkup } from "../webbharari-website/node_modules/react-dom/server.js";
+import { AppRouterContext } from "../webbharari-website/node_modules/next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { PACKAGES_CONFIG } from "../webbharari-website/src/config/packages.config.ts";
 import { PLATFORM_TRANSLATIONS } from "../webbharari-website/src/config/platform-i18n.ts";
 import {
@@ -16,11 +17,12 @@ import { classifyHostAndRoute, getHostConfigFromEnv } from "../webbharari-websit
 import { isPlatformMarketingPath } from "../webbharari-website/src/lib/routing/platform-mode.ts";
 import { TEMPLATE_METADATA_REGISTRY } from "../webbharari-website/src/lib/templates/metadata.ts";
 import { PlatformLandingPage } from "../webbharari-website/src/components/platform/PlatformLandingPage.tsx";
+import { PricingSection } from "../webbharari-website/src/components/platform/sections/PricingSection.tsx";
 
 test("Platform showcase references real local assets on disk and aligns with TEMPLATE_METADATA_REGISTRY", () => {
   for (const item of PLATFORM_TEMPLATE_SHOWCASE) {
-    const deskPath = path.join(process.cwd(), "public", item.desktopImage.replace(/^\//, ""));
-    const mobPath = path.join(process.cwd(), "public", item.mobileImage.replace(/^\//, ""));
+    const deskPath = path.join(process.cwd(), "webbharari-website", "public", item.desktopImage.replace(/^\//, ""));
+    const mobPath = path.join(process.cwd(), "webbharari-website", "public", item.mobileImage.replace(/^\//, ""));
     assert.ok(fs.existsSync(deskPath), `Missing desktop screenshot: ${item.desktopImage}`);
     assert.ok(fs.existsSync(mobPath), `Missing mobile screenshot: ${item.mobileImage}`);
 
@@ -42,14 +44,33 @@ test("Platform showcase references real local assets on disk and aligns with TEM
 });
 
 test("PlatformLandingPage SSR renders agency experience cleanly using PACKAGES_CONFIG without DemoControlPanel or fake stats", () => {
-  const html = renderToStaticMarkup(React.createElement(PlatformLandingPage));
+  const html = renderToStaticMarkup(
+    React.createElement(
+      AppRouterContext.Provider,
+      {
+        value: {
+          push: () => {},
+          replace: () => {},
+          refresh: () => {},
+          back: () => {},
+          forward: () => {},
+          prefetch: async () => {},
+        },
+      },
+      React.createElement(PlatformLandingPage)
+    )
+  );
+
+  const pricingHtml = renderToStaticMarkup(
+    React.createElement(PricingSection, { onSelectPlan: () => {} })
+  );
 
   assert.ok(html.includes(PLATFORM_AGENCY_CONFIG.brandName));
   assert.ok(html.includes("Better Website."));
   assert.ok(html.includes("data-platform-theme=\"light\""));
-  assert.ok(html.includes(PACKAGES_CONFIG.basic.pricing.oneTimeLabel));
-  assert.ok(html.includes(PACKAGES_CONFIG.premium.pricing.oneTimeLabel));
-  assert.ok(html.includes(PACKAGES_CONFIG.advanced.pricing.oneTimeLabel));
+  assert.ok(pricingHtml.includes(PACKAGES_CONFIG.starter.pricing.oneTimeLabel));
+  assert.ok(pricingHtml.includes(PACKAGES_CONFIG.business.pricing.oneTimeLabel));
+  assert.ok(pricingHtml.includes(PACKAGES_CONFIG.premium.pricing.oneTimeLabel));
   assert.ok(html.includes("/demo/designer-dresses"));
   assert.ok(html.includes("/demo/jewellery-maison"));
   assert.equal(html.includes("demo-control-panel"), false);
@@ -59,7 +80,7 @@ test("PlatformLandingPage SSR renders agency experience cleanly using PACKAGES_C
 
 test("Platform light/dark CSS tokens and EN/Marathi dictionaries are complete and non-empty", () => {
   const tokensCss = fs.readFileSync(
-    path.join(process.cwd(), "styles", "platform-tokens.css"),
+    path.join(process.cwd(), "webbharari-website", "src", "styles", "platform-tokens.css"),
     "utf8"
   );
   assert.ok(tokensCss.includes("#ffffff"));
@@ -102,7 +123,7 @@ test("Platform marketing routes stay strictly isolated from tenant custom domain
         tenant: {
           tenantId: "ten_a",
           tenantSlug: "shop-a",
-          packageId: "premium",
+          packageId: "business",
           hostname: "shop-a.example",
         },
       }),

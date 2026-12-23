@@ -105,7 +105,7 @@ test("DD-FE-003: mapPublicBusinessToRuntime preserves Designer Dresses palette/t
       slug: "vastra-udyof",
       businessName: "Vastra Udyof",
       industryType: "clothing",
-      packageId: "advanced",
+      packageId: "premium",
       businessMode: "catalogue_only",
       defaultLocale: "en",
       supportedLocales: ["en", "mr"],

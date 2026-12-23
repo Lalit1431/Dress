@@ -616,7 +616,7 @@ export async function createSuperAdminTenant(
     typeof payload.industryType === "string" && payload.industryType.trim()
       ? payload.industryType.trim()
       : "clothing";
-  const packageId = typeof payload.packageId === "string" ? payload.packageId.trim() : "basic";
+  const packageId = typeof payload.packageId === "string" ? payload.packageId.trim() : "starter";
   const status = typeof payload.status === "string" ? payload.status.trim() : "active";
 
   if (!businessName || !slug || !VALID_TENANT_STATUSES.has(status)) {

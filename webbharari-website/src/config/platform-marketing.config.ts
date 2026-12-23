@@ -100,7 +100,7 @@ export const PLATFORM_AGENCY_CONFIG = {
   seo: {
     title: `${process.env.NEXT_PUBLIC_AGENCY_NAME?.trim() || APP_CONFIG.salesEnquiry.agencyName} — Multi-Business Website Builder & Agency Platform`,
     description:
-      "Launch a fast, mobile-first business website tailored to your brand. Preview live industry templates, compare Basic, Premium & Advanced packages, and launch on Cloudflare infrastructure.",
+      "Launch a fast, mobile-first business website tailored to your brand. Preview live industry templates, compare Starter, Business & Premium packages, and launch on Cloudflare infrastructure.",
     baseUrl: resolvePlatformBaseUrl(),
   },
   social: {
@@ -135,7 +135,7 @@ export const PLATFORM_TEMPLATE_SHOWCASE: PlatformTemplateShowcaseItem[] = [
       "आयव्हरी, बरगंडी आणि शॅम्पेन गोल्ड रंगातील लक्झरी फॅशन वेबसाइट — सिनेमॅटिक GSAP अ‍ॅनिमेशन, कॅटलॉग फिल्टर्स, विशलिस्ट, कार्ट आणि WhatsApp ऑर्डरिंगसह.",
     features: ["GSAP Editorial Hero", "Product Catalogue", "Cart & WhatsApp Order"],
     featuresMr: ["GSAP सिनेमॅटिक हिरो", "उत्पादन कॅटलॉग", "कार्ट आणि WhatsApp ऑर्डर"],
-    supportedPackages: ["basic", "premium", "advanced"],
+    supportedPackages: ["starter", "business", "premium"],
     languages: TEMPLATE_METADATA_REGISTRY["fashion-couture"].supportedLocales,
   },
   {
@@ -158,7 +158,7 @@ export const PLATFORM_TEMPLATE_SHOWCASE: PlatformTemplateShowcaseItem[] = [
       "शाही मरून आणि अँटिक गोल्ड रंगातील मराठमोळे वधू दागिने शोरूम — उत्पादन कॅटलॉग, थेट WhatsApp चौकशी आणि इंग्रजी-मराठी सपोर्टसह.",
     features: ["Royal Bridal Design", "Jewellery Catalogue", "WhatsApp Enquiry", "English & Marathi"],
     featuresMr: ["शाही वधू डिझाइन", "दागिने कॅटलॉग", "WhatsApp चौकशी", "इंग्रजी आणि मराठी"],
-    supportedPackages: ["basic", "premium", "advanced"],
+    supportedPackages: ["starter", "business", "premium"],
     languages: ["en", "mr"],
   },
   {
@@ -181,7 +181,7 @@ export const PLATFORM_TEMPLATE_SHOWCASE: PlatformTemplateShowcaseItem[] = [
       "जलद लोडिंग आणि स्वच्छ मांडणीसह छोटे व्यवसाय व स्थानिक दुकानदारांसाठी तयार केलेली कॅटलॉग वेबसाइट — थेट WhatsApp चौकशी सुविधेसह.",
     features: ["Fast Static Load", "Clean Catalogue Grid", "Direct WhatsApp CTA"],
     featuresMr: ["वेगवान लोडिंग", "स्वच्छ कॅटलॉग मांडणी", "थेट WhatsApp बटण"],
-    supportedPackages: ["basic", "premium", "advanced"],
+    supportedPackages: ["starter", "business", "premium"],
     languages: TEMPLATE_METADATA_REGISTRY["basic-essential"].supportedLocales,
   },
   {
@@ -200,7 +200,7 @@ export const PLATFORM_TEMPLATE_SHOWCASE: PlatformTemplateShowcaseItem[] = [
       "पारंपारिक महाराष्ट्रीयन वधू दागिन्यांसाठी मरून आणि राजेशाही सोनेरी थीमचे खास कस्टम डिझाइन (आगामी फेज H5).",
     features: ["Custom Bridal Layout", "EN / मराठी Built-In", "Catalogue + WhatsApp"],
     featuresMr: ["कस्टम वधू मांडणी", "EN / मराठी भाषा", "कॅटलॉग + WhatsApp"],
-    supportedPackages: ["basic", "premium", "advanced"],
+    supportedPackages: ["starter", "business", "premium"],
     languages: ["en", "mr"],
   },
 ];

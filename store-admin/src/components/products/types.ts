@@ -1,3 +1,4 @@
+import type { CustomFieldPrimitiveValue } from "@shared/extensions/types";
 import { resolveApiUrl } from "@/components/clientApi";
 import type { DashboardLang } from "@/components/dashboard/types";
 
@@ -51,6 +52,7 @@ export interface AdminProductItem {
   }>;
   variants?: AdminProductVariant[];
   totalStock: number;
+  customFields?: Record<string, CustomFieldPrimitiveValue>;
 }
 
 export interface AdminCategoryItem {

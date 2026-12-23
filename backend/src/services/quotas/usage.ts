@@ -289,6 +289,7 @@ export async function checkTenantStorageAccountingCompleteness(params: {
   db: AppDatabase;
   tenantId: string;
   bucket?: R2Bucket;
+  privateBucket?: R2Bucket;
 }): Promise<{
   complete: boolean;
   unaccountedKeys: string[];
@@ -324,12 +325,14 @@ export async function checkTenantStorageAccountingCompleteness(params: {
   }
 
   let truncated = false;
-  if (params.bucket && bucketSupportsListing(params.bucket)) {
-    const listing = await listBucketObjectsForTenant(params.bucket, params.tenantId);
-    truncated = listing.truncated;
-    for (const obj of listing.objects) {
-      if (!pendingOrActiveKeys.has(obj.key)) {
-        unaccounted.add(obj.key);
+  for (const b of [params.bucket, params.privateBucket]) {
+    if (b && bucketSupportsListing(b)) {
+      const listing = await listBucketObjectsForTenant(b, params.tenantId);
+      if (listing.truncated) truncated = true;
+      for (const obj of listing.objects) {
+        if (!pendingOrActiveKeys.has(obj.key)) {
+          unaccounted.add(obj.key);
+        }
       }
     }
   }
@@ -370,6 +373,9 @@ export function computeStorageMetric(params: {
   limitMb: number;
   accountingComplete: boolean;
   unaccountedKeysCount: number;
+  publicBytes?: number;
+  privateBytes?: number;
+  fileCount?: number;
 }): StorageResourceUsageContract {
   const usedBytes = Math.max(0, Math.round(params.usedBytes));
   const reservedBytes = Math.max(0, Math.round(params.reservedBytes));
@@ -396,6 +402,9 @@ export function computeStorageMetric(params: {
     overQuota,
     accountingComplete: params.accountingComplete,
     unaccountedKeysCount: params.unaccountedKeysCount,
+    publicBytes: Math.max(0, Math.round(params.publicBytes ?? usedBytes)),
+    privateBytes: Math.max(0, Math.round(params.privateBytes ?? 0)),
+    fileCount: Math.max(0, Math.round(params.fileCount ?? 0)),
   };
 }
 
@@ -403,6 +412,7 @@ export async function getTenantResourceUsage(params: {
   db: AppDatabase;
   tenantId: string;
   bucket?: R2Bucket;
+  privateBucket?: R2Bucket;
   nowIso?: string;
 }): Promise<TenantResourceUsageContract> {
   const nowIso = params.nowIso ?? new Date().toISOString();
@@ -434,6 +444,9 @@ export async function getTenantResourceUsage(params: {
         .select({
           usedBytes: sql<number>`COALESCE(SUM(CASE WHEN ${tenantMediaObjects.status} IN ('active', 'deleting', 'finalizing') THEN ${tenantMediaObjects.actualBytes} ELSE 0 END), 0)`,
           reservedBytes: sql<number>`COALESCE(SUM(CASE WHEN (${tenantMediaObjects.status} = 'pending_upload' AND ${tenantMediaObjects.expiresAt} > ${nowIso}) OR (${tenantMediaObjects.status} = 'finalizing' AND ${tenantMediaObjects.actualBytes} = 0) THEN ${tenantMediaObjects.reservedBytes} ELSE 0 END), 0)`,
+          publicBytes: sql<number>`COALESCE(SUM(CASE WHEN ${tenantMediaObjects.status} IN ('active', 'deleting', 'finalizing') AND ${tenantMediaObjects.bucketId} = 'public' THEN ${tenantMediaObjects.actualBytes} ELSE 0 END), 0)`,
+          privateBytes: sql<number>`COALESCE(SUM(CASE WHEN ${tenantMediaObjects.status} IN ('active', 'deleting', 'finalizing') AND ${tenantMediaObjects.bucketId} = 'private' THEN ${tenantMediaObjects.actualBytes} ELSE 0 END), 0)`,
+          fileCount: sql<number>`COALESCE(SUM(CASE WHEN ${tenantMediaObjects.status} = 'active' THEN 1 ELSE 0 END), 0)`,
         })
         .from(tenantMediaObjects)
         .where(eq(tenantMediaObjects.tenantId, params.tenantId)),
@@ -441,6 +454,7 @@ export async function getTenantResourceUsage(params: {
         db: params.db,
         tenantId: params.tenantId,
         bucket: params.bucket,
+        privateBucket: params.privateBucket,
       }),
     ]);
 
@@ -457,6 +471,9 @@ export async function getTenantResourceUsage(params: {
     limitMb: Number(tp.storageLimitMb ?? 500),
     accountingComplete: completeness.complete,
     unaccountedKeysCount: completeness.unaccountedKeys.length,
+    publicBytes: Number(mediaSumRows[0]?.publicBytes ?? 0),
+    privateBytes: Number(mediaSumRows[0]?.privateBytes ?? 0),
+    fileCount: Number(mediaSumRows[0]?.fileCount ?? 0),
   });
 
   const anyOverQuota = productsMetric.overQuota || staffMetric.overQuota || storageMetric.overQuota;

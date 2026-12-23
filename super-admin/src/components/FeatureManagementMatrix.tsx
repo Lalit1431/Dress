@@ -16,6 +16,10 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import {
+  CANONICAL_PACKAGE_META,
+  CANONICAL_PACKAGE_ORDER,
+} from "@shared/contracts/packages";
 import { adminApiFetch } from "@/components/shared/store-admin/clientApi";
 import { formatINR } from "@/lib/utils";
 import { StatusBadge } from "./ui/StatusBadge";
@@ -303,12 +307,21 @@ export const FEATURE_MATRIX_DEFINITIONS: FeatureMatrixDefinition[] = [
 const MATRIX_DEF_BY_KEY = new Map(FEATURE_MATRIX_DEFINITIONS.map((d) => [d.key, d]));
 
 const PACKAGE_DISPLAY_META: Record<string, { label: string; badge: string }> = {
-  basic: { label: "Starter", badge: "Small Businesses" },
-  premium: { label: "Business", badge: "Recommended" },
-  advanced: { label: "Premium", badge: "Full Commerce Suite" },
+  starter: {
+    label: CANONICAL_PACKAGE_META.starter.name,
+    badge: CANONICAL_PACKAGE_META.starter.badge,
+  },
+  business: {
+    label: CANONICAL_PACKAGE_META.business.name,
+    badge: CANONICAL_PACKAGE_META.business.badge,
+  },
+  premium: {
+    label: CANONICAL_PACKAGE_META.premium.name,
+    badge: CANONICAL_PACKAGE_META.premium.badge,
+  },
 };
 
-const PACKAGE_ORDER = ["basic", "premium", "advanced"] as const;
+const PACKAGE_ORDER = CANONICAL_PACKAGE_ORDER;
 
 function sortPackages(items: MatrixPackageItem[]): MatrixPackageItem[] {
   const rank = new Map<string, number>(PACKAGE_ORDER.map((id, idx) => [id, idx]));

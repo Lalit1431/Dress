@@ -16,8 +16,10 @@ import {
   Trash2,
 } from "lucide-react";
 import type { TenantResourceUsageContract } from "@shared/contracts/api";
+import { CANONICAL_PACKAGE_LABELS } from "@shared/contracts/packages";
 import { adminApiFetch } from "@/lib/clientApi";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { ClientExtensionsSection } from "./ClientExtensionsSection";
 import type { EditablePackageItem } from "./PackageEditModal";
 
 export interface TenantWebsiteConfig {
@@ -70,11 +72,7 @@ interface ClientDetailsViewProps {
   onBanner: (msg: string) => void;
 }
 
-const PACKAGE_LABELS: Record<string, string> = {
-  basic: "Starter",
-  premium: "Business",
-  advanced: "Premium",
-};
+const PACKAGE_LABELS: Record<string, string> = CANONICAL_PACKAGE_LABELS;
 
 const inputClass =
   "w-full rounded border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[13px] text-[#102544] placeholder:text-[#64748B] focus:border-[#FF7900] focus:outline-none dark:border-[#1E3557] dark:bg-[#0B1220] dark:text-[#F8FAFC]";
@@ -975,6 +973,14 @@ export function ClientDetailsView({
           </div>
         </form>
       </section>
+
+      {/* Modular Extensions */}
+      <ClientExtensionsSection
+        tenantId={tenant.id}
+        tenantName={tenant.businessName}
+        packageLabel={PACKAGE_LABELS[tenant.packageId] ?? tenant.packageId}
+        onBanner={onBanner}
+      />
 
       {/* Custom Domain Management (Existing Domains Infrastructure) */}
       <section className={`${panelClass} space-y-4`}>

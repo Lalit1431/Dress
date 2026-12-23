@@ -41,7 +41,7 @@ function resolveClientExportName(clientConfigPath) {
   return {
     exportName: match[1],
     defaultMode: source.match(/appMode:\s*["'](demo|production)["']/)?.[1],
-    defaultPkg: source.match(/purchasedPackage:\s*["'](basic|premium|advanced)["']/)?.[1],
+    defaultPkg: source.match(/purchasedPackage:\s*["'](starter|business|premium)["']/)?.[1],
   };
 }
 
@@ -96,7 +96,7 @@ function main() {
   const envMode = process.env.NEXT_PUBLIC_APP_MODE?.trim().toLowerCase();
   const envPkg = process.env.NEXT_PUBLIC_DEFAULT_PACKAGE?.trim().toLowerCase();
   const effectiveMode = args.mode ?? envMode ?? defaultMode ?? "production";
-  const effectivePkg = args.pkg ?? envPkg ?? defaultPkg ?? "basic";
+  const effectivePkg = args.pkg ?? envPkg ?? defaultPkg ?? "starter";
 
   const originalActiveFile = fs.readFileSync(ACTIVE_CLIENT_FILE, "utf8");
 

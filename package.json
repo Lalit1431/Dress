@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev:all": "node scripts/orchestrate.mjs dev:all",
+    "dev:webhook-proxy": "node scripts/razorpay-webhook-proxy.mjs",
     "dev:backend": "npm --prefix backend run dev",
     "dev:website": "npm --prefix webbharari-website run dev",
     "dev:superadmin": "npm --prefix super-admin run dev",
@@ -20,7 +21,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/storefront.test.ts tests/db-isolation.test.ts tests/host-routing.test.ts tests/auth-rbac-r2.test.ts tests/storefront-tenant.test.ts tests/store-admin.test.ts tests/super-admin.test.ts tests/super-admin-login.test.ts tests/platform-landing.test.ts tests/jewellery-template.test.ts tests/hybrid-template-h1.test.ts tests/hybrid-template-h2.test.ts tests/db-scalability-load.test.ts",
+    "test": "tsx --tsconfig backend/tsconfig.json --test tests/auth/*.test.ts tests/storefront/*.test.ts tests/entitlements/*.test.ts tests/customer-auth/*.test.ts tests/payments/*.test.ts tests/variants/bulk-import-variants.test.ts tests/extensions/extensions.test.ts tests/media/*.test.ts tests/scripts/clone-client.test.ts tests/db-isolation.test.ts tests/host-routing.test.ts tests/auth-rbac-r2.test.ts tests/store-admin.test.ts tests/super-admin.test.ts tests/db-scalability-load.test.ts tests/hybrid-template-h1-db.test.ts && tsx --tsconfig webbharari-website/tsconfig.json --test tests/storefront.test.ts tests/storefront-tenant.test.ts tests/super-admin-login.test.ts tests/platform-landing.test.ts tests/jewellery-template.test.ts tests/hybrid-template-h1.test.ts tests/hybrid-template-h2.test.ts && tsx --tsconfig store-admin/tsconfig.json --test tests/variants/variants.test.ts tests/extensions/store-admin-bulk-custom-fields.test.ts && tsx --tsconfig clients/designer-dresses/tsconfig.json --test tests/frontend/designer-dresses.test.ts && tsx --tsconfig clients/demo-jewellery/tsconfig.json --test tests/frontend/cart-validation.test.ts",
     "test:db": "tsx --test tests/db-isolation.test.ts",
     "test:scalability": "tsx --test tests/db-scalability-load.test.ts",
     "test:routing": "tsx --test tests/host-routing.test.ts",

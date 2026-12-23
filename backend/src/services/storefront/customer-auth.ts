@@ -129,7 +129,7 @@ function clearCustomerCookies(isSecure: boolean): string[] {
   return [buildClearCustomerSessionCookie(isSecure), buildClearCustomerCsrfCookie(isSecure)];
 }
 
-async function resolveActiveTenantForCustomerAuth(
+export async function resolveActiveTenantForCustomerAuth(
   deps: CustomerAuthDeps,
   rawTenantSlug: string
 ): Promise<
@@ -330,7 +330,7 @@ export async function revokeAllCustomerSessions(
     );
 }
 
-async function resolveAuthenticatedCustomerSession(
+export async function resolveAuthenticatedCustomerSession(
   deps: CustomerAuthDeps,
   tenantId: string
 ): Promise<

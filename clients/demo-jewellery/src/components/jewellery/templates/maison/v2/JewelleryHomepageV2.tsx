@@ -145,7 +145,7 @@ function JewelleryStarterHomepage() {
 
 export function JewelleryHomepageV2() {
   const { packageType } = usePackage();
-  const isStarter = packageType === "basic";
+  const isStarter = packageType === "starter";
 
   return (
     <div

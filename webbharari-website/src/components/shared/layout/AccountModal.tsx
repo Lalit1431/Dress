@@ -102,7 +102,7 @@ export function AccountModal() {
                     Interactive Demo Preview
                   </p>
                   <p className="mt-1 text-muted-text">
-                    Simulated customer sign-in and order tracking preview for the Advanced package. No real authentication or live payment data is used.
+                    Simulated customer sign-in and order tracking preview for the Premium package. No real authentication or live payment data is used.
                   </p>
                 </div>
 
@@ -188,7 +188,7 @@ export function AccountModal() {
               </div>
             ) : (
               <p className="text-muted-text mt-4 text-xs leading-relaxed">
-                Customer accounts and live order tracking are included in the Advanced package. In this
+                Customer accounts and live order tracking are included in the Premium package. In this
                 preview, your Wishlist and Shopping Bag stay saved directly in your browser.
               </p>
             )}

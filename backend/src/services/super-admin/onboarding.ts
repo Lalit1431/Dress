@@ -52,7 +52,7 @@ export async function onboardSuperAdminClient(
     typeof payload.industryType === "string" && payload.industryType.trim()
       ? payload.industryType.trim()
       : "clothing";
-  const packageId = typeof payload.packageId === "string" ? payload.packageId.trim() : "basic";
+  const packageId = typeof payload.packageId === "string" ? payload.packageId.trim() : "starter";
   const logoUrl = typeof payload.logoUrl === "string" ? payload.logoUrl.trim() : "";
   const primaryColor = typeof payload.primaryColor === "string" ? payload.primaryColor.trim() : "#541522";
   const secondaryColor = typeof payload.secondaryColor === "string" ? payload.secondaryColor.trim() : "#C5A059";

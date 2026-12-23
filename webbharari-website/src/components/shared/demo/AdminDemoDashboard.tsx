@@ -88,14 +88,14 @@ export function AdminDemoDashboard() {
     };
   }, [state]);
 
-  // Guard: Restrict if not Demo Mode + Advanced Package
-  if (!isDemoMode || packageType !== "advanced") {
+  // Guard: Restrict if not Demo Mode + Premium Package
+  if (!isDemoMode || packageType !== "premium") {
     return (
       <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-6 lg:px-12">
         <PackageBlockedNotice
-          requiredPackage="advanced"
+          requiredPackage="premium"
           featureTitle="Admin Dashboard Preview"
-          description="The interactive admin dashboard—including product CRUD, inventory management, order tracking, customer management, and sales analytics—is exclusive to the Advanced package."
+          description="The interactive admin dashboard—including product CRUD, inventory management, order tracking, customer management, and sales analytics—is exclusive to the Premium package."
         />
       </div>
     );

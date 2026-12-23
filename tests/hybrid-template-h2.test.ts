@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import React from "../webbharari-website/node_modules/react/index.js";
+import { renderToStaticMarkup } from "../webbharari-website/node_modules/react-dom/server.js";
 import { demoJewelleryClientConfig } from "../webbharari-website/src/clients/demo-jewellery/client.config.ts";
 import { designerDressesClientConfig } from "../webbharari-website/src/clients/designer-dresses/client.config.ts";
 import { getPackageFeatures } from "../webbharari-website/src/config/features.config.ts";
@@ -24,11 +24,11 @@ function buildPayloadForTenant(params: {
 }): SerializedStorefrontPayload {
   const baseClient =
     params.industry === "jewellery" ? demoJewelleryClientConfig : designerDressesClientConfig;
-  const entitledFeatures = getPackageFeatures("premium");
+  const entitledFeatures = getPackageFeatures("business");
   const resolvedTemplate = resolveTenantTemplateSelection({
     tenantId: params.tenantId,
     industryType: params.industry,
-    packageType: "premium",
+    packageType: "business",
     entitledFeatures,
     templateId: params.templateId,
     templateVersion: params.templateVersion,
@@ -41,7 +41,7 @@ function buildPayloadForTenant(params: {
     tenantId: params.tenantId,
     tenantSlug: params.tenantId,
     trustedHostname: `${params.tenantId}.example`,
-    packageType: "premium",
+    packageType: "business",
     designVariant: resolvedTemplate.designVariant,
     resolvedTemplate,
     enabledFeatures: entitledFeatures,

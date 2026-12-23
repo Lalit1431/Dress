@@ -22,7 +22,7 @@ import { TrendingSection } from "./TrendingSection";
  */
 export function PremiumHomepageV110() {
   return (
-    <div data-package-view="premium" data-template-version="1.1.0">
+    <div data-package-view="business" data-template-version="1.1.0">
       <OverrideSlotRenderer slot="Hero" fallback={<AnimatedHeroSection />} />
       <BrandHighlights />
       <TrendingSection />

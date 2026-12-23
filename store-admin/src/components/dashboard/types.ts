@@ -1,3 +1,8 @@
+import {
+  CANONICAL_PACKAGE_LABELS,
+  getCanonicalPackageLabel,
+} from "@shared/contracts/packages";
+
 export type StoreAdminTab =
   | "overview"
   | "products"
@@ -7,8 +12,10 @@ export type StoreAdminTab =
   | "payments"
   | "payment-settings"
   | "customers"
+  | "media"
   | "customization"
-  | "staff";
+  | "staff"
+  | `ext:${string}`;
 
 export type DashboardLang = "en" | "mr";
 
@@ -16,21 +23,9 @@ export type BusinessMode = "catalogue_only" | "catalogue_whatsapp" | "ecommerce"
 
 export const UPGRADE_CONTACT_EMAIL = "webbharari@gmail.com";
 
-export const PACKAGE_LABELS: Record<string, string> = {
-  basic: "Starter",
-  premium: "Business",
-  advanced: "Premium",
-};
+export const PACKAGE_LABELS: Record<string, string> = CANONICAL_PACKAGE_LABELS;
 
-export function getPackageLabel(packageId?: string | null, fallbackName?: string | null): string {
-  if (packageId && PACKAGE_LABELS[packageId]) {
-    return PACKAGE_LABELS[packageId];
-  }
-  if (fallbackName && fallbackName.trim()) {
-    return fallbackName;
-  }
-  return packageId ? packageId.charAt(0).toUpperCase() + packageId.slice(1) : "Starter";
-}
+export const getPackageLabel = getCanonicalPackageLabel;
 
 export function formatStorageBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 MB";
@@ -63,6 +58,7 @@ export const DASHBOARD_COPY = {
     categories: "Categories",
     inventory: "Inventory",
     customers: "Customers",
+    media: "Media & Files",
     customization: "Website Settings",
     staff: "Staff Management",
     overviewGroup: "Overview",
@@ -97,6 +93,7 @@ export const DASHBOARD_COPY = {
     categories: "श्रेण्या",
     inventory: "इन्व्हेंटरी",
     customers: "ग्राहक",
+    media: "मीडिया आणि फाइल्स",
     customization: "वेबसाइट सेटिंग्ज",
     staff: "स्टाफ व्यवस्थापन",
     overviewGroup: "आढावा",

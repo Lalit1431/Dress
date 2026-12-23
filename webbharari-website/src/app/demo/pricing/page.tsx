@@ -6,7 +6,7 @@ import { PricingComparisonView } from "@/components/shared/demo/PricingCompariso
 export const metadata: Metadata = {
   title: "Website Packages & Pricing",
   description:
-    "Compare Basic, Premium, and Advanced e-commerce website packages and experience live interactive previews.",
+    "Compare Starter, Business, and Premium e-commerce website packages and experience live interactive previews.",
   robots: { index: false, follow: false },
 };
 

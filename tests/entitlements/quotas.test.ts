@@ -1001,7 +1001,7 @@ test("ENT-QUOTA-010: Authoritative usage context, package upgrade/downgrade conf
         origin: "https://admin.webbharari.in",
         sessionToken: superTokens.sessionToken,
         csrfToken: superTokens.csrfToken,
-        body: { packageId: "basic" },
+        body: { packageId: "starter" },
       }
     );
     assert.equal(downgradeDenied.status, 409);
@@ -1022,7 +1022,7 @@ test("ENT-QUOTA-010: Authoritative usage context, package upgrade/downgrade conf
         origin: "https://admin.webbharari.in",
         sessionToken: superTokens.sessionToken,
         csrfToken: superTokens.csrfToken,
-        body: { packageId: "basic", confirmOverQuotaDowngrade: true },
+        body: { packageId: "starter", confirmOverQuotaDowngrade: true },
       }
     );
     assert.equal(downgradeOk.status, 200);
@@ -1049,7 +1049,7 @@ test("ENT-QUOTA-010: Authoritative usage context, package upgrade/downgrade conf
       origin: "https://admin.webbharari.in",
       sessionToken: superTokens.sessionToken,
       csrfToken: superTokens.csrfToken,
-      body: { packageId: "basic", maxProducts: 75 },
+      body: { packageId: "starter", maxProducts: 75 },
     });
     assert.equal(pkgEditRes.status, 200);
 
@@ -1146,7 +1146,7 @@ test("ENT-QUOTA-011: Stale finalizing recovery, downgrade check on pending grant
     assert.equal(recoveredLanded?.actualBytes, landedBytes.byteLength);
 
     // 2. Package storage downgrade check before PUT -> rejects pending grant that now exceeds limit
-    await ctx.db.update(packages).set({ storageLimitMb: 1 }).where(eq(packages.id, "basic"));
+    await ctx.db.update(packages).set({ storageLimitMb: 1 }).where(eq(packages.id, "starter"));
     const existingLargeBytes = 1024 * 1024 - 100;
     await ctx.db.insert(tenantMediaObjects).values({
       id: "med_existing_fill",

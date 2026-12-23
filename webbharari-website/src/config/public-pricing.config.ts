@@ -20,7 +20,7 @@ export interface PublicPricingPlan {
 export const PUBLIC_PRICING_PLANS: PublicPricingPlan[] = [
   {
     id: "starter",
-    internalPackageId: "basic",
+    internalPackageId: "starter",
     name: "Starter",
     audience: "Small Businesses",
     setupPrice: "₹2,999",
@@ -42,7 +42,7 @@ export const PUBLIC_PRICING_PLANS: PublicPricingPlan[] = [
   },
   {
     id: "business",
-    internalPackageId: "premium",
+    internalPackageId: "business",
     name: "Business",
     audience: "Growing Businesses",
     recommended: true,
@@ -65,7 +65,7 @@ export const PUBLIC_PRICING_PLANS: PublicPricingPlan[] = [
   },
   {
     id: "premium",
-    internalPackageId: "advanced",
+    internalPackageId: "premium",
     name: "Premium",
     audience: "Established Brands",
     setupPrice: "₹9,999",

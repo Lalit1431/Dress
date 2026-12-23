@@ -26,7 +26,7 @@ export function PricingComparisonView() {
 
   const handlePreviewPackage = (pkg: PackageType) => {
     setDemoPackage(pkg);
-    if (pkg === "advanced") {
+    if (pkg === "premium") {
       router.push("/demo/admin");
     } else {
       router.push("/");
@@ -60,7 +60,7 @@ export function PricingComparisonView() {
             Choose Your Storefront Tier
           </h1>
           <p className="mt-3 font-editorial text-lg italic text-muted-text sm:text-xl">
-            Experience Basic, Premium, and Advanced live before choosing the right launch package for your brand.
+            Experience Starter, Business, and Premium live before choosing the right launch package for your brand.
           </p>
         </header>
 
@@ -69,7 +69,7 @@ export function PricingComparisonView() {
           {PACKAGE_ORDER.map((pkgId) => {
             const pkg = PACKAGES_CONFIG[pkgId];
             const isCurrent = packageType === pkgId;
-            const isFeatured = pkgId === "premium";
+            const isFeatured = pkgId === "business";
 
             return (
               <div
@@ -212,9 +212,9 @@ export function PricingComparisonView() {
               <thead className="border-b border-gold/30 bg-ivory-muted text-[11px] font-semibold uppercase tracking-[0.18em] text-charcoal">
                 <tr>
                   <th className="px-5 py-4">Capability</th>
-                  <th className="px-5 py-4 text-center">Basic ({PACKAGES_CONFIG.basic.pricing.oneTimeLabel})</th>
-                  <th className="px-5 py-4 text-center text-burgundy">Premium ({PACKAGES_CONFIG.premium.pricing.oneTimeLabel})</th>
-                  <th className="px-5 py-4 text-center">Advanced (From ₹25,000)</th>
+                  <th className="px-5 py-4 text-center">Starter ({PACKAGES_CONFIG.starter.pricing.oneTimeLabel})</th>
+                  <th className="px-5 py-4 text-center text-burgundy">Business ({PACKAGES_CONFIG.business.pricing.oneTimeLabel})</th>
+                  <th className="px-5 py-4 text-center">Premium ({PACKAGES_CONFIG.premium.pricing.oneTimeLabel})</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gold/15">

@@ -249,7 +249,7 @@ test("PAY-001 & PAY-002: entitlement gating, fail-closed encryption, masked conf
     assert.equal(JSON.stringify(pub.body).includes("RotatedSecret"), false);
 
     // Super Admin status is strictly read-only with zero secrets
-    const sa = await getSuperAdminPaymentStatus(ctx.db, "ten_beta", "advanced");
+    const sa = await getSuperAdminPaymentStatus(ctx.db, "ten_beta", "premium");
     assert.equal(sa.eligible, true);
     assert.equal(sa.configured, true);
     assert.equal(sa.enabled, true);

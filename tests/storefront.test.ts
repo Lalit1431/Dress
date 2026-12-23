@@ -74,8 +74,8 @@ test("validateResellerEnquiry catches missing fields and accepts valid payload",
   assert.equal(Object.keys(validErrors).length, 0);
 });
 
-test("all referenced local image assets exist on disk in public/", () => {
-  const publicDir = path.resolve(process.cwd(), "public");
+test("all referenced local image assets exist on disk in webbharari-website/public/", () => {
+  const publicDir = path.resolve(process.cwd(), "webbharari-website", "public");
   const referenced = new Set<string>();
 
   for (const p of products) {
@@ -99,32 +99,32 @@ test("all referenced local image assets exist on disk in public/", () => {
   }
 });
 
-test("package feature flags enforce Basic, Premium and Advanced entitlements", () => {
-  assert.equal(hasFeature("basic", "standardHomepage"), true);
-  assert.equal(hasFeature("basic", "whatsappEnquiry"), true);
-  assert.equal(hasFeature("basic", "shoppingCart"), false);
-  assert.equal(hasFeature("basic", "wishlist"), false);
-  assert.equal(hasFeature("basic", "gsapAnimations"), false);
-  assert.equal(hasFeature("basic", "adminDashboard"), false);
+test("package feature flags enforce Starter, Business and Premium entitlements", () => {
+  assert.equal(hasFeature("starter", "standardHomepage"), true);
+  assert.equal(hasFeature("starter", "whatsappEnquiry"), true);
+  assert.equal(hasFeature("starter", "shoppingCart"), false);
+  assert.equal(hasFeature("starter", "wishlist"), false);
+  assert.equal(hasFeature("starter", "gsapAnimations"), false);
+  assert.equal(hasFeature("starter", "adminDashboard"), false);
 
-  assert.equal(hasFeature("premium", "shoppingCart"), true);
-  assert.equal(hasFeature("premium", "wishlist"), true);
-  assert.equal(hasFeature("premium", "gsapAnimations"), true);
-  assert.equal(hasFeature("premium", "resellerEnquiries"), true);
-  assert.equal(hasFeature("premium", "adminDashboard"), false);
+  assert.equal(hasFeature("business", "shoppingCart"), true);
+  assert.equal(hasFeature("business", "wishlist"), true);
+  assert.equal(hasFeature("business", "gsapAnimations"), true);
+  assert.equal(hasFeature("business", "resellerEnquiries"), true);
+  assert.equal(hasFeature("business", "adminDashboard"), false);
 
-  assert.equal(hasFeature("advanced", "adminDashboard"), true);
-  assert.equal(hasFeature("advanced", "inventoryManagement"), true);
-  assert.equal(hasFeature("advanced", "salesAnalytics"), true);
+  assert.equal(hasFeature("premium", "adminDashboard"), true);
+  assert.equal(hasFeature("premium", "inventoryManagement"), true);
+  assert.equal(hasFeature("premium", "salesAnalytics"), true);
 });
 
 test("package pricing configuration matches business model", () => {
-  assert.equal(PACKAGES_CONFIG.basic.pricing.oneTimePrice, 5000);
-  assert.equal(PACKAGES_CONFIG.basic.pricing.monthlyMaintenance, 500);
-  assert.equal(PACKAGES_CONFIG.premium.pricing.oneTimePrice, 10000);
-  assert.equal(PACKAGES_CONFIG.premium.pricing.monthlyMaintenance, 750);
-  assert.equal(PACKAGES_CONFIG.advanced.pricing.oneTimePrice, 25000);
-  assert.equal(PACKAGES_CONFIG.advanced.pricing.monthlyMaintenance, 1500);
+  assert.equal(PACKAGES_CONFIG.starter.pricing.oneTimePrice, 2999);
+  assert.equal(PACKAGES_CONFIG.starter.pricing.monthlyMaintenance, 200);
+  assert.equal(PACKAGES_CONFIG.business.pricing.oneTimePrice, 5999);
+  assert.equal(PACKAGES_CONFIG.business.pricing.monthlyMaintenance, 400);
+  assert.equal(PACKAGES_CONFIG.premium.pricing.oneTimePrice, 9999);
+  assert.equal(PACKAGES_CONFIG.premium.pricing.monthlyMaintenance, 600);
 });
 
 test("sales enquiry WhatsApp URL routes to sales team, separate from demo storefront", () => {
@@ -156,16 +156,31 @@ test("brand customization applies overrides without mutating base brand config",
 });
 
 test("all configured client presets reference valid image assets on disk", () => {
-  const publicDir = path.resolve(process.cwd(), "public");
-  for (const client of [
-    designerDressesClientConfig,
-    demoJewelleryClientConfig,
-  ]) {
+  const clientPublicDirs = [
+    {
+      client: designerDressesClientConfig,
+      dirs: [
+        path.resolve(process.cwd(), "clients", "designer-dresses", "public"),
+        path.resolve(process.cwd(), "webbharari-website", "public"),
+      ],
+    },
+    {
+      client: demoJewelleryClientConfig,
+      dirs: [
+        path.resolve(process.cwd(), "clients", "demo-jewellery", "public"),
+        path.resolve(process.cwd(), "webbharari-website", "public"),
+      ],
+    },
+  ];
+  for (const { client, dirs } of clientPublicDirs) {
     assert.ok(client.products.length > 0, `${client.clientId} has products`);
     for (const p of client.products) {
       for (const img of p.images) {
-        const abs = path.join(publicDir, img.replace(/^\//, ""));
-        assert.ok(fs.existsSync(abs), `Missing client asset (${client.clientId}): ${img}`);
+        const rel = img.replace(/^\//, "");
+        assert.ok(
+          dirs.some((d) => fs.existsSync(path.join(d, rel))),
+          `Missing client asset (${client.clientId}): ${img}`
+        );
       }
     }
   }

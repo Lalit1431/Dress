@@ -83,9 +83,9 @@ const ADVANCED_FEATURES: FeatureKey[] = [
 ];
 
 export const PACKAGE_FEATURE_SETS: Record<PackageType, ReadonlySet<FeatureKey>> = {
-  basic: new Set(BASIC_FEATURES),
-  premium: new Set(PREMIUM_FEATURES),
-  advanced: new Set(ADVANCED_FEATURES),
+  starter: new Set(BASIC_FEATURES),
+  business: new Set(PREMIUM_FEATURES),
+  premium: new Set(ADVANCED_FEATURES),
 };
 
 export function hasFeature(packageType: PackageType, feature: FeatureKey): boolean {

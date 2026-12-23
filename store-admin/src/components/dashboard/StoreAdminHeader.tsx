@@ -36,6 +36,7 @@ export interface StoreAdminHeaderProps {
   currentTenantId: string;
   stores: StoreOption[];
   onSelectStore: (tenantId: string) => void;
+  customTabTitle?: string | null;
 }
 
 export function StoreAdminHeader({
@@ -56,12 +57,14 @@ export function StoreAdminHeader({
   currentTenantId,
   stores,
   onSelectStore,
+  customTabTitle,
 }: StoreAdminHeaderProps) {
   const t = DASHBOARD_COPY[lang];
   const userInitials = getInitials(userFullName, "SO");
 
   const pageTitle =
-    activeTab === "overview"
+    customTabTitle ||
+    (activeTab === "overview"
       ? t.dashboardOverview
       : activeTab === "products"
         ? t.products
@@ -69,9 +72,11 @@ export function StoreAdminHeader({
           ? t.categories
           : activeTab === "inventory"
             ? t.inventory
-            : activeTab === "customization"
-              ? t.customization
-              : t.staff;
+            : activeTab === "media"
+              ? t.media
+              : activeTab === "customization"
+                ? t.customization
+                : t.staff);
 
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#FFFFFF] px-4 dark:border-[#1E293B] dark:bg-[#0F172A] lg:px-6">

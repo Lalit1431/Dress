@@ -240,7 +240,7 @@ test("Super Admin MFA flow, non-admin rejection, tenant/domain/package/user life
       hostConfig: TEST_HOSTS,
       resolveTenantByHost,
     },
-    { businessName: "Vastra Couture", industryType: "clothing", packageId: "premium" }
+    { businessName: "Vastra Couture", industryType: "clothing", packageId: "business" }
   );
   assert.equal(createTenantRes.status, 201);
   const tenantId = (createTenantRes.body.tenant as { id: string }).id;
@@ -368,7 +368,7 @@ test("Super Admin MFA flow, non-admin rejection, tenant/domain/package/user life
       hostConfig: TEST_HOSTS,
       resolveTenantByHost,
     },
-    "basic",
+    "starter",
     { enabledFeatures: ["nonexistentHackFeature"] }
   );
   assert.equal(badFeature.status, 400);
@@ -382,11 +382,11 @@ test("Super Admin MFA flow, non-admin rejection, tenant/domain/package/user life
       hostConfig: TEST_HOSTS,
       resolveTenantByHost,
     },
-    "basic",
+    "starter",
     { monthlyPriceInr: 600, enabledFeatures: ["standardHomepage", "productCatalogue", "wishlist"] }
   );
   assert.equal(okPkgUpdate.status, 200);
-  const refreshedBasicEnt = await getPackageEntitlements(db, "basic");
+  const refreshedBasicEnt = await getPackageEntitlements(db, "starter");
   assert.equal(refreshedBasicEnt.has("wishlist"), true);
 
   // 6. Super Admin self-protection + disabling store owner revokes active store sessions

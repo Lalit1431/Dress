@@ -19,6 +19,7 @@ export const ADMIN_DASHBOARD_I18N: Record<
       domains: string;
       packages: string;
       features: string;
+      extensions: string;
       media: string;
       subscriptions: string;
       payments: string;
@@ -100,6 +101,7 @@ export const ADMIN_DASHBOARD_I18N: Record<
       domains: "Domains",
       packages: "Packages",
       features: "Feature Management",
+      extensions: "Extensions",
       media: "Media Library",
       subscriptions: "Subscriptions",
       payments: "Payments",
@@ -180,6 +182,7 @@ export const ADMIN_DASHBOARD_I18N: Record<
       domains: "डोमेन",
       packages: "पॅकेजेस",
       features: "फीचर व्यवस्थापन",
+      extensions: "एक्स्टेंशन्स",
       media: "मीडिया लायब्ररी",
       subscriptions: "सदस्यता",
       payments: "पेमेंट्स",

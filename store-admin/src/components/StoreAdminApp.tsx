@@ -18,8 +18,20 @@ import {
   Users,
 } from "lucide-react";
 import type { TenantResourceUsageContract } from "@shared/contracts/api";
+import type {
+  CustomFieldDefinition,
+  EffectiveExtensionAvailability,
+} from "@shared/extensions/types";
+import { resolveStoreAdminExtensionUI } from "@/extensions/registry";
+import { MediaManagerView } from "@/components/media/MediaManagerView";
+import { MediaPickerModal } from "@/components/media/MediaPickerModal";
 import { cn } from "@/lib/utils";
-import { adminApiFetch, setInMemoryCsrfToken, uploadTenantMedia } from "./clientApi";
+import {
+  adminApiFetch,
+  setInMemoryCsrfToken,
+  subscribeUnauthorized,
+  uploadTenantMedia,
+} from "./clientApi";
 import { CategoriesManagement } from "./categories/CategoriesManagement";
 import { PlatformLogo } from "./PlatformLogo";
 import { StoreAdminAuthScreen } from "./StoreAdminAuthScreen";
@@ -80,6 +92,8 @@ interface AdminContextPayload {
   role?: { id: string; name: string; isConfigurable: boolean };
   permissions?: string[];
   enabledFeatures?: string[];
+  extensions?: EffectiveExtensionAvailability[];
+  customFieldDefinitions?: CustomFieldDefinition[];
   stores?: StoreSummaryOption[];
   summary?: {
     productCount: number;
@@ -171,6 +185,7 @@ export function StoreAdminApp({
   const [custDescription, setCustDescription] = useState("");
   const [custLogoUrl, setCustLogoUrl] = useState("");
   const [custLogoR2Key, setCustLogoR2Key] = useState("");
+  const [brandingPickerTarget, setBrandingPickerTarget] = useState<"logo" | "favicon" | null>(null);
   const [custFaviconUrl, setCustFaviconUrl] = useState("");
   const [custFaviconR2Key, setCustFaviconR2Key] = useState("");
   const [custFaviconUploading, setCustFaviconUploading] = useState(false);
@@ -526,6 +541,17 @@ export function StoreAdminApp({
     await loadContext();
   };
 
+  useEffect(() => {
+    return subscribeUnauthorized(() => {
+      setInMemoryCsrfToken("");
+      setCtx((prev) => {
+        if (!prev?.authenticated) return prev;
+        return { authenticated: false, accessMode: initialAccessMode };
+      });
+      setCtxError(null);
+    });
+  }, [initialAccessMode]);
+
   const handleLogout = async () => {
     await adminApiFetch("/api/auth/logout", { method: "POST" });
     setCtx({ authenticated: false, accessMode: initialAccessMode });
@@ -637,6 +663,10 @@ export function StoreAdminApp({
     payments: enabledFeatures.has("paymentGateway") && permissions.has("store:orders:read"),
     "payment-settings": permissions.has("store:settings:read"),
     customers: permissions.has("store:customers:read"),
+    media:
+      permissions.has("store:products:read") ||
+      permissions.has("store:categories:read") ||
+      permissions.has("store:settings:read"),
     customization: enabledFeatures.has("websiteManagement") && permissions.has("store:settings:read"),
     staff: enabledFeatures.has("adminDashboard") && permissions.has("store:memberships:manage"),
   };
@@ -654,6 +684,31 @@ export function StoreAdminApp({
   const salesAnalyticsEnabled =
     businessMode === "ecommerce" && enabledFeatures.has("salesAnalytics");
   const websiteUrl = ctx.websiteUrl ?? ctx.tenant.websiteUrl ?? null;
+
+  const extensionNavItems = (ctx.extensions ?? [])
+    .filter((ext) => {
+      if (!ext.effectiveEnabled || !ext.manifest.storeAdminNav) return false;
+      return Boolean(resolveStoreAdminExtensionUI(ext.manifest.storeAdminNav.tabKey));
+    })
+    .sort(
+      (a, b) =>
+        (a.manifest.storeAdminNav?.order ?? 99) - (b.manifest.storeAdminNav?.order ?? 99)
+    )
+    .map((ext) => {
+      const nav = ext.manifest.storeAdminNav!;
+      const ui = resolveStoreAdminExtensionUI(nav.tabKey)!;
+      return {
+        tabKey: nav.tabKey as StoreAdminTab,
+        label: lang === "mr" ? nav.labelMr : nav.label,
+        icon: ui.icon,
+        extension: ext,
+        ui,
+      };
+    });
+
+  const activeExtensionEntry = activeTab.startsWith("ext:")
+    ? extensionNavItems.find((e) => e.tabKey === activeTab) ?? null
+    : null;
   const websiteStatusMessage = websiteUrl
     ? null
     : ctx.websiteStatusMessage || "Website not configured. Contact WebBharari support.";
@@ -685,6 +740,7 @@ export function StoreAdminApp({
         orderCount={ctx.summary?.orderCount ?? 0}
         allowedTabs={allowedTabs}
         ordersEnabled={orderManagementEnabled}
+        extensionNavItems={extensionNavItems}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -708,6 +764,7 @@ export function StoreAdminApp({
           currentTenantId={ctx.tenant.id}
           stores={ctx.stores ?? []}
           onSelectStore={handleSelectStore}
+          customTabTitle={activeExtensionEntry?.label ?? null}
         />
 
         <main className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-5 p-4 sm:p-5 lg:p-6">
@@ -806,7 +863,26 @@ export function StoreAdminApp({
                   await Promise.all([loadTabData("products"), fetchAndApplyContext()]);
                 }}
                 onStatusNotice={setStatusMessage}
+                customFieldDefinitions={ctx.customFieldDefinitions ?? []}
               />
+            ) : null}
+
+            {activeTab.startsWith("ext:") ? (
+              activeExtensionEntry ? (
+                <activeExtensionEntry.ui.component
+                  lang={lang}
+                  canWrite={permissions.has("store:products:write")}
+                  extension={activeExtensionEntry.extension}
+                  onStatusNotice={setStatusMessage}
+                  onContextRefresh={async () => {
+                    await fetchAndApplyContext();
+                  }}
+                />
+              ) : (
+                <div className={adminTheme.alertError} role="alert">
+                  This extension is disabled, unassigned, or unavailable for your store.
+                </div>
+              )
             ) : null}
 
             {activeTab === "categories" ? (
@@ -1061,6 +1137,17 @@ export function StoreAdminApp({
               </div>
             ) : null}
 
+            {activeTab === "media" ? (
+              <MediaManagerView
+                lang={lang}
+                tenantSlug={ctx.tenant.slug}
+                onStatusNotice={(msg) => setStatusMessage(msg)}
+                onRefreshContext={async () => {
+                  await fetchAndApplyContext();
+                }}
+              />
+            ) : null}
+
             {activeTab === "customization" ? (
               <div className="space-y-4">
                 {storageUsage ? (
@@ -1296,6 +1383,13 @@ export function StoreAdminApp({
                               }}
                             />
                           </label>
+                          <button
+                            type="button"
+                            onClick={() => setBrandingPickerTarget("logo")}
+                            className={adminTheme.secondaryButton}
+                          >
+                            <span>Media Library</span>
+                          </button>
                         </div>
                       </div>
 
@@ -1450,6 +1544,13 @@ export function StoreAdminApp({
                                   }}
                                 />
                               </label>
+                              <button
+                                type="button"
+                                onClick={() => setBrandingPickerTarget("favicon")}
+                                className={adminTheme.secondaryButton}
+                              >
+                                <span>Media Library</span>
+                              </button>
 
                               {custFaviconUrl.trim() ? (
                                 <button
@@ -1920,6 +2021,27 @@ export function StoreAdminApp({
           </section>
         </main>
       </div>
+      <MediaPickerModal
+        open={brandingPickerTarget !== null}
+        lang={lang}
+        uploadFolder="branding"
+        uploadSubFolder={brandingPickerTarget === "favicon" ? "favicons" : "logos"}
+        onSelect={(picked) => {
+          const first = picked[0];
+          if (!first) return;
+          if (brandingPickerTarget === "favicon") {
+            setCustFaviconUrl(first.url);
+            setCustFaviconR2Key(first.r2Key);
+            setCustFaviconPreviewBroken(false);
+            setStatusMessage("Favicon selected from Media Library. Save settings to publish.");
+          } else {
+            setCustLogoUrl(first.url);
+            setCustLogoR2Key(first.r2Key);
+            setStatusMessage("Logo selected from Media Library. Save settings to apply.");
+          }
+        }}
+        onClose={() => setBrandingPickerTarget(null)}
+      />
     </div>
   );
 }

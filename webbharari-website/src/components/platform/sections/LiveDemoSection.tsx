@@ -53,7 +53,7 @@ export function LiveDemoSection() {
       LIVE_TEMPLATES[0]?.defaultThemePresetId
     )
   );
-  const [selectedPackage, setSelectedPackage] = useState<PackageType>("advanced");
+  const [selectedPackage, setSelectedPackage] = useState<PackageType>("premium");
 
   useEffect(() => {
     const el = stageRef.current;
@@ -144,7 +144,7 @@ export function LiveDemoSection() {
     setDevice("desktop");
     setSelectedTemplateId(defId);
     setSelectedThemeId(resolveDefaultThemeId(defId, defTpl?.defaultThemePresetId));
-    setSelectedPackage("advanced");
+    setSelectedPackage("premium");
   };
 
   return (

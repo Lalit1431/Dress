@@ -150,7 +150,7 @@ async function seedPhaseEData(db: ReturnType<typeof setupPhaseETestDb>) {
       slug: "aanya-store",
       businessName: "Aanya Silk Couture",
       industryType: "clothing",
-      packageId: "advanced",
+      packageId: "premium",
       status: "active",
     },
     {
@@ -158,7 +158,7 @@ async function seedPhaseEData(db: ReturnType<typeof setupPhaseETestDb>) {
       slug: "zaveri-store",
       businessName: "Zaveri Royal Jewels",
       industryType: "jewellery",
-      packageId: "advanced",
+      packageId: "premium",
       status: "active",
     },
     {
@@ -166,7 +166,7 @@ async function seedPhaseEData(db: ReturnType<typeof setupPhaseETestDb>) {
       slug: "basic-boutique",
       businessName: "Basic Starter Shop",
       industryType: "clothing",
-      packageId: "basic",
+      packageId: "starter",
       status: "active",
     },
   ]);
@@ -873,7 +873,7 @@ test("Package feature restrictions and staff RBAC invite/permission checks", asy
 
   // Quota test: lower maxStaffUsers on advanced to 3 -> 4th staff invite hits 403 STAFF_QUOTA_EXCEEDED
   await db.update(packages).set({ maxStaffUsers: 3 }).where(
-    (await import("drizzle-orm")).eq(packages.id, "advanced")
+    (await import("drizzle-orm")).eq(packages.id, "premium")
   );
   const quotaHit = await inviteOrAssignStoreStaff(
     {

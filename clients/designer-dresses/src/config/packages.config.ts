@@ -1,14 +1,21 @@
 import type { FeatureKey, PackageDefinition, PackageType } from "@/types/platform";
+import type { CanonicalPackageMeta } from "@shared/contracts/packages";
 import { hasFeature } from "@/config/features.config";
+
+const PACKAGE_META: Record<PackageType, CanonicalPackageMeta> = {
+  starter: { id: "starter", name: "Starter", badge: "Small Businesses" },
+  business: { id: "business", name: "Business", badge: "Recommended" },
+  premium: { id: "premium", name: "Premium", badge: "Full Commerce Suite" },
+};
 
 export const PACKAGE_EXCLUSION_NOTE =
   "Domain registration, paid infrastructure, payment gateway transaction fees and custom bespoke development are billed separately.";
 
 export const PACKAGES_CONFIG: Record<PackageType, PackageDefinition> = {
-  basic: {
-    id: "basic",
-    name: "Starter",
-    badge: "Small Businesses",
+  starter: {
+    id: PACKAGE_META.starter.id,
+    name: PACKAGE_META.starter.name,
+    badge: PACKAGE_META.starter.badge,
     tagline: "Fast, elegant boutique showcase with direct WhatsApp product enquiries.",
     targetBusiness: "Boutiques, home-run studios & local retail stores starting online",
     pricing: {
@@ -27,12 +34,12 @@ export const PACKAGES_CONFIG: Record<PackageType, PackageDefinition> = {
       "Free static hosting & SSL compatible",
     ],
     excludedNote: PACKAGE_EXCLUSION_NOTE,
-    ctaPreviewLabel: "Preview Basic",
+    ctaPreviewLabel: "Preview Starter",
   },
-  premium: {
-    id: "premium",
-    name: "Business",
-    badge: "Recommended",
+  business: {
+    id: PACKAGE_META.business.id,
+    name: PACKAGE_META.business.name,
+    badge: PACKAGE_META.business.badge,
     tagline: "Cinematic luxury campaign experience with GSAP motion, cart & search.",
     targetBusiness: "Growing fashion brands, couture labels & Instagram-first boutiques",
     pricing: {
@@ -42,7 +49,7 @@ export const PACKAGES_CONFIG: Record<PackageType, PackageDefinition> = {
       monthlyLabel: "₹400/month · 3 months free",
     },
     highlights: [
-      "All Basic package features",
+      "All Starter package features",
       "Cinematic GSAP hero & scroll animations",
       "Mega menu, instant search & collection sorting",
       "Quick View modal, Wishlist & Shopping Bag",
@@ -51,12 +58,12 @@ export const PACKAGES_CONFIG: Record<PackageType, PackageDefinition> = {
       "Enhanced SEO & luxury microinteractions",
     ],
     excludedNote: PACKAGE_EXCLUSION_NOTE,
-    ctaPreviewLabel: "Preview Premium",
+    ctaPreviewLabel: "Preview Business",
   },
-  advanced: {
-    id: "advanced",
-    name: "Advanced",
-    badge: "Full Commerce Suite",
+  premium: {
+    id: PACKAGE_META.premium.id,
+    name: PACKAGE_META.premium.name,
+    badge: PACKAGE_META.premium.badge,
     tagline: "Complete admin dashboard, database, online checkout, inventory & analytics.",
     targetBusiness: "Established retail brands scaling multi-channel & online payments",
     pricing: {
@@ -66,7 +73,7 @@ export const PACKAGES_CONFIG: Record<PackageType, PackageDefinition> = {
       monthlyLabel: "₹600/month · 3 months free",
     },
     highlights: [
-      "All Premium package features",
+      "All Business package features",
       "Secure admin dashboard & role-based access",
       "Database integration & customer login/tracking",
       "Product, category & live inventory management",
@@ -75,11 +82,11 @@ export const PACKAGES_CONFIG: Record<PackageType, PackageDefinition> = {
       "Dynamic homepage & banner content management",
     ],
     excludedNote: PACKAGE_EXCLUSION_NOTE,
-    ctaPreviewLabel: "Preview Advanced",
+    ctaPreviewLabel: "Preview Premium",
   },
 };
 
-export const PACKAGE_ORDER: PackageType[] = ["basic", "premium", "advanced"];
+export const PACKAGE_ORDER: PackageType[] = ["starter", "business", "premium"];
 
 export interface ComparisonMatrixRow {
   label: string;
@@ -185,9 +192,9 @@ export function formatPackageINR(amount: number): string {
 }
 
 export function getRowAvailability(row: ComparisonMatrixRow, pkg: PackageType): string | boolean {
-  if (pkg === "basic" && row.basicText) return row.basicText;
-  if (pkg === "premium" && row.premiumText) return row.premiumText;
-  if (pkg === "advanced" && row.advancedText) return row.advancedText;
+  if (pkg === "starter" && row.basicText) return row.basicText;
+  if (pkg === "business" && row.premiumText) return row.premiumText;
+  if (pkg === "premium" && row.advancedText) return row.advancedText;
   if (row.feature) return hasFeature(pkg, row.feature);
   return false;
 }

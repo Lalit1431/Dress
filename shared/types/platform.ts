@@ -1,6 +1,6 @@
 import type { CategoryItem, HeroSlide, InstagramPost, OccasionItem, Product } from "@/types";
 
-export type PackageType = "basic" | "premium" | "advanced";
+export type PackageType = "starter" | "business" | "premium";
 
 export type AppMode = "demo" | "production";
 

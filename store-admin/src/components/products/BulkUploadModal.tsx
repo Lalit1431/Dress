@@ -21,8 +21,9 @@ import {
   type CategoryApprovalDecision,
 } from "./NewCategoriesApprovalModal";
 import { AdvancedVariantImportPanel } from "./AdvancedVariantImportPanel";
+import type { CustomFieldDefinition } from "@shared/extensions/types";
 import {
-  PRODUCT_SPREADSHEET_HEADERS,
+  getProductSpreadsheetHeaders,
   bulkImportProductBatch,
   getSampleImportRows,
   normalizeCategoryLookupKey,
@@ -55,6 +56,7 @@ interface BulkUploadModalProps {
   maxProducts: number;
   categories: AdminCategoryItem[];
   canCreateCategory: boolean;
+  customFieldDefinitions?: CustomFieldDefinition[];
   onCategoriesRefresh: () => Promise<AdminCategoryItem[] | void>;
   onClose: () => void;
   onImported: (message: string) => Promise<void>;
@@ -79,6 +81,7 @@ export function BulkUploadModal({
   maxProducts,
   categories,
   canCreateCategory,
+  customFieldDefinitions,
   onCategoriesRefresh,
   onClose,
   onImported,
@@ -189,7 +192,8 @@ export function BulkUploadModal({
   };
 
   const handleDownloadSampleCsv = () => {
-    const csv = generateCsv(PRODUCT_SPREADSHEET_HEADERS, getSampleImportRows(categories));
+    const headers = getProductSpreadsheetHeaders(customFieldDefinitions);
+    const csv = generateCsv(headers, getSampleImportRows(categories, customFieldDefinitions));
     triggerDownload(
       new Blob([csv], { type: "text/csv;charset=utf-8;" }),
       `${tenantSlug || "store"}-products-sample.csv`
@@ -197,7 +201,8 @@ export function BulkUploadModal({
   };
 
   const handleDownloadSampleXlsx = () => {
-    const blob = generateXlsxBlob(PRODUCT_SPREADSHEET_HEADERS, getSampleImportRows(categories), "Products");
+    const headers = getProductSpreadsheetHeaders(customFieldDefinitions);
+    const blob = generateXlsxBlob(headers, getSampleImportRows(categories, customFieldDefinitions), "Products");
     triggerDownload(blob, `${tenantSlug || "store"}-products-sample.xlsx`);
   };
 
@@ -285,6 +290,7 @@ export function BulkUploadModal({
         maxProducts: quotaLimit,
         tenantId,
         lang,
+        customFieldDefinitions,
       });
 
       if (seq !== validationSeqRef.current || controller.signal.aborted) return;
@@ -608,6 +614,7 @@ export function BulkUploadModal({
         categoryMappings,
         rejectMissingCategories: true,
         rejectedCategoryErrors,
+        customFieldDefinitions,
       });
 
       setHeaderError(revalidated.headerError);

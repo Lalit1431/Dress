@@ -175,6 +175,55 @@ function RuntimeCollectionView() {
         </div>
       </header>
 
+      {slug === "all" && categories.length > 0 ? (
+        <section aria-label="Browse all categories" className="mb-10">
+          <div className="mb-4 flex items-baseline justify-between gap-4">
+            <h2 className="font-display text-xl font-normal text-charcoal sm:text-2xl">
+              Shop by Category
+            </h2>
+            <span className="text-muted-text text-xs">
+              {categories.length} {categories.length === 1 ? "Category" : "Categories"}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {categories.map((cat) => (
+              <Link
+                key={cat.slug}
+                href={buildCollectionHref(cat.slug, { isDemoMode })}
+                className="group flex flex-col overflow-hidden rounded-xl border border-gold/30 bg-white transition-colors hover:border-burgundy"
+              >
+                <div className="relative aspect-[4/5] w-full overflow-hidden bg-ivory-muted">
+                  <CategoryImageFrame
+                    src={cat.image}
+                    alt={cat.title}
+                    sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                    className="object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                  />
+                </div>
+                <div className="flex flex-1 flex-col justify-between p-3.5">
+                  <div>
+                    <h3 className="font-display text-base font-medium text-charcoal transition-colors group-hover:text-burgundy">
+                      {cat.title}
+                    </h3>
+                    {cat.subtitle ? (
+                      <p className="text-muted-text mt-0.5 line-clamp-1 text-xs">{cat.subtitle}</p>
+                    ) : null}
+                  </div>
+                  <div className="mt-2.5 flex items-center justify-between text-[10px] font-medium tracking-[0.16em] uppercase">
+                    <span className="text-muted-text">
+                      {typeof cat.count === "number"
+                        ? `${cat.count} ${cat.count === 1 ? "Piece" : "Pieces"}`
+                        : "View Collection"}
+                    </span>
+                    <span className="text-burgundy">Explore →</span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       {listError ? (
         <div className="rounded-lg border border-rose-200 bg-rose-50 p-6 text-center">
           <p className="text-sm text-rose-800">{listError}</p>

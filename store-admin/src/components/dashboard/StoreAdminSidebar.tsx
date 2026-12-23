@@ -4,6 +4,7 @@ import React from "react";
 import {
   Boxes,
   CreditCard,
+  FolderOpen,
   FolderTree,
   Globe,
   LayoutDashboard,
@@ -30,8 +31,13 @@ export interface StoreAdminSidebarProps {
   domainLabel: string;
   lowStockCount: number;
   orderCount: number;
-  allowedTabs: Record<StoreAdminTab, boolean>;
+  allowedTabs: Record<string, boolean>;
   ordersEnabled: boolean;
+  extensionNavItems?: Array<{
+    tabKey: StoreAdminTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }>;
 }
 
 export function StoreAdminSidebar({
@@ -48,6 +54,7 @@ export function StoreAdminSidebar({
   orderCount,
   allowedTabs,
   ordersEnabled,
+  extensionNavItems = [],
 }: StoreAdminSidebarProps) {
   const t = DASHBOARD_COPY[lang];
   const initials = getInitials(businessName, "WB");
@@ -310,7 +317,50 @@ export function StoreAdminSidebar({
                   <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 ) : null}
               </button>
+              <button
+                type="button"
+                disabled={!allowedTabs.media}
+                onClick={() => handleNav("media")}
+                className={navButtonClass(activeTab === "media", allowedTabs.media)}
+              >
+                <span className="flex items-center gap-3">
+                  <FolderOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {!collapsed ? <span>{t.media}</span> : null}
+                </span>
+                {!collapsed && !allowedTabs.media ? (
+                  <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                ) : null}
+              </button>
             </div>
+
+            {extensionNavItems.length > 0 ? (
+              <div>
+                {!collapsed ? (
+                  <p className="mb-1 px-2 text-[11px] font-semibold uppercase leading-[16px] tracking-[0.3px] text-[#94A3B8]">
+                    {lang === "mr" ? "एक्स्टेंशन्स" : "Extensions"}
+                  </p>
+                ) : null}
+                <ul className="flex flex-col gap-1">
+                  {extensionNavItems.map((ext) => {
+                    const ExtIcon = ext.icon;
+                    return (
+                      <li key={ext.tabKey}>
+                        <button
+                          type="button"
+                          onClick={() => handleNav(ext.tabKey)}
+                          className={navButtonClass(activeTab === ext.tabKey, true)}
+                        >
+                          <span className="flex items-center gap-3">
+                            <ExtIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            {!collapsed ? <span>{ext.label}</span> : null}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
 
             <div>
               {!collapsed ? (

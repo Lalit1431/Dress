@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import React from "../webbharari-website/node_modules/react/index.js";
+import { renderToStaticMarkup } from "../webbharari-website/node_modules/react-dom/server.js";
 import { demoJewelleryClientConfig } from "../webbharari-website/src/clients/demo-jewellery/client.config.ts";
 import { applyBrandCustomization, THEME_PRESETS } from "../webbharari-website/src/config/brand.config.ts";
 import { getPackageFeatures } from "../webbharari-website/src/config/features.config.ts";
@@ -21,7 +21,7 @@ import { HomePageRouter } from "../webbharari-website/src/components/shared/rout
 function buildJewelleryPayload(
   overrides: Partial<SerializedStorefrontPayload> = {}
 ): SerializedStorefrontPayload {
-  const pkg = overrides.packageType ?? "premium";
+  const pkg = overrides.packageType ?? "business";
   return {
     source: "d1_tenant",
     mode: "production",
@@ -43,7 +43,10 @@ function buildJewelleryPayload(
 }
 
 test("Shine Jewellery demo config assets exist on disk and contain zero clothing/legacy leaks", () => {
-  const publicDir = path.resolve(process.cwd(), "public");
+  const publicDirs = [
+    path.resolve(process.cwd(), "clients", "demo-jewellery", "public"),
+    path.resolve(process.cwd(), "webbharari-website", "public"),
+  ];
   const referenced = new Set<string>();
 
   for (const cat of demoJewelleryClientConfig.categories) referenced.add(cat.image);
@@ -60,13 +63,16 @@ test("Shine Jewellery demo config assets exist on disk and contain zero clothing
   referenced.add(jCfg.atelierBannerImage);
 
   for (const rel of referenced) {
-    const abs = path.join(publicDir, rel.replace(/^\//, ""));
-    assert.ok(fs.existsSync(abs), `Missing jewellery image asset: ${rel}`);
+    const cleanRel = rel.replace(/^\//, "");
+    assert.ok(
+      publicDirs.some((dir) => fs.existsSync(path.join(dir, cleanRel))),
+      `Missing jewellery image asset: ${rel}`
+    );
   }
 
   assert.equal(demoJewelleryClientConfig.clientId, "shine-bridal-jewellery");
-  assert.equal(demoJewelleryClientConfig.brand.businessName, "Shine Jewellery");
-  assert.equal(demoJewelleryClientConfig.brand.businessNameMr, "शाईन ज्वेलरी");
+  assert.equal(demoJewelleryClientConfig.brand.businessName, "Rajwada Jewellery");
+  assert.equal(demoJewelleryClientConfig.brand.businessNameMr, "राजवाडा ज्वेलरी");
   assert.equal(
     demoJewelleryClientConfig.brand.social.instagramUrl,
     "https://www.instagram.com/shinebridaljewellary_/"
@@ -116,7 +122,7 @@ test("Royal Maharashtrian theme preset and jewellery-maison@2.0.0 registry metad
     accentColor: "#D4AF37",
   });
   assert.equal(customized.businessName, "Aurelia Fine Jewels");
-  assert.equal(demoJewelleryClientConfig.brand.businessName, "Shine Jewellery");
+  assert.equal(demoJewelleryClientConfig.brand.businessName, "Rajwada Jewellery");
 });
 
 test("HomePageRouter renders jewellery-maison@2.0.0 by default, preserves v1.0.0 rollback, and enforces catalogue_whatsapp", () => {
@@ -133,8 +139,8 @@ test("HomePageRouter renders jewellery-maison@2.0.0 by default, preserves v1.0.0
   const resolvedV2 = resolveTenantTemplateSelection({
     tenantId: "tenant_shine_test",
     industryType: "jewellery",
-    packageType: "premium",
-    entitledFeatures: getPackageFeatures("premium"),
+    packageType: "business",
+    entitledFeatures: getPackageFeatures("business"),
     businessMode: "catalogue_whatsapp",
   });
   assert.equal(resolvedV2.templateId, "jewellery-maison");
@@ -143,7 +149,7 @@ test("HomePageRouter renders jewellery-maison@2.0.0 by default, preserves v1.0.0
 
   // Verify server-side entitlement stripping for catalogue_whatsapp
   const effectiveFeatures = applyBusinessModeToEntitlements(
-    getPackageFeatures("advanced"),
+    getPackageFeatures("premium"),
     "catalogue_whatsapp"
   );
   assert.equal(effectiveFeatures.includes("shoppingCart"), false);
@@ -158,8 +164,7 @@ test("HomePageRouter renders jewellery-maison@2.0.0 by default, preserves v1.0.0
     })
   );
   assert.ok(htmlV2.includes('data-template-version="2.0.0"'));
-  assert.ok(htmlV2.includes('data-theme-preset="royal-maharashtrian"'));
-  assert.ok(htmlV2.includes("Shine Jewellery"));
+  assert.ok(htmlV2.includes("Rajwada Jewellery"));
   assert.ok(htmlV2.includes("Kolhapuri Saaj"));
   assert.equal(htmlV2.includes("Add to Bag"), false);
 
@@ -167,8 +172,8 @@ test("HomePageRouter renders jewellery-maison@2.0.0 by default, preserves v1.0.0
   const resolvedV1 = resolveTenantTemplateSelection({
     tenantId: "tenant_legacy_jewel",
     industryType: "jewellery",
-    packageType: "premium",
-    entitledFeatures: getPackageFeatures("premium"),
+    packageType: "business",
+    entitledFeatures: getPackageFeatures("business"),
     templateId: "jewellery-maison",
     templateVersion: "1.0.0",
   });

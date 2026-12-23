@@ -340,7 +340,7 @@ export function SuperAdminApp({
   const [showOnboardingWizard, setShowOnboardingWizard] = useState(false);
   const [wizardKey, setWizardKey] = useState(0);
   const [newIndustry, setNewIndustry] = useState("clothing");
-  const [newPkgId, setNewPkgId] = useState("basic");
+  const [newPkgId, setNewPkgId] = useState("starter");
   const [activeWorkspaceTenantId, setActiveWorkspaceTenantId] = useState<string | null>(null);
 
   // Domains state
@@ -1349,9 +1349,9 @@ export function SuperAdminApp({
                     }}
                     className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-[12px] dark:border-[#1E3557] dark:bg-[#0B1220]"
                   >
-                    <option value="basic">Starter</option>
-                    <option value="premium">Business</option>
-                    <option value="advanced">Premium</option>
+                    <option value="starter">Starter</option>
+                    <option value="business">Business</option>
+                    <option value="premium">Premium</option>
                   </select>
                 ),
               },

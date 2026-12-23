@@ -22,7 +22,13 @@ import {
   TrendingUp,
   UserPlus,
 } from "lucide-react";
-import { adminApiFetch } from "@/components/shared/store-admin/clientApi";
+import { getCanonicalPackageLabel } from "@shared/contracts/packages";
+import { StorageManagementView } from "./StorageManagementView";
+import {
+  adminApiFetch,
+  setInMemoryCsrfToken,
+  subscribeUnauthorized,
+} from "@/components/shared/store-admin/clientApi";
 import { APP_CONFIG } from "@/config/app.config";
 import { formatINR } from "@/lib/utils";
 import { ClientDetailsView, type TenantWebsiteConfig } from "./ClientDetailsView";
@@ -31,6 +37,7 @@ import {
   FeatureManagementMatrix,
   HIDDEN_LEGACY_DESIGN_FEATURE_KEYS,
 } from "./FeatureManagementMatrix";
+import { ExtensionsManagementView } from "./ExtensionsManagementView";
 import { PackageEditModal, type EditablePackageItem } from "./PackageEditModal";
 import { SuperAdminAuthPortal } from "./SuperAdminAuthPortal";
 import { ADMIN_DASHBOARD_I18N, type AdminDashboardLang } from "./ui/adminDashboardI18n";
@@ -258,21 +265,7 @@ interface OperationsSnapshot {
   };
 }
 
-const PACKAGE_DISPLAY_NAMES: Record<string, string> = {
-  basic: "Starter",
-  premium: "Business",
-  advanced: "Premium",
-};
-
-function formatPackageDisplayName(packageId?: string | null, fallbackName?: string | null): string {
-  if (packageId && PACKAGE_DISPLAY_NAMES[packageId]) {
-    return PACKAGE_DISPLAY_NAMES[packageId];
-  }
-  if (fallbackName && fallbackName.trim()) {
-    return fallbackName;
-  }
-  return packageId || "Starter";
-}
+const formatPackageDisplayName = getCanonicalPackageLabel;
 
 const CHART_PALETTE = ["#102544", "#FF7900", "#16A34A", "#64748B", "#E06A00", "#1E3557"];
 
@@ -573,6 +566,24 @@ export function SuperAdminApp({
       cancelled = true;
     };
   }, [tab, loadTabData]);
+
+  useEffect(() => {
+    return subscribeUnauthorized(() => {
+      setInMemoryCsrfToken("");
+      setCtx((prev) => {
+        if (!prev?.authenticated) return prev;
+        return {
+          authenticated: false,
+          mfaRequired: prev.mfaRequired,
+          mfaVerified: false,
+          mfaEnrolled: false,
+        };
+      });
+      if (typeof window !== "undefined" && window.location.pathname !== "/admin/login") {
+        window.history.replaceState(null, "", "/admin/login");
+      }
+    });
+  }, []);
 
   const handleLogout = async () => {
     await adminApiFetch("/api/auth/logout", { method: "POST" });
@@ -1445,9 +1456,9 @@ export function SuperAdminApp({
                     }}
                     className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-[12px] dark:border-[#1E3557] dark:bg-[#0B1220]"
                   >
-                    <option value="basic">Starter</option>
-                    <option value="premium">Business</option>
-                    <option value="advanced">Premium</option>
+                    <option value="starter">Starter</option>
+                    <option value="business">Business</option>
+                    <option value="premium">Premium</option>
                   </select>
                 ),
               },
@@ -1883,9 +1894,13 @@ export function SuperAdminApp({
         />
       ) : null}
 
-      {/* MEDIA LIBRARY */}
+      {/* EXTENSIONS MANAGEMENT */}
+      {tab === "extensions" ? <ExtensionsManagementView onBanner={setBannerMsg} /> : null}
+
+      {/* MEDIA & STORAGE MANAGEMENT */}
       {tab === "media" ? (
         <div className="space-y-6">
+          <StorageManagementView />
           <DataTable
             title="Public Product Media Registry (D1 Metadata)"
             subtitle="Tenant-scoped storefront images indexed in product_images"

@@ -101,7 +101,7 @@ export function ClientOnboardingWizard({ onCancel, onSuccess }: WizardProps) {
   const [templateId, setTemplateId] = useState("fashion-couture");
   const [templateVersion, setTemplateVersion] = useState("1.0.0");
   const [themeId, setThemeId] = useState("burgundy-gold");
-  const [packageId, setPackageId] = useState("premium");
+  const [packageId, setPackageId] = useState("business");
 
   const [logoUrl, setLogoUrl] = useState("");
   const [primaryColor, setPrimaryColor] = useState("#651C32");
@@ -154,7 +154,7 @@ export function ClientOnboardingWizard({ onCancel, onSuccess }: WizardProps) {
     const fashionAll = PLATFORM_TEMPLATE_SHOWCASE.filter(
       (t) => t.status === "available" && t.category === "fashion"
     );
-    if (packageId === "basic") {
+    if (packageId === "starter") {
       const essential = fashionAll.filter((t) => t.registryTemplateId === "basic-essential");
       return essential.length > 0 ? essential : fashionAll;
     }
@@ -432,7 +432,7 @@ export function ClientOnboardingWizard({ onCancel, onSuccess }: WizardProps) {
                         onClick={() => {
                           setPackageId(pkg.id);
                           if (industryType !== "jewellery") {
-                            setTemplateId(pkg.id === "basic" ? "basic-essential" : "fashion-couture");
+                            setTemplateId(pkg.id === "starter" ? "basic-essential" : "fashion-couture");
                             setTemplateVersion("1.0.0");
                           }
                         }}
@@ -604,11 +604,11 @@ export function ClientOnboardingWizard({ onCancel, onSuccess }: WizardProps) {
                         {businessName || (templateKey === "jewellery" ? "Rajwada Jewellery" : "Designer Dresses")}
                       </span>
                       <span>
-                        {selectedPkg?.name ?? "Business"} · {packageId === "basic" ? "Starter Banner" : "Full Showcase"}
+                        {selectedPkg?.name ?? "Business"} · {packageId === "starter" ? "Starter Banner" : "Full Showcase"}
                       </span>
                     </div>
 
-                    {packageId === "basic" ? (
+                    {packageId === "starter" ? (
                       <div
                         className="flex flex-1 flex-col justify-between gap-3 p-4"
                         style={{

@@ -24,7 +24,7 @@ export async function generateMetadata({
     "designer-dresses": "Designer Dresses — Live Fashion Demo",
     "fashion-couture": "Royal Ethnic Couture — Live Fashion Demo",
     "jewellery-maison": "Rajwada Jewellery — Royal Maharashtrian Bridal Demo",
-    "basic-essential": "Essential Storefront — Live Basic Demo",
+    "basic-essential": "Essential Storefront — Live Starter Demo",
   };
   return {
     title: titleMap[templateId] ?? "Live Website Demo",

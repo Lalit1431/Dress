@@ -160,7 +160,7 @@ export function CollectionCatalogClient({
     <div>
       {/* Horizontal Category Bar */}
       <div className="border-gold/25 flex flex-col justify-between gap-4 border-y py-4 lg:flex-row lg:items-center">
-        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           {quickFilterTabs.map((tab) => {
             const isActive = tab.slug === currentSlug;
             return (

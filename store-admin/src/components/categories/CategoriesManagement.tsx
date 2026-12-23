@@ -353,6 +353,11 @@ export function CategoriesManagement({
         open={modalOpen}
         lang={lang}
         editingCategory={editingCategory}
+        nextSortOrder={
+          categories.length > 0
+            ? Math.max(...categories.map((c) => c.sortOrder ?? 0)) + 1
+            : 1
+        }
         storageUsage={storageUsage}
         onClose={() => {
           setModalOpen(false);

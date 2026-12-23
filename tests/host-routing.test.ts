@@ -31,7 +31,7 @@ function createMockTenantResolver(): (hostname: string) => Promise<TenantLookupO
       tenant: {
         tenantId: "tenant_a",
         tenantSlug: "shop-a",
-        packageId: "basic",
+        packageId: "starter",
         hostname: "shop-a.com",
       },
     },
@@ -40,7 +40,7 @@ function createMockTenantResolver(): (hostname: string) => Promise<TenantLookupO
       tenant: {
         tenantId: "tenant_b",
         tenantSlug: "shop-b",
-        packageId: "premium",
+        packageId: "business",
         hostname: "shop-b.com",
       },
     },
@@ -334,7 +334,7 @@ test("D1 lookupTenantDomainOutcome never leaks tenant PII for unverified or susp
       slug: "live-store",
       businessName: "Secret Live Couture",
       industryType: "clothing",
-      packageId: "premium",
+      packageId: "business",
       status: "active",
     },
     {
@@ -342,7 +342,7 @@ test("D1 lookupTenantDomainOutcome never leaks tenant PII for unverified or susp
       slug: "suspended-store",
       businessName: "Secret Suspended Name",
       industryType: "clothing",
-      packageId: "basic",
+      packageId: "starter",
       status: "suspended",
     },
   ]);
@@ -374,7 +374,7 @@ test("D1 lookupTenantDomainOutcome never leaks tenant PII for unverified or susp
   assert.equal(live.status, "verified_active");
   if (live.status === "verified_active") {
     assert.equal(live.tenant.tenantId, "t_live");
-    assert.equal(live.tenant.packageId, "premium");
+    assert.equal(live.tenant.packageId, "business");
   }
 
   const pending = await lookupTenantDomainOutcome(db, "pending-store.example");

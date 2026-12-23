@@ -14,7 +14,7 @@ test("SF-BIZ-001: Returns active tenant business info, branding, contact project
     assert.equal(tenant.slug, "alpha-jewels");
     assert.equal(tenant.businessName, "Alpha Jewels");
     assert.equal(tenant.industryType, "jewellery");
-    assert.equal(tenant.packageId, "premium");
+    assert.equal(tenant.packageId, "business");
     assert.equal(tenant.businessMode, "catalogue_whatsapp");
     assert.deepEqual(tenant.supportedLocales, ["en", "mr"]);
 

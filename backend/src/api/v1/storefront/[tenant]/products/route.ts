@@ -51,6 +51,9 @@ export async function GET(
       "size",
       "color",
     ].filter((key) => sp.has(key));
+    for (const key of sp.keys()) {
+      if (key.startsWith("cf.")) incompatible.push(key);
+    }
 
     if (incompatible.length > 0) {
       return toPublicJsonResponse({
@@ -137,6 +140,16 @@ export async function GET(
     });
   }
 
+  const customFilters: Record<string, string> = {};
+  for (const [key, val] of sp.entries()) {
+    if (key.startsWith("cf.")) {
+      const fieldKey = key.slice(3).trim();
+      if (fieldKey) {
+        customFilters[fieldKey] = val;
+      }
+    }
+  }
+
   const deps = await buildPublicStorefrontDeps(request);
   const res = await listPublicStorefrontProducts(deps, tenant, {
     page,
@@ -150,6 +163,7 @@ export async function GET(
     bestSeller: parseBooleanFlag(sp.get("bestSeller")),
     trending: parseBooleanFlag(sp.get("trending")),
     sort: rawSort,
+    customFilters,
   });
   return toPublicJsonResponse(res);
 }

@@ -36,7 +36,7 @@ const LeadEnquirySection = dynamic(() =>
 
 function PlatformLandingInner() {
   const scopeRef = usePlatformLandingMotion();
-  const [selectedPlan, setSelectedPlan] = useState<PackageType>("premium");
+  const [selectedPlan, setSelectedPlan] = useState<PackageType>("business");
 
   return (
     <div ref={scopeRef}>
